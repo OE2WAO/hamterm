@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { get } from "svelte/store";
+import de from "./i18n/de.json";
+import en from "./i18n/en.json";
+import itTab from "./i18n/it.json";
+import { t, setLang, LANGS, isLang } from "./i18n";
+
+describe("i18n", () => {
+  it("de und en haben dieselbe Schlüsselmenge", () => {
+    expect(Object.keys(en).sort()).toEqual(Object.keys(de).sort());
+  });
+  it("it hat dieselben Schlüssel und Platzhalter wie en", () => {
+    expect(Object.keys(itTab)).toEqual(Object.keys(en));
+    const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
+    for (const [k, v] of Object.entries(en)) expect(ph((itTab as Record<string, string>)[k]), k).toEqual(ph(v));
+  });
+  it("Sprachliste: Englisch zuerst, jede Sprache hat eine Tabelle", () => {
+    expect(LANGS.map((l) => l.id)).toEqual(["en", "de", "it"]);
+    expect(isLang("it")).toBe(true);
+    expect(isLang("fr")).toBe(false);
+    setLang("it");
+    expect(get(t)("nav_settings")).not.toBe("nav_settings");
+    expect(get(t)("lang_group")).toBe("Lingua");
+    setLang("de");
+  });
+  it("kein Wert ist leer", () => {
+    for (const m of [de, en, itTab])
+      for (const [k, v] of Object.entries(m)) expect(v.trim(), k).not.toBe("");
+  });
+  it("t liefert je nach Sprache den Text", () => {
+    setLang("en");
+    expect(get(t)("nav_terminal")).toBe("Terminal");
+    expect(get(t)("nav_settings")).toBe("Settings");
+    setLang("de");
+    expect(get(t)("nav_terminal")).toBe("Terminal");
+    expect(get(t)("nav_settings")).toBe("Optionen");
+  });
+  it("unbekannter Schlüssel wird als Schlüssel ausgegeben", () => {
+    expect(get(t)("gibt_es_nicht")).toBe("gibt_es_nicht");
+  });
+  it("Texte zu eingehenden Verbindungen: Protokollbegriff und Feldbezeichnung", () => {
+    expect(de.in_known_sub).toContain("abgewiesen");
+    expect(en.in_known_sub).toContain("rejected");
+    expect(de.log_end_Rejected).toBe("abgewiesen");
+    expect(de.ph_mynote).toContain(de.st_note);
+    expect(en.ph_mynote.toLowerCase()).toContain(en.st_note.toLowerCase());
+    expect(de.ph_name).toContain("Rufzeichen");
+    expect(en.ph_name).toContain("callsign");
+  });
+});

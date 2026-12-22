@@ -1,0 +1,5 @@
+invalid|Invalid Command
+toomany|Too many errors - closing
+noto|*** Error: The 'TO' callsign is missing
+toohigh|Message Number too high
+filter|*** Error - Message Filters prevent sending this message

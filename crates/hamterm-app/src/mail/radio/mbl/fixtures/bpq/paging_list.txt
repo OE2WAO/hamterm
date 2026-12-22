@@ -1,0 +1,2 @@
+12345  09-Dec PN     512 OE2WAO @OE0BOX DL1ABC Test mail
+<A>bort, <R Msg(s)>, <CR> = Continue..>

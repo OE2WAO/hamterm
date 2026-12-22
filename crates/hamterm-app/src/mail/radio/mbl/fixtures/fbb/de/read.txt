@@ -1,0 +1,17 @@
+
+Von        : DL1ABC
+An         : OE2WAO@OE0BOX  
+Typ/Status : PN
+Datum/Zeit : 09-Dez 17:42
+BID        : 4711_OE0BOX
+Nachricht #: 4711
+Titel      : Test mail
+Hallo Mike,
+zweite Zeile.
+
+73 de DL1ABC
+
+--- Ende der Nachricht #4711 an OE2WAO @ OE0BOX von DL1ABC BID:4711_OE0BOX ---
+
+
+(1) Ok Mike de OE0BOX BBS (?=Hilfe) >

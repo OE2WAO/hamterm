@@ -1,0 +1,3 @@
+killed|Message #12345 Killed
+notfound|Message 12345 not found
+denied|Not your message

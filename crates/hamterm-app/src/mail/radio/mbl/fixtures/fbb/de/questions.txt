@@ -1,0 +1,4 @@
+name|Vorname            :
+qth|QTH                :
+homebbs|Heimat-BBS (Rufz.) :
+zip|PLZ (z.B. D-22382) :

@@ -1,0 +1,5 @@
+invalid|*** Fehler : Befehl XYZ unbekannt oder Argument fehlt.
+space|*** Fehler : Zwischenraum fehlt nach Befehl.
+noto|*** Fehler : Rufzeichen des Empfaengers fehlt.
+timeout|*** Zeitueberschreitung !!
+cancelled|Nachricht fuer OE2WAO anulliert.

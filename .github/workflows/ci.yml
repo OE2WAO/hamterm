@@ -1,0 +1,294 @@
+name: CI
+
+# Sparsam mit Actions-Minuten (privates Repository, Windows zählt doppelt):
+# - Push auf `main`: nur der schnelle Linux-Lauf (Kern- und Oberflächentests).
+# - Push auf andere Zweige: kein Lauf (Hochladen dient der Sicherung).
+# - Von Hand (Actions → CI → Run workflow, auch auf einem Zweig): Linux-Lauf
+#   und Linux-Paket amd64 (.deb) als Artefakt `linux-amd64`; armhf und .rpm
+#   nur mit den Häkchen „armhf“ bzw. „rpm“ (Artefakt `linux-armhf`); i386
+#   (32-bit-PC, ab Debian 12) nur mit dem Häkchen „i386“ (Artefakt `linux-i386`).
+# - Tag `v*`: Linux-Lauf und Linux-Pakete amd64 und arm64 (.deb); danach legt
+#   `publish` das Release mit diesen Dateien an. Den Windows-Installer baut der
+#   Nutzer lokal und hängt ihn danach an (`gh release upload`). Auf
+#   Anforderung: Repository-Variablen `BUILD_ARMHF`, `BUILD_I386`, `BUILD_RPM`
+#   bzw. `BUILD_WINDOWS` = `true` (Settings → Secrets and variables → Actions →
+#   Variables) vor dem Tag setzen, danach wieder entfernen.
+# Reine Doku-Änderungen auf `main` lösen keinen Lauf aus.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+    inputs:
+      armhf:
+        description: "Zusätzlich Paket armhf (Raspberry Pi 32-bit) bauen"
+        type: boolean
+        default: false
+      rpm:
+        description: "Zusätzlich .rpm (Fedora, amd64) bauen"
+        type: boolean
+        default: false
+      i386:
+        description: "Zusätzlich Paket i386 (32-bit-PC, ab Debian 12) bauen"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Ein neuerer Lauf für denselben Zweig/Tag bricht den älteren ab.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Systembibliotheken installieren (Schlüsselbund, ALSA)
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libasound2-dev pkg-config
+      - name: Formatierung prüfen
+        run: cargo fmt --all -- --check
+      - name: Kern-Crates prüfen (clippy)
+        run: cargo clippy -p hamterm-ax25 -p hamterm-transport -p hamterm-app --all-targets -- -D warnings
+      - name: Kern-Crates testen
+        run: cargo test -p hamterm-ax25 -p hamterm-transport -p hamterm-app
+      - name: UI installieren
+        working-directory: ui
+        run: npm ci
+      - name: Lizenzliste der Drittanbieter aktuell?
+        run: python3 tools/gen_third_party.py --check
+      - name: UI testen
+        working-directory: ui
+        run: npm test
+      - name: UI-Typen prüfen
+        working-directory: ui
+        run: npm run check
+
+  # Linux-Pakete (.deb). Gebaut wird in Containern mit älterer Distribution,
+  # damit die Pakete auch auf älteren Systemen laufen (siehe Mindestsysteme
+  # im Design). ARM wird auf x64 quergebaut (Multiarch, kein QEMU).
+  linux-packages:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [linux]
+    runs-on: ubuntu-latest
+    # Ubuntu 22.04 (glibc 2.35) für alle Ziele: läuft auf Ubuntu ≥ 22.04,
+    # Mint ≥ 21, Debian ≥ 12 und Pi OS Bookworm. ARM-Bibliotheken kommen
+    # aus ports.ubuntu.com (unter Debian kollidiert python3:armhf).
+    container: ubuntu:22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # arm64 nur bei Tags (ungetestet, spart Minuten); armhf nur auf
+        # Anforderung (Häkchen beim Handlauf, Variable `BUILD_ARMHF` beim Tag).
+        # Bewusst ohne `include`: Einträge dort würden fehlende Ziele wieder
+        # hinzufügen.
+        arch: ${{ fromJSON(format('["amd64"{0}{1}]', ((github.event_name == 'workflow_dispatch' && inputs.armhf) || (startsWith(github.ref, 'refs/tags/v') && vars.BUILD_ARMHF == 'true')) && ',"armhf"' || '', startsWith(github.ref, 'refs/tags/v') && ',"arm64"' || '')) }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      # .rpm nur auf Anforderung (Häkchen beim Handlauf, Variable `BUILD_RPM` beim Tag).
+      BUNDLES: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rpm) || (startsWith(github.ref, 'refs/tags/v') && vars.BUILD_RPM == 'true')) && 'deb,rpm' || 'deb' }}
+    steps:
+      - name: Ziel festlegen
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          case "$ARCH" in
+            amd64) echo "TRIPLE=" >> "$GITHUB_ENV" ;;
+            armhf)
+              echo "TRIPLE=armv7-unknown-linux-gnueabihf" >> "$GITHUB_ENV"
+              echo "GNU=arm-linux-gnueabihf" >> "$GITHUB_ENV"
+              echo "CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc" >> "$GITHUB_ENV"
+              echo "CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc" >> "$GITHUB_ENV"
+              echo "CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++" >> "$GITHUB_ENV"
+              echo "PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabihf/pkgconfig" >> "$GITHUB_ENV" ;;
+            arm64)
+              echo "TRIPLE=aarch64-unknown-linux-gnu" >> "$GITHUB_ENV"
+              echo "GNU=aarch64-linux-gnu" >> "$GITHUB_ENV"
+              echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
+              echo "CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
+              echo "CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++" >> "$GITHUB_ENV"
+              echo "PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig" >> "$GITHUB_ENV" ;;
+            *) echo "unbekanntes Ziel $ARCH"; exit 1 ;;
+          esac
+      - name: Werkzeuge und Bibliotheken installieren
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          libs="libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libasound2-dev"
+          if [ "$ARCH" != amd64 ]; then
+            # Vorhandene Quellen auf amd64 beschränken, ARM aus ports.ubuntu.com.
+            sed -i 's/^deb http/deb [arch=amd64] http/' /etc/apt/sources.list
+            for s in jammy jammy-updates jammy-security; do
+              echo "deb [arch=$ARCH] http://ports.ubuntu.com/ubuntu-ports $s main restricted universe multiverse" >> /etc/apt/sources.list
+            done
+            dpkg --add-architecture "$ARCH"
+          fi
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl file git pkg-config
+          if [ "$ARCH" = amd64 ]; then
+            apt-get install -y --no-install-recommends $libs
+          else
+            suffixed=""
+            for l in $libs; do suffixed="$suffixed $l:$ARCH"; done
+            apt-get install -y --no-install-recommends "gcc-$GNU" "g++-$GNU" $suffixed
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Arbeitsordner für git freigeben
+        run: git config --global --add safe.directory '*'
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+          targets: ${{ env.TRIPLE }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ matrix.arch }}
+          save-if: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: UI installieren
+        working-directory: ui
+        run: npm ci
+      - name: Rust testen (nur amd64)
+        if: matrix.arch == 'amd64'
+        run: cargo test --workspace
+      - name: Alles prüfen (clippy, nur amd64)
+        if: matrix.arch == 'amd64'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Pakete bauen (amd64, .deb und auf Anforderung .rpm für Fedora)
+        if: matrix.arch == 'amd64'
+        run: npm --prefix ui run tauri -- build --bundles "$BUNDLES"
+      - name: Paket quer bauen (ARM)
+        if: matrix.arch != 'amd64'
+        env:
+          PKG_CONFIG_SYSROOT_DIR: /
+          PKG_CONFIG_ALLOW_CROSS: "1"
+        run: npm --prefix ui run tauri -- build --bundles deb --target "$TRIPLE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            target/**/bundle/deb/*.deb
+            target/**/bundle/rpm/*.rpm
+          if-no-files-found: error
+
+  # i386 (32-bit-PC) nur auf Anforderung (Häkchen „i386“ beim Handlauf,
+  # Variable `BUILD_I386` beim Tag): nativ in einem
+  # i386-Debian-12-Container (glibc 2.36), siehe tools/build_i386.sh.
+  linux-i386:
+    if: (github.event_name == 'workflow_dispatch' && inputs.i386) || (startsWith(github.ref, 'refs/tags/v') && vars.BUILD_I386 == 'true')
+    needs: [linux]
+    runs-on: ubuntu-latest
+    steps:
+      # Keine Zugangsdaten im Arbeitsordner, den der Container sieht.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: UI bauen
+        working-directory: ui
+        run: npm ci && npm run build
+      - name: Paket i386 bauen (Container)
+        run: docker run --rm --security-opt seccomp=unconfined --platform linux/386 -v "$PWD:/src" -w /src i386/debian:bookworm setarch i686 bash tools/build_i386.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-i386
+          path: target/release/bundle/deb/*.deb
+          if-no-files-found: error
+
+  # Nur für Releases und nur auf Anforderung (Variable `BUILD_WINDOWS`; sonst
+  # wird der Installer lokal gebaut): komplette Prüfung unter Windows und
+  # Installer in einem Lauf (spart die doppelte Einrichtung).
+  release-windows:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.BUILD_WINDOWS == 'true'
+    needs: [linux]
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: UI installieren
+        working-directory: ui
+        run: npm ci
+      - name: Rust testen
+        run: cargo test --workspace
+      - name: Installer bauen
+        run: npm --prefix ui run tauri -- build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: target/release/bundle/nsis/hamterm_*_x64-setup.exe
+          if-no-files-found: error
+
+  # Nur Tags: Release mit allen gebauten Paketen (Windows-Installer nur, wenn
+  # hier gebaut; sonst lädt ihn der Nutzer danach hoch).
+  publish:
+    if: >-
+      always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      && needs.linux-packages.result == 'success'
+      && contains(fromJSON('["success","skipped"]'), needs.release-windows.result)
+      && contains(fromJSON('["success","skipped"]'), needs.linux-i386.result)
+    needs: [release-windows, linux-packages, linux-i386]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Nur für CHANGELOG.md und das Auszugsskript.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release anlegen und Dateien anhängen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Artefakte behalten ihre Ordner (z. B. armv7-…/release/bundle/deb):
+          # Pakete und Installer flach einsammeln.
+          mkdir upload
+          find dist -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*-setup.exe' \) -exec cp {} upload/ \;
+          ls -l upload
+          # Mindestens amd64 und arm64 (.deb).
+          test "$(ls upload | wc -l)" -ge 2
+          # Release-Text: Abschnitt der Version aus CHANGELOG.md; fehlt er,
+          # die von GitHub erzeugten Notizen (mit Warnung im Lauf).
+          sh tools/changelog_section.sh "${GITHUB_REF_NAME#v}" > notes.md
+          if [ -s notes.md ]; then
+            notes=(--notes-file notes.md)
+          else
+            echo "::warning::Kein Abschnitt [${GITHUB_REF_NAME#v}] in CHANGELOG.md"
+            notes=(--generate-notes)
+          fi
+          gh release create "$GITHUB_REF_NAME" upload/* --repo "$GITHUB_REPOSITORY" --title "hamterm ${GITHUB_REF_NAME#v}" "${notes[@]}"

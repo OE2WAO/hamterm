@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/hamterm-ax25",
+    "crates/hamterm-transport",
+    "crates/hamterm-modem",
+    "crates/hamterm-aprs",
+    "crates/hamterm-app",
+    "crates/hamterm-sim",
+    "src-tauri",
+]
+
+[workspace.package]
+edition = "2021"
+version = "0.9.5"

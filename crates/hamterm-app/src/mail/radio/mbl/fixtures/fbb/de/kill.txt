@@ -1,0 +1,3 @@
+killed|Nachricht #4711 wurde geloescht.
+denied|*** Fehler : Nachricht #4711 kann nicht geloescht werden.
+notfound|*** Fehler : Nachricht #4711 existiert nicht.

@@ -1,0 +1,39 @@
+
+OE5ZYX > OE2WAO   29.11.26 16:38z 2 Lines 44 Bytes #999 (0) @ OE2XZR.#OE2.AUT.E
+MID : TB[OE2XZR01Z
+Subj: Eins
+Path: OE2XZR
+
+Sent: 261129/1638z @:OE2XZR.#OE2.AUT.EU [Test] obcm1.08-5-g2f4a
+From: OE5ZYX @ OE2XZR.#OE2.AUT.EU (Hans)
+To:   OE2WAO @ OE2XZR.#OE2.AUT.EU
+
+Text eins.
+Noch mehr.
+
+-------------------------------------------------------------------------------
+OE5ZYX > OE2WAO   30.11.26 09:05z 3 Lines 60 Bytes #999 (0) @ OE2XZR.#OE2.AUT.E
+MID : TB[OE2XZR02Z
+Subj: Zwei
+
+Sent: 261130/0905z @:OE2XZR.#OE2.AUT.EU [Test] obcm1.08-5-g2f4a
+From: OE5ZYX @ OE2XZR.#OE2.AUT.EU (Hans)
+To:   OE2WAO @ OE2XZR.#OE2.AUT.EU
+
+Oben
+-------------------------------------------------------------------------------
+Unten
+
+-------------------------------------------------------------------------------
+OE2WAO > OE2WAO   05.12.26 00:17z 1 Lines 12 Bytes #999 (0) @ OE2XZR
+MID : TB[OE2XZR03Z
+Subj: Drei
+Path: OE2XZR
+
+Sent: 261205/0017z @:OE2XZR.#OE2.AUT.EU [Test] obcm1.08-5-g2f4a
+From: OE2WAO @ OE2XZR.#OE2.AUT.EU (Mike)
+To:   OE2WAO @ OE2XZR.#OE2.AUT.EU
+
+Nur eine Zeile
+
+1(OE2WAO)-->

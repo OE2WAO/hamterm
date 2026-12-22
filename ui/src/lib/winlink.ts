@@ -1,0 +1,111 @@
+// Winlink in MAIL: Adressprüfung wie im Backend, Grenzen und Sichtbarkeit des Kontos.
+import type { Settings, WinlinkStatus } from "./api";
+import { callEntry } from "./ownCalls";
+
+/** Längster Betreff (Winlink-Grenze 128 Zeichen, wl2k-go/CMS; wie `SUBJECT_MAX` in `src-tauri/src/winlink.rs`). */
+export const WINLINK_SUBJECT_MAX = 128;
+
+/**
+ * Ab dieser Gesamtgröße der Anhänge ein Hinweis beim Schreiben (kein Verbot): Winlink-Doku nennt
+ * 120 KB als übliche Größengrenze einer Nachricht. Die harte technische Grenze (8 MB, `MAX_MESSAGE`
+ * in `b2f.rs`) prüft das Backend.
+ */
+export const WINLINK_ATTACH_WARN = 120 * 1024;
+
+const steuer = /\p{Cc}/u;
+
+/** Rufzeichen (auch mit SSID) wie `is_callsign` in `address.rs`: 3–7 Zeichen, Buchstabe und Ziffer, optional `-0`…`-99`. */
+function isCallsign(s: string): boolean {
+  const i = s.indexOf("-");
+  const base = i < 0 ? s : s.slice(0, i);
+  if (i >= 0 && !/^[0-9]{1,2}$/.test(s.slice(i + 1))) return false;
+  return /^[A-Za-z0-9]{3,7}$/.test(base) && /[0-9]/.test(base) && /[A-Za-z]/.test(base);
+}
+
+/** Internet-Adresse wie `is_internet` in `address.rs` (höchstens 254 Byte). */
+function isInternet(s: string): boolean {
+  const at = s.indexOf("@");
+  if (at < 0) return false;
+  const local = s.slice(0, at);
+  const domain = s.slice(at + 1);
+  const verboten = /[<>,;:"]/;
+  return (
+    new TextEncoder().encode(s).length <= 254 &&
+    local !== "" &&
+    !domain.includes("@") &&
+    !/\s/u.test(s) &&
+    !steuer.test(s) &&
+    !verboten.test(local) &&
+    domain.includes(".") &&
+    !domain.startsWith(".") &&
+    !domain.endsWith(".") &&
+    !domain.includes("..") &&
+    !verboten.test(domain)
+  );
+}
+
+/**
+ * Gültige Winlink-Empfängeradresse – dieselben Regeln wie `address::validate` im Backend
+ * (`crates/hamterm-app/src/mail/winlink/address.rs`, nach wl2k-go, MIT): Rufzeichen,
+ * `RUF@winlink.org` oder Internet-Adresse; ein Präfix `SMTP:` ist erlaubt; keine Steuerzeichen.
+ */
+export function winlinkAddressValid(addr: string): boolean {
+  let a = addr.trim();
+  if (!a || steuer.test(a)) return false;
+  if (a.slice(0, 5).toLowerCase() === "smtp:") a = a.slice(5);
+  const at = a.indexOf("@");
+  if (at < 0) return isCallsign(a);
+  if (a.slice(at + 1).toLowerCase() === "winlink.org") return isCallsign(a.slice(0, at));
+  return isInternet(a);
+}
+
+/** Empfängerliste aufteilen wie `split_addrs` im Backend: Komma/Semikolon, leere weglassen. */
+export function splitWinlinkAddrs(s: string): string[] {
+  return s
+    .split(/[,;]/)
+    .map((a) => a.trim())
+    .filter((a) => a !== "");
+}
+
+/**
+ * Winlink ist bis zur Registrierung von hamterm beim Winlink-Team ganz ausgeblendet. Freigeben für einen
+ * eigenen Bau mit `VITE_HAMTERM_WINLINK=1`; Tests und Entwicklungsserver sehen Winlink immer (wie `WINLINK_RELEASED` in settings.rs).
+ */
+export const WINLINK_RELEASED: boolean = import.meta.env.VITE_HAMTERM_WINLINK === "1" || import.meta.env.MODE === "test" || import.meta.env.DEV;
+
+/**
+ * Winlink ist freigegeben. Vorübergehend an die Notfallfunktionen gekoppelt; das ist die einzige
+ * Stelle dieser Kopplung in der Oberfläche. Dieselbe Regel wie `Settings::emergency_on` im Backend:
+ * eingeschaltet und Rechtshinweis bestätigt.
+ */
+export function winlinkAllowed(s: Settings | null | undefined): boolean {
+  if (!WINLINK_RELEASED) return false;
+  const e = s?.advanced?.emergency;
+  return e?.enabled === true && e.legal_ack_at != null;
+}
+
+/** Winlink wirksam für dieses Rufzeichen: freigegeben und „Winlink nutzen“ an (`calls[].winlink.enabled`). */
+export function winlinkEnabled(s: Settings | null | undefined, call: string): boolean {
+  return winlinkAllowed(s) && callEntry(s, call)?.winlink?.enabled === true;
+}
+
+/** Winlink über Telnet wirksam (fehlender Schalter zählt als an). */
+export function winlinkTelnetOn(s: Settings | null | undefined, call: string): boolean {
+  return winlinkEnabled(s, call) && callEntry(s, call)?.winlink?.telnet_enabled !== false;
+}
+
+/** Winlink über Packet wirksam. */
+export function winlinkPacketOn(s: Settings | null | undefined, call: string): boolean {
+  return winlinkEnabled(s, call) && callEntry(s, call)?.winlink?.packet?.enabled === true;
+}
+
+/**
+ * Gruppe „Winlink“ in der Ordnerspalte zeigen: nie ohne Freigabe; sonst eingeschaltet oder
+ * Winlink-Mails vorhanden (ungelesen/Postausgang laut Stand; schon einmal abgeglichen = es kann Mails geben).
+ */
+export function winlinkGroupVisible(s: Settings | null | undefined, call: string, st: WinlinkStatus | null | undefined): boolean {
+  if (!winlinkAllowed(s)) return false;
+  if (winlinkEnabled(s, call)) return true;
+  if (!st) return false;
+  return st.counts.inbox_unread > 0 || st.counts.outbox > 0 || (st.counts.drafts ?? 0) > 0 || st.last_ok_ms !== null;
+}

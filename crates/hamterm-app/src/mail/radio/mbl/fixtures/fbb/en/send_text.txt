@@ -1,0 +1,1 @@
+Enter the text for this message, end with Ctrl-Z or /EX on a blank line) : 

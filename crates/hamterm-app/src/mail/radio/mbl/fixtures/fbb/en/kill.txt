@@ -1,0 +1,4 @@
+killed|Message #4711 has been killed.
+denied|*** Error : You cannot kill message #4711.
+notfound|*** Error : Message #4711 does not exist.
+notfound2|*** Error : #4711 does not exist.

@@ -1,0 +1,39 @@
+# Python-Zwischendateien (tools/)
+tools/__pycache__/
+
+# Rust / Tauri
+/target/
+**/target/
+src-tauri/gen/
+
+# Node / Frontend
+node_modules/
+dist/
+
+# Lokale Einstellungen, Mitschnitte, Diagnose
+.claude/settings.local.json
+*.pcap
+*.pcapng
+*.log
+*.htb
+.env
+
+# Lokaler Ordner mit Zugangsdaten, nie einchecken
+/source/
+
+# Betriebssystem
+Thumbs.db
+.DS_Store
+
+# Tauri-Ausgabe / Frontend-Build
+ui/node_modules/
+ui/dist/
+
+# Interne Unterlagen (eigenes privates Repository) und lokale Werkzeuge
+/intern/
+/CLAUDE.md
+CLAUDE.local.md
+/.claude/
+/.superpowers/
+/temp/
+/pcap/

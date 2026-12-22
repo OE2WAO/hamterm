@@ -1,0 +1,3 @@
+Message: 123 Bid:  123_OE0BOX Size: 45
+@BBS specified, but no forwarding info is available - msg may not be delivered
+de OE0BOX>

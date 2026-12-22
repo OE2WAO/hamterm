@@ -1,0 +1,4 @@
+crates/hamterm-app/tests/fixtures/7plus/* binary
+crates/hamterm-app/src/hmode/dict/v1.txt -text
+crates/hamterm-app/src/mail/radio/fixtures/** text eol=lf
+crates/hamterm-app/src/mail/winlink/fixtures/* binary

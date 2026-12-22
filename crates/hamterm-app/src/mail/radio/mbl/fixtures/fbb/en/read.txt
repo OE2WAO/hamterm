@@ -1,0 +1,18 @@
+From        : DL1ABC
+To          : OE2WAO@OE0BOX  
+Type/Status : PN
+Date/Time   : 09-Dec-26 17:42
+BID (MID)   : 4711_OE0BOX
+Message #   : 4711
+Subject     : Test mail
+
+(This message has been read 0 times so far in this BBS).
+
+Hallo Mike,
+zweite Zeile.
+
+73 de DL1ABC
+
+         --- End of message#: 4711 from DL1ABC to OE2WAO ---
+
+(1) OE0BOX BBS (H for help) >

@@ -1,0 +1,27 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+ "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- Eigener Menüordner "Hamradio" für Programme mit Kategorie HamRadio.
+     Wird mit dem Ordner des Pakets hamradiomenus zusammengeführt, falls es
+     installiert ist (gleicher Name). Unter "Internet"/"Netzwerk" ausgeblendet. -->
+<Menu>
+  <Name>Applications</Name>
+  <Menu>
+    <Name>Hamradio</Name>
+    <Directory>hamterm-hamradio.directory</Directory>
+    <Include>
+      <Category>HamRadio</Category>
+    </Include>
+  </Menu>
+  <Menu>
+    <Name>Internet</Name>
+    <Exclude>
+      <Category>HamRadio</Category>
+    </Exclude>
+  </Menu>
+  <Menu>
+    <Name>Network</Name>
+    <Exclude>
+      <Category>HamRadio</Category>
+    </Exclude>
+  </Menu>
+</Menu>

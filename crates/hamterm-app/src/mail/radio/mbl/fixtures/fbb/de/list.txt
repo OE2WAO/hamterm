@@ -1,0 +1,8 @@
+
+Msg#   TSLD  Byte An    @ BBS   Von    Dat./Zeit Titel  (Anwahl: LC *)
+=====  ====  ==== ===== ======= ====== ====/==== ======
+4711   PN     345 OE2WAO@OE0BOX DL1ABC 1209/1742 Test mail
+4710   BNL   1204 ALL           F6ABC  1208/1130 Test bulletin
+4709   B$    2048 WX    @WW     DL2XYZ 1220/0800 Wetter  mit zwei Leerzeichen
+4708   PYLD    87 OE2WAO        OE5XYZ 0115/2359 Binaer
+1234567 TN     300 OE2WAO@DB0ABC OE5XYZ 1211/0000 

@@ -1,0 +1,15 @@
+[package]
+name = "hamterm-transport"
+version.workspace = true
+edition.workspace = true
+
+[features]
+serde = ["dep:serde", "hamterm-ax25/serde"]
+
+[dependencies]
+cpal = "0.18"
+hamterm-ax25 = { path = "../hamterm-ax25" }
+hamterm-modem = { path = "../hamterm-modem" }
+serde = { version = "1", features = ["derive"], optional = true }
+serialport = { version = "4", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util"] }

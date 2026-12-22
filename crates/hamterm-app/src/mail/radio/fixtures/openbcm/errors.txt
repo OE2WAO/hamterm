@@ -1,0 +1,6 @@
+unknown_de|Fuer XYZ ist kein Verzeichnis eingerichtet.
+unknown_en|Board XYZ is unknown.
+empty_de|Fuer OE2WAO @ OE2XZR.#OE2.AUT.EU ist keine Nachricht gespeichert.
+empty_en|No messages found for OE2WAO @ OE2XZR.#OE2.AUT.EU.
+unread_de|Fuer OE2WAO @ OE2XZR.#OE2.AUT.EU ist keine ungelesene Nachricht gespeichert.
+none_de|Keine Nachricht gefunden.

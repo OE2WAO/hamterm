@@ -1,0 +1,15 @@
+
+OE2WAO > OEVSV    01.12.26 10:00z 3 Lines 70 Bytes #999 (0) @ OE
+BID : A9YOE2XZR00W
+Subj: Treffen am Samstag
+Path: OE2XZR
+
+Sent: 261201/1000z @:OE2XZR.#OE2.AUT.EU [Test/Standort] obcm1.08-5-g2f4a
+From: OE2WAO @ OE2XZR.#OE2.AUT.EU (Mike)
+To:   OEVSV @ OE
+
+Wir treffen uns am Samstag.
+Bitte anmelden.
+Danke!
+
+1(VEREINE/OEVSV)-->

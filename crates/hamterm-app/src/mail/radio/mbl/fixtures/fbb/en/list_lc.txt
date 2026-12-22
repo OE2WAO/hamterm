@@ -1,0 +1,3 @@
+
+Msg#   TSLD  Size To    @Route  From   Date/Time Subject  [LC-choice: DX]
+4710   BNL   1204 ALL           F6ABC  1208/1130 Test bulletin

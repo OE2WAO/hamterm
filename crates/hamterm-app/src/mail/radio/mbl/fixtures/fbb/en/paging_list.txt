@@ -1,0 +1,2 @@
+4711   PN     345 OE2WAO@OE0BOX DL1ABC 1209/1742 Test mail
+ENTER = continue, A = Abort, R/V # = Read message # ->

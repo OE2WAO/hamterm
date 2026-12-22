@@ -1,0 +1,4 @@
+name|Please enter your first name :
+qth|City (without ZIP code !)    :
+homebbs|Please enter your HomeBBS    :
+zip|Please enter your ZIP code   :

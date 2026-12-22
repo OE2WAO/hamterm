@@ -1,0 +1,4 @@
+
+Msg#   TSLD  Byte An    @ BBS   Von    Dat./Zeit Titel  (Anwahl: LC DX)
+=====  ====  ==== ===== ======= ====== ====/==== ======
+4710   BNL   1204 ALL           F6ABC  1208/1130 Test bulletin

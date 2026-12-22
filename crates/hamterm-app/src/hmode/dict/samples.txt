@@ -1,0 +1,45 @@
+Hallo Werner, schön dich heute wieder auf dem Knoten zu lesen.
+Bei mir ist alles ruhig, Wetter in Salzburg leider grau und kalt.
+Ich habe gestern die neue Antenne aufs Dach gebracht, SWR ist jetzt 1,3.
+Kannst du mich morgen gegen 19 Uhr auf OE2XZR-7 erreichen?
+Danke für die Mail, die Datei kam vollständig an.
+Lagemeldung 14:30: Stromausfall im Ortsteil Nord seit etwa einer Stunde.
+Einsatzleitung bittet um Rückmeldung aller Stationen bis 15:00 Uhr.
+Bedarfsanforderung: 2 Notstromaggregate und 200 Liter Diesel für die Sammelstelle Turnhalle.
+Wasserversorgung in der Gemeinde ist unterbrochen, Trinkwasser wird ab 16 Uhr am Feuerwehrhaus ausgegeben.
+Drei Leichtverletzte, ein Schwerverletzter, Rettung ist bereits vor Ort.
+Verstanden, ich gebe die Meldung an die Bezirkshauptmannschaft weiter.
+Funkverbindung zum Nachbarbezirk steht wieder, Relais läuft auf Akku.
+Bitte Lage in Sektor 2 bestätigen, wir haben dort keine Station mehr.
+Kurze Pause, ich melde mich in zehn Minuten wieder.
+Good evening Tom, nice to see you on the node again tonight.
+Thanks for the report, your signal into the digi is solid here.
+I am running 25 watts into a vertical, locator JN77 here.
+The BBS was down for maintenance this morning but is back now.
+Did you get my message about the club meeting on Friday?
+Weather here is sunny but windy, perfect for some portable work.
+Status report: shelter at the school is open, 45 people registered so far.
+Request: we need blankets, drinking water and a doctor at the shelter.
+Road to the valley is blocked by a landslide, use the northern route.
+All stations please stand by, priority traffic from emergency operations.
+Copy that, will relay to the county office within five minutes.
+Message received, thank you and 73 from Salzburg.
+Wie ist dein Locator? Ich bin in JN67NT, also gar nicht so weit weg.
+Mein Rufzeichen ist OE5ABC, Name Franz, QTH Linz.
+Ich höre dich mit 59, die Verbindung über den Digi ist stabil.
+Leider viele Wiederholungen heute, vielleicht ist der Kanal überlastet.
+Hast du die neue Version von hamterm schon ausprobiert?
+Ja, die Komprimierung macht sich bei 1200 Baud deutlich bemerkbar.
+Uhrzeit der nächsten Lagemeldung: 18:00 Uhr, dann jede volle Stunde.
+Notunterkunft im Gemeindezentrum hat noch Platz für etwa 30 Personen.
+Der Pegel der Salzach steigt weiter, Hochwasserwarnung für die Altstadt.
+Kein Mobilfunk im ganzen Tal, Festnetz ebenfalls gestört.
+Bitte um Rückruf auf 145.500 MHz, falls Packet ausfällt.
+Have a nice weekend and see you next week on the board.
+QRV again after a long break, new rig is working fine.
+Ich bin dann QRT, vielen Dank für das nette Gespräch und 73!
+Sammelplatz für die Helfer ist der Parkplatz hinter dem Rathaus.
+Fahrzeug mit Sanitätsmaterial ist um 12:45 Uhr abgefahren, Ankunft etwa 13:30.
+Wer kann heute Nacht die Station im Feuerwehrhaus besetzen?
+Test, test, bitte kurz bestätigen, ob die Nachricht ankommt.
+Bis später, ich muss noch das Abendessen kochen.

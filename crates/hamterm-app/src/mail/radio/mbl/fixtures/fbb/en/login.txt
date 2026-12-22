@@ -1,0 +1,13 @@
+[FBB-7.05f-AB1FHMR$]
+OE0BOX BBS, QTH JN67NT.
+Hello Mike, you are now on channel 2.
+Here are 1234 active messages, 4711 is last message and 
+4700 is the last you have listed.
+
+Assigned channels:
+Ch. 2  (144.800) : OE2WAO-0  - Wed 09/12/26 12:34
+
+
+You have 2 new (unread) message(s).
+
+(1) OE0BOX BBS (H for help) >

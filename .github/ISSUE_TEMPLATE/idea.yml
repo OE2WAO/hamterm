@@ -1,0 +1,20 @@
+name: Idea / Wunsch
+description: Suggest an improvement or a new function / Verbesserung oder neue Funktion vorschlagen
+labels: ["idea"]
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: What do you want to achieve? / Was möchtest du erreichen?
+      description: The goal helps more than a finished solution. / Das Ziel hilft mehr als eine fertige Lösung.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How could it work? / Wie könnte es aussehen?
+  - type: textarea
+    id: other
+    attributes:
+      label: Seen elsewhere? / Anderswo gesehen?
+      description: Other programs that do it well / Andere Programme, die es gut lösen

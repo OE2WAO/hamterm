@@ -1,0 +1,17 @@
+From: DL1ABC@OE0BOX.#OE2.AUT.EU
+To: OE2WAO
+Type/Status: PN
+Date/Time: 09-Dec 17:42Z
+Bid: 12345_OE0BOX
+Title: Test mail
+
+R:261209/1742Z 12345@OE0BOX.#OE2.AUT.EU BPQ6.0.24
+
+Hallo Mike,
+zweite Zeile.
+
+73 de DL1ABC
+
+
+[End of Message #12345 from DL1ABC@OE0BOX.#OE2.AUT.EU]
+de OE0BOX>

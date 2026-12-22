@@ -1,0 +1,6 @@
+12345  09-Dec PN     512 OE2WAO @OE0BOX DL1ABC Test mail
+12344  08-Dec BN    1024 ALL            N1ABC  Bulletin title
+12343  20-Dec B$    2048 WX     @WW     DL2XYZ Wetter  mit zwei Leerzeichen
+12342  15-jan PY      87 RMS:OE2WAO        OE2WAO An Winlink
+12341  11-DEC TN     300 OE2WAO @DB0ABC OE5XYZ Lange Via
+12340  05-Xyz PF      99 OE2WAO         DL1ABC Monat unbekannt

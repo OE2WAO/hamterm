@@ -1,0 +1,34 @@
+[package]
+name = "hamterm"
+version.workspace = true
+edition.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "2"
+# Zweiter Start holt das laufende Fenster nach vorn und endet.
+tauri-plugin-single-instance = "2"
+hamterm-app = { path = "../crates/hamterm-app" }
+hamterm-aprs = { path = "../crates/hamterm-aprs" }
+hamterm-ax25 = { path = "../crates/hamterm-ax25" }
+hamterm-transport = { path = "../crates/hamterm-transport", features = ["serde"] }
+directories = "5"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["sync"] }
+zeroize = "1"
+tracing = "0.1"
+base64 = "0.22"
+arboard = { version = "3.7.0", default-features = false, features = ["image-data"] }
+
+[dev-dependencies]
+# Nachgebaute OpenBCM-Box für die Mail-Tests.
+hamterm-app = { path = "../crates/hamterm-app", features = ["testbox"] }
+serde_json = "1"
+tempfile = "3"
+rusqlite = "0.37"

@@ -1,0 +1,16 @@
+
+OE5ZYX > OE2WAO   29.11.26 16:38z 2 Lines 44 Bytes #999 (0) @ OE2XZR.#OE2.AUT.E
+MID : TB[OE2XZR01Z
+Read: OE2WAO
+Subj: Testnachricht
+Path: OE2XZR
+
+Sent: 261129/1638z @:OE2XZR.#OE2.AUT.EU [Test/Standort] obcm1.08-5-g2f4a
+From: OE5ZYX @ OE2XZR.#OE2.AUT.EU (Hans)
+To:   OE2WAO @ OE2XZR.#OE2.AUT.EU
+X-Info: Sent with login password
+
+Dies ist ein Test.
+Zweite Zeile.
+
+1(OE2WAO)-->

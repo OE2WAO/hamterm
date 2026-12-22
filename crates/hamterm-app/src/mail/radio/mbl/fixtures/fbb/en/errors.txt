@@ -1,0 +1,5 @@
+invalid|*** Error : [XYZ] is not a valid command.
+space|*** Error : You forgot a space after the command.
+noto|*** Error : The 'To' field is missing.
+sorry|*** Sorry, there is no help available for XYZ.
+cancelled|Message for OE2WAO has been cancelled (message has no title).

@@ -1,0 +1,53 @@
+name: Bug report / Fehler melden
+description: Something does not work as expected / Etwas funktioniert nicht wie erwartet
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or German are both fine. Please remove passwords and private content from logs and recordings.
+        Deutsch oder Englisch, beides ist in Ordnung. Bitte Passwörter und Privates aus Protokollen und Mitschnitten entfernen.
+  - type: input
+    id: version
+    attributes:
+      label: hamterm version / Version
+      description: About hamterm / Programm-Info
+      placeholder: "0.9.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system / Betriebssystem
+      options:
+        - Windows
+        - Debian / Ubuntu / Mint
+        - Raspberry Pi OS 64-bit
+        - Raspberry Pi OS 32-bit
+        - Fedora
+        - Other / Anderes
+    validations:
+      required: true
+  - type: input
+    id: port
+    attributes:
+      label: Port / Anschluss
+      description: AXUDP, KISS TCP, KISS serial (which device), sound card … / AXUDP, KISS TCP, KISS seriell (welches Gerät), Soundkarte …
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Was ist passiert?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Schritte zum Nachstellen
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / Was hast du erwartet?

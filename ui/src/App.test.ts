@@ -1,0 +1,211 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushSync, mount, tick, unmount } from "svelte";
+import { get } from "svelte/store";
+
+vi.mock("./lib/api", () => ({
+  getSettings: vi.fn(() => new Promise(() => {})),
+  saveSettings: vi.fn(() => Promise.resolve()),
+  onEngineEvent: vi.fn(() => Promise.resolve(() => {})),
+  startupNotes: vi.fn(() => Promise.resolve([] as string[])),
+  onMailEvent: vi.fn(() => Promise.resolve(() => {})),
+  onWinlinkEvent: vi.fn(() => Promise.resolve(() => {})),
+  onSettingsChanged: vi.fn(() => Promise.resolve(() => {})),
+  mailStatus: vi.fn(() => new Promise(() => {})),
+}));
+
+const leereEinstellungen = (call: string): Settings => ({
+  station: { auto_ssid: true, send_sid: true, default_profile: 1 },
+  calls: call
+    ? [{ call, name: "", locator: "", qth: "", email: "", website: "", note: "", profiles: [{ id: 1, label: "", ssids: [0], ports: [] }] }]
+    : [],
+  ports: [],
+  ui: { theme: "auto", accent: "", colors: {}, font: "IBM Plex Mono", size: 14, density: "normal", lang: "de", date_format: "auto" },
+  monitor: { time: true, hex: false, info: true, ui: true, status: true, debug: false, details: true, dock_open: true },
+  diagnostics: { log_level: "info" },
+  notify: { flash: true, toast: false, badge: false, sound: false },
+  incoming: { accept: "all", focus_tab: false },
+  texts: {
+    ctext_known: { enabled: true, text: "" },
+    ctext_unknown: { enabled: true, text: "" },
+  },
+});
+
+import App from "./App.svelte";
+import { getSettings, onEngineEvent, onMailEvent, onSettingsChanged, startupNotes, type MailStatus, type Settings } from "./lib/api";
+import { mailState } from "./lib/mail";
+import { setLang } from "./lib/i18n";
+import { notice, settings, settingsPanel, view } from "./lib/stores";
+
+describe("App", () => {
+  beforeEach(() => {
+    setLang("de");
+    view.set("terminal");
+    settings.set(null);
+    vi.mocked(onEngineEvent).mockClear();
+  });
+
+  it("zeigt Rahmen mit Marke, Navigation und Statusleiste", () => {
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    expect(target.querySelector(".brand")?.textContent).toContain("hamterm");
+    expect(target.querySelector("nav.rail")).not.toBeNull();
+    expect(target.querySelector("footer.statusbar")).not.toBeNull();
+    unmount(app);
+  });
+
+  it("Alle Navigationspunkte aktiv (Mail seit Phase 3)", () => {
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    const knoepfe = [...target.querySelectorAll<HTMLButtonElement>(".rail button")];
+    const off = knoepfe.filter((b) => b.disabled).map((b) => b.textContent?.trim());
+    expect(off).toEqual([]);
+    // Reihenfolge wie in Phase 1, neue Einträge an ihrem Platz; Optionen unten.
+    expect(knoepfe.map((b) => b.textContent?.trim())).toEqual([
+      "Terminal",
+      "Monitor",
+      "Mail",
+      "APRS",
+      "Kontakte",
+      "Logbuch",
+      "Optionen",
+    ]);
+    const optionen = knoepfe.find((b) => b.textContent?.trim() === "Optionen");
+    expect(optionen?.disabled).toBe(false);
+    unmount(app);
+  });
+
+  it("Navigation wechselt die Ansicht", async () => {
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    [...target.querySelectorAll<HTMLButtonElement>(".rail button")]
+      .find((b) => b.textContent?.trim() === "Monitor")!
+      .click();
+    await tick();
+    expect(get(view)).toBe("monitor");
+    unmount(app);
+  });
+
+  it("Ereignis mail setzt den Mail-Zustand (Zähler in der Navigation)", async () => {
+    mailState.set(null);
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    flushSync();
+    const cb = vi.mocked(onMailEvent).mock.calls.at(-1)![0] as (s: MailStatus) => void;
+    cb({
+      running: false,
+      last_ok_ms: 1,
+      last_report: { new_personal: 2, new_board: 0, sent: 0, deleted: 0, errors: [], finished_ms: 1 },
+      counts: { inbox_unread: 2, outbox: 0, boards: [] },
+      enabled: true,
+      has_password: true,
+      note: null,
+    });
+    await tick();
+    expect(get(mailState)?.counts.inbox_unread).toBe(2);
+    expect(target.querySelector(".rail .badge")?.textContent).toBe("2");
+    unmount(app);
+  });
+
+  it("Ereignis settings übernimmt die Einstellungen (kein veralteter Stand bei späterem Speichern)", async () => {
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    flushSync();
+    const cb = vi.mocked(onSettingsChanged).mock.calls.at(-1)![0] as (s: Settings) => void;
+    cb(leereEinstellungen("OE2NEU"));
+    await tick();
+    expect(get(settings)?.calls[0].call).toBe("OE2NEU");
+    unmount(app);
+  });
+
+  it("abonniert Engine-Ereignisse genau einmal", () => {
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    flushSync();
+    expect(vi.mocked(onEngineEvent)).toHaveBeenCalledTimes(1);
+    unmount(app);
+  });
+
+  it("Einstellungen setzen data-theme, Verfügbarkeitswort und Sprache", async () => {
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    settings.set({
+      ...leereEinstellungen("OE3XYZ"),
+      ui: { ...leereEinstellungen("").ui, theme: "light", lang: "en" },
+      station: { auto_ssid: true, send_sid: true, default_profile: 1 }, calls: [{ call: "OE3XYZ", name: "", locator: "", qth: "", email: "", website: "", note: "", profiles: [{ id: 1, label: "", ssids: [1], ports: [] }] }],
+    });
+    await tick();
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(target.querySelector(".tb-call [data-avail-word]")?.textContent).toBe("Online");
+    const namen = [...target.querySelectorAll(".rail button")].map((b) => b.textContent?.trim());
+    expect(namen).toContain("Settings");
+    unmount(app);
+  });
+
+  it("erster Start ohne Rufzeichen öffnet Optionen/Station mit Hinweis", async () => {
+    vi.mocked(getSettings).mockResolvedValueOnce(leereEinstellungen(""));
+    const target = document.createElement("div");
+    document.body.appendChild(target);
+    const app = mount(App, { target });
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+      await tick();
+    }
+    expect(get(view)).toBe("settings");
+    expect(get(settingsPanel)).toBe("station");
+    expect(target.querySelector("[data-view=settings] .note")?.textContent).toContain("Rufzeichen");
+    // altes Farbschema "auto" wurde zu "system" und entfernt data-theme
+    expect(get(settings)?.ui.theme).toBe("system");
+    unmount(app);
+  });
+
+  it("zeigt nach einem Absturz einmal den Hinweis", async () => {
+    vi.mocked(startupNotes).mockResolvedValueOnce(["notice_crash_report"]);
+    notice.set(null);
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+      await tick();
+    }
+    expect(get(notice)?.key).toBe("notice_crash_report");
+    unmount(app);
+  });
+
+  it("zeigt nach unterbrochenem Einspielen diesen Hinweis zuerst", async () => {
+    vi.mocked(startupNotes).mockResolvedValueOnce(["notice_restore_interrupted", "notice_crash_report"]);
+    notice.set(null);
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+      await tick();
+    }
+    expect(get(notice)?.key).toBe("notice_restore_interrupted");
+    unmount(app);
+  });
+
+  it("ignoriert unbekannte Start-Hinweise", async () => {
+    vi.mocked(startupNotes).mockResolvedValueOnce(["etwas_anderes"]);
+    notice.set(null);
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+      await tick();
+    }
+    expect(get(notice)).toBeNull();
+    unmount(app);
+  });
+
+  it("mit Rufzeichen bleibt das Terminal die Startansicht", async () => {
+    vi.mocked(getSettings).mockResolvedValueOnce(leereEinstellungen("OE2WAO"));
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+      await tick();
+    }
+    expect(get(view)).toBe("terminal");
+    unmount(app);
+  });
+});

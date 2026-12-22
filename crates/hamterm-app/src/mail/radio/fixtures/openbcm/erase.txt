@@ -1,0 +1,8 @@
+de|Nachricht wird geloescht.
+en|Message will be erased.
+many_de|3 Nachrichten werden geloescht.
+none_de|Keine Nachricht gefunden.
+none_en|No such message found.
+denied_de|Zugriff verweigert.
+denied_en|Permission denied.
+nopw_de|Befehl nicht verfuegbar ohne Passwort.
