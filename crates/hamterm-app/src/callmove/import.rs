@@ -147,7 +147,7 @@ pub struct ImportReport {
 
 const MSG_INVALID: &str = "Rufzeichen-Datei ungültig";
 const MSG_RADIO_PORT: &str =
-    "Mail über Funk: Port in Optionen → Mail prüfen, sobald Ports zugeordnet sind.";
+    "Mail über Funk: Port in Optionen › Mail › Mailboxen prüfen, sobald Ports zugeordnet sind.";
 const MSG_VAULT: &str = "Passwortspeicher nicht verfügbar, Import abgebrochen";
 /// Name, unter dem die Arbeitskopie an die Zieldatenbank angehängt wird.
 const SRC: &str = "callmove_src";

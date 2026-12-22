@@ -50,11 +50,24 @@ describe("SettingsView", () => {
     ziel = document.body.appendChild(document.createElement("div"));
   });
 
-  it("Bereiche in der Reihenfolge des Mockups", () => {
+  it("Hauptmenüs als Überschrift, Untermenüs darunter, alles sichtbar", () => {
     loadSettings(mitNotfall(true));
     const c = mount(SettingsView, { target: ziel });
-    const namen = [...ziel.querySelectorAll(".subnav .fbtn")].map((b) => b.textContent?.trim());
-    expect(namen).toEqual(["Station", "Ports & Anbindung", "Darstellung", "Terminal", "Monitor", "Hinweise", "Texte und Vorlagen", "Eingehende Verbindungen", "Mail", "Winlink", "APRS", "Karte", "Übertragung", "Sprache", "Erweiterte Funktionen", "Backup", "Diagnose", "Über hamterm"]);
+    const eintraege = [...ziel.querySelectorAll(".subnav .sn-h, .subnav .fbtn")].map(
+      (b) => (b.classList.contains("sn-h") ? "# " : "") + b.textContent?.trim(),
+    );
+    expect(eintraege).toEqual([
+      "# Station", "Rufzeichen", "Ports & Anbindung", "Eingehende Verbindungen",
+      "# Terminal", "Anzeige", "Texte und Vorlagen", "Übertragung",
+      "Monitor",
+      "# Mail", "Mailboxen", "Winlink",
+      "# APRS", "Allgemein", "Karte",
+      "# Programm", "Darstellung", "Sprache", "Hinweise", "Erweiterte Funktionen", "Backup", "Diagnose",
+      "Über hamterm",
+    ]);
+    // Hauptmenüs ohne Untermenü sind selbst anklickbar
+    (ziel.querySelector('[data-panel="monitor"]') as HTMLButtonElement).click();
+    expect(get(settingsPanel)).toBe("monitor");
     unmount(c);
   });
 

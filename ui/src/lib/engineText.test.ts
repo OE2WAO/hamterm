@@ -28,8 +28,8 @@ describe("Meldungen des Rust-Teils", () => {
     expect(engineText("Passwort falsch oder Datei beschädigt", tr)).toBe("Wrong password or file damaged");
     expect(engineText("Rufzeichen OE2XYZ steht nicht in den Einstellungen", tr)).toBe("Callsign OE2XYZ is not in the settings");
     expect(engineText("Rufzeichen-Datei ungültig: call.json fehlt", tr)).toBe("Callsign file invalid: call.json fehlt");
-    expect(engineText("Mail über Funk: Port in Optionen → Mail prüfen, sobald Ports zugeordnet sind.", tr)).toBe(
-      "Mail over radio: check the port in Options → Mail once ports are assigned.",
+    expect(engineText("Mail über Funk: Port in Optionen › Mail › Mailboxen prüfen, sobald Ports zugeordnet sind.", tr)).toBe(
+      "Mail over radio: check the port in Settings › Mail › Mailboxes once ports are assigned.",
     );
     expect(
       engineText("Datenbankfehler: x. Nicht alles ließ sich zurücknehmen, bitte die Sicherung vor dem Einspielen einspielen: C:\s.htbak", tr),

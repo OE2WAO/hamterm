@@ -154,7 +154,7 @@ describe("MailPanel", () => {
     aendern(q<HTMLSelectElement>("select[data-mailset-call]"), "OE2WAO");
     await warten();
     expect(q<HTMLSelectElement>("#ml-radio-port").disabled).toBe(true);
-    expect(q('[data-hint="no-port"]').textContent).toBe("OE2WAO ist keinem Port zugeordnet (Optionen → Station).");
+    expect(q('[data-hint="no-port"]').textContent).toBe("OE2WAO ist keinem Port zugeordnet (Optionen › Station › Rufzeichen).");
     unmount(c);
   });
 

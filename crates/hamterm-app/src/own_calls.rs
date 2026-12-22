@@ -252,7 +252,7 @@ impl Settings {
                     .call_entry(call)
                     .map_or_else(|| call.trim().to_string(), |e| e.call.clone());
                 format!(
-                    "Rufzeichen {call} ist auf Port {name} keiner SSID-Unterkonfiguration zugeordnet (Optionen → Station)"
+                    "Rufzeichen {call} ist auf Port {name} keiner SSID-Unterkonfiguration zugeordnet (Optionen › Station › Rufzeichen)"
                 )
             })
     }
@@ -1296,7 +1296,7 @@ tcp_enabled = true
         let e = s.mail_profile_for_port("OE2XKL", PortId(2)).unwrap_err();
         assert_eq!(
             e,
-            "Rufzeichen OE2XKL ist auf Port 2 keiner SSID-Unterkonfiguration zugeordnet (Optionen → Station)"
+            "Rufzeichen OE2XKL ist auf Port 2 keiner SSID-Unterkonfiguration zugeordnet (Optionen › Station › Rufzeichen)"
         );
         assert!(s.mail_profile_for_port("OE1ABC", PortId(1)).is_err());
     }

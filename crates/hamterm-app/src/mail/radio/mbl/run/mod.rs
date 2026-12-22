@@ -32,8 +32,8 @@ pub(crate) const WINDOW: i64 = 100;
 /// Höchstens so viele Fragen beim ersten Besuch.
 const MAX_QUESTIONS: usize = 8;
 
-pub(crate) const NAME_MISSING: &str = "Name unter Optionen → Station eintragen";
-pub(crate) const QTH_MISSING: &str = "QTH unter Optionen → Station eintragen";
+pub(crate) const NAME_MISSING: &str = "Name unter Optionen › Station › Rufzeichen eintragen";
+pub(crate) const QTH_MISSING: &str = "QTH unter Optionen › Station › Rufzeichen eintragen";
 pub(crate) const UNCONFIRMED: &str = "Bestätigung der Box nicht erkannt – bitte in der Box prüfen";
 pub(crate) const HELD_HINT: &str =
     "Box hält die Mail zurück (neuer Benutzer?) – der Sysop muss sie freigeben";

@@ -75,7 +75,7 @@ const MUSTER: [RegExp, string][] = [
   [/^Datei nicht lesbar: (?<error>.+)$/s, "eng_cm_file_unreadable"],
   [/^Datei ist zu groß$/, "eng_cm_file_too_big"],
   [/^Pfad ist kein gültiger Text$/, "eng_cm_path_text"],
-  [/^Mail über Funk: Port in Optionen → Mail prüfen, sobald Ports zugeordnet sind\.$/, "eng_cm_radio_port"],
+  [/^Mail über Funk: Port in Optionen › Mail › Mailboxen prüfen, sobald Ports zugeordnet sind\.$/, "eng_cm_radio_port"],
 ];
 
 type Uebersetzung = "en" | "it";

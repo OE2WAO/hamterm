@@ -364,7 +364,7 @@
 </script>
 
 <div class="panel-h">
-  <h2 class="page-h">{$t("set_mail")}</h2>
+  <h2 class="page-h">{$t("set_nav_mailboxes")}</h2>
   <p>{$t("ml_desc")}</p>
   {#if $settings && eigenesRufzeichen}
     <div class="callsel">
