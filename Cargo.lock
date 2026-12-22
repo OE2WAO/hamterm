@@ -1940,7 +1940,7 @@ dependencies = [
 
 [[package]]
 name = "hamterm"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -1967,7 +1967,7 @@ dependencies = [
 
 [[package]]
 name = "hamterm-app"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -2011,14 +2011,14 @@ dependencies = [
 
 [[package]]
 name = "hamterm-aprs"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "hamterm-ax25"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "proptest",
  "serde",
@@ -2026,14 +2026,14 @@ dependencies = [
 
 [[package]]
 name = "hamterm-modem"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "hamterm-ax25",
 ]
 
 [[package]]
 name = "hamterm-sim"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "hamterm-app",
  "hamterm-ax25",
@@ -2044,7 +2044,7 @@ dependencies = [
 
 [[package]]
 name = "hamterm-transport"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "cpal",
  "hamterm-ax25",

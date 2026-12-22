@@ -88,7 +88,8 @@ describe("AdvancedPanel", () => {
     (ziel.querySelector("#adv-emergency") as HTMLInputElement).click();
     await warten();
     expect(ziel.querySelector('[data-testid="legal-dialog"]')).not.toBeNull();
-    expect(ziel.querySelector('[data-testid="legal-text"]')?.textContent).toContain("Du bist selbst verantwortlich");
+    expect(ziel.querySelector('[data-testid="legal-text"]')?.textContent).toContain("die Verantwortung liegt bei dir als sendender Station");
+    expect(ziel.querySelector('[data-testid="legal-text"]')?.textContent).toContain("Patientendaten");
     expect(vi.mocked(saveSettings)).not.toHaveBeenCalled();
     (ziel.querySelector('[data-testid="legal-cancel"]') as HTMLElement).click();
     await warten();

@@ -255,6 +255,8 @@ Abstand (Symbole 0..29):
 
 ## 9. Sicherheit (Version 3)
 
+**Wozu Verschlüsselung (Inhaltsschutz)?** Im Amateurfunk dürfen Aussendungen grundsätzlich nicht verschlüsselt werden; daran ändert hamterm nichts. Im Not- und Katastrophenfall kann es aber nötig sein, Patientendaten, Personenlisten oder Lagemeldungen mit personenbezogenen Angaben zu übermitteln. Dann kann der Datenschutz verlangen, dass diese Inhalte nicht für jeden lesbar sind. Für genau diesen Fall gibt es den Inhaltsschutz: ab Werk aus, erst nach Bestätigung eines Rechtshinweises freigeschaltet und hier vollständig beschrieben. Ob und wann er zulässig ist, regeln die Bestimmungen des jeweiligen Landes; die Verantwortung liegt bei der sendenden Station. Die Signatur ist keine Verschlüsselung und immer aktiv.
+
 Gilt nur bei vereinbarter Version ≥ 3 (Abschnitt 5). Mit einer Gegenstelle auf Version 2 oder 1 läuft alles wie dort, ohne Signatur und ohne Verschlüsselung (Hinweis siehe 9.9). Bausteine: Ed25519 (`ed25519-dalek` 2, Prüfung mit `verify_strict`), X25519 (`x25519-dalek` 2), SHA-256, HKDF-SHA256, HMAC-SHA256, ChaCha20-Poly1305, Argon2id. Zufall nur aus dem Betriebssystem (`OsRng`). Alle Zahlen big-endian. `‖` = Aneinanderhängen, `00` = ein Byte 0x00.
 
 ### 9.1 Rufzeichen, Stationsschlüssel, Fingerabdruck, Prüfcode

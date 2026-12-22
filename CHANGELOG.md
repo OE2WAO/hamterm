@@ -4,6 +4,9 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ## Noch nicht veröffentlicht
 
+### Geändert
+- **Zweck des Inhaltsschutzes erklärt:** Schalter und Rechtshinweis der Notfallfunktionen sagen jetzt, wofür die Verschlüsselung gedacht ist: im Not- und Katastrophenfall Patienten- und andere personenbezogene Daten so zu übermitteln, wie es der Datenschutz verlangen kann.
+
 ## [0.9.5] – 2026-12-22
 
 ### Neu

@@ -49,7 +49,7 @@ No runtime has to be installed separately.
 
 **File transfer:** AutoBIN, DIDADIT and YAPP (sending, receiving, resuming), compression none/ZIP/COMP, 7plus
 
-**Between hamterm stations:** detection of the other side, packed chat, packed and resumable files, pictures, signed messages; emergency encryption after a legal notice. The method is described openly: [hamterm-protokoll](https://github.com/OE2WAO/hamterm-protokoll).
+**Between hamterm stations:** detection of the other side, packed chat, packed and resumable files, pictures, signed messages; emergency encryption (content protection) after a legal notice – for emergencies and disasters, where patient data and other personal data may have to be transmitted and data protection can require that outsiders cannot read them. The method is described openly: [hamterm-protokoll](https://github.com/OE2WAO/hamterm-protokoll).
 
 **Interface:** light/dark, adjustable colours and font sizes, English, German, Italian; further languages via translation files
 
@@ -135,7 +135,7 @@ Eine Laufzeit muss nicht nachinstalliert werden.
 
 **Dateiübertragung:** AutoBIN, DIDADIT und YAPP (senden, empfangen, fortsetzen), Kompression Keine/ZIP/COMP, 7plus
 
-**Zwischen hamterm-Stationen:** Erkennung der Gegenstelle, gepackter Chat, gepackte und fortsetzbare Dateien, Bilder, signierte Nachrichten; Notfall-Verschlüsselung nach Rechtshinweis. Das Verfahren ist offen beschrieben: [hamterm-protokoll](https://github.com/OE2WAO/hamterm-protokoll).
+**Zwischen hamterm-Stationen:** Erkennung der Gegenstelle, gepackter Chat, gepackte und fortsetzbare Dateien, Bilder, signierte Nachrichten; Notfall-Verschlüsselung (Inhaltsschutz) nach Rechtshinweis – für den Not- und Katastrophenfall, in dem Patienten- und andere personenbezogene Daten übermittelt werden müssen und der Datenschutz verlangen kann, dass Unbeteiligte sie nicht mitlesen. Das Verfahren ist offen beschrieben: [hamterm-protokoll](https://github.com/OE2WAO/hamterm-protokoll).
 
 **Oberfläche:** Hell/Dunkel, einstellbare Farben und Schriftgrößen, Deutsch, Englisch, Italienisch; weitere Sprachen über Übersetzungsdateien
 
