@@ -451,7 +451,7 @@
   function visTrack(s: AprsStation, on: boolean): FilteredTrack {
     if (!on) return { points: s.track, hidden: "" };
     let f = filtered.get(s.track);
-    if (!f) filtered.set(s.track, (f = filterTrack(s.track, s.speed_kmh)));
+    if (!f) filtered.set(s.track, (f = filterTrack(s.track, s.speed_kmh, s.symbol)));
     return f;
   }
 

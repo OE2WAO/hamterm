@@ -67,6 +67,19 @@ button{cursor:pointer}
 .brand .ic{width:24px; height:24px; color:var(--accent); stroke-width:1.8}
 .brand small{font:500 10px/1 var(--font-mono); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:3px 5px}
 .tb-spacer{flex:1}
+/* Ports: so viele, wie passen; der Rest unter „+N“ (Titlebar.svelte). */
+.tb-ports{flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:flex-end; gap:12px; overflow:hidden}
+.tb-port-w{display:flex; flex:none}
+.tb-more{flex:none}
+.tb-more .ic{color:var(--muted)}
+.drop-menu .tb-port-row{min-width:220px}
+.tb-port-row .tb-row-st{margin-left:auto; font-size:12px; color:var(--muted)}
+/* Notfallfunktionen an: Hinweis neben dem Namen, ohne Blinken. */
+.emcom{display:flex; flex-direction:column; justify-content:center; gap:1px; height:38px; padding:0 11px; border:1px solid var(--err); border-radius:8px; background:color-mix(in srgb, var(--err) 12%, transparent); color:var(--fg); font:inherit; text-align:left; cursor:pointer; flex:none}
+.emcom:hover{background:color-mix(in srgb, var(--err) 20%, transparent)}
+.emcom-1{display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--err)}
+.emcom-2{font-size:11px; color:var(--muted); white-space:nowrap}
+@media (max-width:1100px){ .emcom-2{display:none} }
 .pill{display:inline-flex; align-items:center; gap:7px; height:30px; padding:0 11px; border:1px solid var(--line); border-radius:999px; background:var(--surface-2); font-size:12.5px; white-space:nowrap}
 .pill .mono{font-weight:600}
 .pill.retry{border-color:color-mix(in srgb, var(--err) 45%, var(--line))}

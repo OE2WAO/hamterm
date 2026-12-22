@@ -22,6 +22,8 @@ import {
   setCommandSend,
   settings,
   tabsSnapshot,
+  termStyleOverride,
+  toggleTermStyle,
   transcriptMax,
   transcripts,
   type TabsSnapshot,
@@ -86,6 +88,34 @@ describe("Tabs speichern und wiederherstellen", () => {
     // Neue Befehle bekommen Kennungen jenseits der wiederhergestellten.
     const maxUid = Math.max(...tr.filter((e) => e.k === "cmd").map((e) => (e.k === "cmd" ? e.uid : 0)));
     expect(addCommand(l[0].id, "neu")).toBeGreaterThan(maxUid);
+  });
+
+  it("merkt sich den Anzeigestil je Tab über den Neustart", () => {
+    oeffne(1);
+    oeffne(2, "OE1XBB-8");
+    toggleTermStyle(1, "messenger");
+    const snap = tabsSnapshot();
+    expect(snap.tabs.map((t) => t.style)).toEqual(["simple", undefined]);
+    resetTerminal();
+    expect(restoreTabs(JSON.stringify(snap))).toBe(2);
+    const [a, b] = get(sessions);
+    expect(get(termStyleOverride)[a.id]).toBe("simple");
+    expect(get(termStyleOverride)[b.id]).toBeUndefined();
+    // Unbekannter Stil wird übergangen.
+    resetTerminal();
+    restoreTabs(JSON.stringify({ ...snap, tabs: [{ ...snap.tabs[0], style: "bunt" }] }));
+    expect(get(termStyleOverride)).toEqual({});
+  });
+
+  it("Umschalten des Stils wird sofort übergeben", async () => {
+    oeffne(1);
+    stop = await startTabPersistence(60_000);
+    await Promise.resolve();
+    vi.mocked(putTabs).mockClear();
+    toggleTermStyle(1, "messenger");
+    await Promise.resolve();
+    expect(putTabs).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(vi.mocked(putTabs).mock.calls[0][0] as string).tabs[0].style).toBe("simple");
   });
 
   it("Unbrauchbares wird ignoriert", () => {

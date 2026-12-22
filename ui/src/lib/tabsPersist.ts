@@ -4,7 +4,7 @@
 
 import { get } from "svelte/store";
 import { loadTabs, putTabs } from "./api";
-import { activeSession, drafts, restoreTabs, sessions, settings, tabsSnapshot, transcripts } from "./stores";
+import { activeSession, drafts, restoreTabs, sessions, settings, tabsSnapshot, termStyleOverride, transcripts } from "./stores";
 
 /** Höchstens ein Schnappschuss je Zeitraum (ms) nach Änderungen. */
 export const PUT_DELAY_MS = 2000;
@@ -63,6 +63,8 @@ export async function startTabPersistence(delay = PUT_DELAY_MS): Promise<() => v
   const abmelden = [
     ...[transcripts, drafts].map((s) => s.subscribe(geaendert)),
     ...[sessions, activeSession].map((s) => s.subscribe(tabsGeaendert)),
+    // Anzeigestil umgeschaltet: sofort, damit er auch kurz vor dem Beenden erhalten bleibt.
+    termStyleOverride.subscribe(sofort),
     // Option wieder eingeschaltet: aktuellen Stand gleich vormerken.
     settings.subscribe(() => {
       const an = eingeschaltet();

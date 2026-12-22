@@ -1,6 +1,7 @@
 // Winlink in MAIL: Adressprüfung wie im Backend, Grenzen und Sichtbarkeit des Kontos.
 import type { Settings, WinlinkStatus } from "./api";
 import { callEntry } from "./ownCalls";
+import { emergencyOn } from "./emergency";
 
 /** Längster Betreff (Winlink-Grenze 128 Zeichen, wl2k-go/CMS; wie `SUBJECT_MAX` in `src-tauri/src/winlink.rs`). */
 export const WINLINK_SUBJECT_MAX = 128;
@@ -79,9 +80,7 @@ export const WINLINK_RELEASED: boolean = import.meta.env.VITE_HAMTERM_WINLINK ==
  * eingeschaltet und Rechtshinweis bestätigt.
  */
 export function winlinkAllowed(s: Settings | null | undefined): boolean {
-  if (!WINLINK_RELEASED) return false;
-  const e = s?.advanced?.emergency;
-  return e?.enabled === true && e.legal_ack_at != null;
+  return WINLINK_RELEASED && emergencyOn(s);
 }
 
 /** Winlink wirksam für dieses Rufzeichen: freigegeben und „Winlink nutzen“ an (`calls[].winlink.enabled`). */

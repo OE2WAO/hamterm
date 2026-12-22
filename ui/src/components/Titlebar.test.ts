@@ -525,3 +525,67 @@ describe("Rufzeichen-Menü (Verfügbarkeit)", () => {
     unmount(c);
   });
 });
+
+describe("Titelleiste: EMCOM-Hinweis und zu viele Ports", () => {
+  let ziel: HTMLElement;
+  beforeEach(() => {
+    setLang("de");
+    ports.set({});
+    document.body.textContent = "";
+    ziel = document.body.appendChild(document.createElement("div"));
+  });
+
+  it("EMCOM Modus nur bei eingeschalteten Notfallfunktionen; Klick führt zu Erweitert", () => {
+    settings.set(mit([]));
+    const c = mount(Titlebar, { target: ziel });
+    flushSync();
+    expect(ziel.querySelector('[data-testid="emcom"]')).toBeNull();
+    settings.set({ ...mit([]), advanced: { emergency: { enabled: true, legal_ack_at: 1, auto_accept_encryption: false } } } as Settings);
+    flushSync();
+    const b = ziel.querySelector('[data-testid="emcom"]') as HTMLButtonElement;
+    expect(b.textContent).toContain("EMCOM Modus");
+    expect(b.textContent).toContain("Nutzung für Notfälle bzw. außerhalb des Amateurfunks");
+    b.click();
+    flushSync();
+    expect(get(view)).toBe("settings");
+    expect(get(settingsPanel)).toBe("advanced");
+    // Ohne bestätigten Rechtshinweis kein Hinweis.
+    settings.set({ ...mit([]), advanced: { emergency: { enabled: true, legal_ack_at: null, auto_accept_encryption: false } } } as Settings);
+    flushSync();
+    expect(ziel.querySelector('[data-testid="emcom"]')).toBeNull();
+    unmount(c);
+  });
+
+  it("was nicht passt, steht unter „+N“ mit eigenem Port-Menü", async () => {
+    // Leiste 300 px, jeder Port 100 px, „+N“ 50 px: zwei Ports und „+2“.
+    const cw = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!;
+    const ow = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
+    Object.defineProperty(Element.prototype, "clientWidth", { configurable: true, get(this: Element) { return this.classList.contains("tb-ports") ? 300 : 0; } });
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get(this: HTMLElement) { return this.dataset.portW ? 100 : this.classList.contains("tb-more") ? 50 : 0; } });
+    try {
+      settings.set(mit([port(1, "A", "h1"), port(2, "B", "h2"), port(3, "C", "h3"), port(4, "D", "h4")]));
+      ports.set({ 1: "Up", 2: "Up", 3: "Up", 4: { Error: "kaputt" } } as never);
+      const c = mount(Titlebar, { target: ziel });
+      flushSync();
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+      flushSync();
+      const pills = [...ziel.querySelectorAll(".tb-ports .tb-port[data-port]")].map((b) => b.getAttribute("data-port"));
+      expect(pills).toEqual(["1", "2"]);
+      const mehr = ziel.querySelector('[data-testid="tb-more"]') as HTMLButtonElement;
+      expect(mehr.textContent).toContain("+2");
+      // Der versteckte Fehler bleibt sichtbar: roter Punkt am Knopf.
+      expect(mehr.querySelector(".live")?.classList.contains("err")).toBe(true);
+      mehr.click();
+      flushSync();
+      const zeilen = [...document.querySelectorAll(".drop-menu .tb-port-row")];
+      expect(zeilen.map((z) => z.getAttribute("data-port"))).toEqual(["3", "4"]);
+      (zeilen[1] as HTMLButtonElement).click();
+      flushSync();
+      expect(document.querySelector(".drop-menu [data-action='port-reconnect']")).not.toBeNull();
+      unmount(c);
+    } finally {
+      Object.defineProperty(Element.prototype, "clientWidth", cw);
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", ow);
+    }
+  });
+});

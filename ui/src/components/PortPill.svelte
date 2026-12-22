@@ -39,7 +39,8 @@
   // Klick öffnet ein Menü: Neu verbinden, Aus-/Einschalten, Port-Einstellungen.
   // Bei Soundkarte und weiterem Modem startet beides den ganzen Kanal neu: Sind dort
   // Verbindungen offen, fragt der erste Klick nach, erst der zweite führt es aus.
-  let { port, adresse = false }: { port: PortSettings; adresse?: boolean } = $props();
+  // `row`: als Zeile in der Liste „+N“ der Titelleiste (Ports, die nicht mehr in die Leiste passen).
+  let { port, adresse = false, row = false }: { port: PortSettings; adresse?: boolean; row?: boolean } = $props();
 
   let an = $derived(portOn(port));
   let status = $derived(an ? $ports[port.id] : "Off");
@@ -122,6 +123,22 @@
   }
 </script>
 
+{#if row}
+  <button
+    type="button"
+    role="menuitem"
+    class="tb-port-row"
+    class:is-off={!an}
+    title={titel}
+    aria-haspopup="menu"
+    aria-expanded={offen}
+    data-port={port.id}
+    bind:this={knopf}
+    onclick={() => (offen = !offen)}
+  >
+    <span class="live {klasse}" class:tx={sendet}></span><span>{port.name}</span><span class="tb-row-st">{status ? labelText(status, $t) : ""}</span>
+  </button>
+{:else}
 <button
   type="button"
   class="pill tb-port btn-pill"
@@ -141,6 +158,7 @@
   {#if an && (failed || neu) && status}<span>{labelText(status, $t)}</span>{/if}
   {#if failed}<span class="retry-txt">{$t("port_retry")}</span>{/if}
 </button>
+{/if}
 
 {#if offen && knopf}
   <DropMenu anchor={knopf} label={port.name} onclose={() => (offen = false)}>

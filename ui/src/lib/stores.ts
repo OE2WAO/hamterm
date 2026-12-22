@@ -340,7 +340,7 @@ export function normalizeTermStyle(v: string | undefined | null): TermStyle {
   return v === "simple" ? "simple" : "messenger";
 }
 
-/** Stil je Tab, abweichend von der Einstellung; gilt nur, solange der Tab offen ist. */
+/** Stil je Tab, abweichend von der Einstellung; wird mit den Tabs für den nächsten Start gespeichert. */
 export const termStyleOverride = writable<Record<SessionId, TermStyle>>({});
 
 /** Schaltet den Stil eines Tabs um; entspricht er danach der Einstellung, entfällt die Abweichung. */
@@ -788,6 +788,8 @@ export interface SavedTab {
   path?: { target: string; path: string };
   draft: string;
   entries: Entry[];
+  /** Anzeigestil des Tabs, nur wenn er von der Einstellung abweicht. */
+  style?: TermStyle;
 }
 
 /** Zustellstatus gesendeter Zeilen fest eintragen (die Sendekennungen gelten nur für die Sitzung). */
@@ -806,6 +808,7 @@ export function tabsSnapshot(now = Date.now()): TabsSnapshot {
   const l = get(sessions).filter((s) => !mail.has(s.id));
   const tr = get(transcripts);
   const dr = get(drafts);
+  const stile = get(termStyleOverride);
   const akt = get(activeSession);
   const i = l.findIndex((s) => s.id === akt);
   return {
@@ -822,6 +825,7 @@ export function tabsSnapshot(now = Date.now()): TabsSnapshot {
       ...(s.path ? { path: { target: s.path.target, path: s.path.path } } : {}),
       draft: dr[s.id] ?? "",
       entries: einfrieren(s.id, tr[s.id] ?? []),
+      ...(stile[s.id] ? { style: stile[s.id] } : {}),
     })),
   };
 }
@@ -858,6 +862,7 @@ export function restoreTabs(json: string): number {
   const neu: Session[] = [];
   const verlauf: Record<SessionId, Entry[]> = {};
   const entwurf: Record<SessionId, string> = {};
+  const stil: Record<SessionId, TermStyle> = {};
   let aktiv: SessionId | null = null;
   snap.tabs.forEach((t, i) => {
     if (!t || !istText(t.local) || !istText(t.remote) || typeof t.port !== "number") return;
@@ -890,12 +895,14 @@ export function restoreTabs(json: string): number {
     });
     verlauf[id] = kappen(entries);
     if (istText(t.draft) && t.draft) entwurf[id] = t.draft;
+    if (t.style === "simple" || t.style === "messenger") stil[id] = t.style;
     if (snap.active === i) aktiv = id;
   });
   if (!neu.length) return 0;
   sessions.update((l) => [...neu, ...l]);
   transcripts.update((m) => ({ ...m, ...verlauf }));
   drafts.update((m) => ({ ...m, ...entwurf }));
+  termStyleOverride.update((m) => ({ ...m, ...stil }));
   if (aktiv !== null && get(activeSession) === null) activeSession.set(aktiv);
   return neu.length;
 }

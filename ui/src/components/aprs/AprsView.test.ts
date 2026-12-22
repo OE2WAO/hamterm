@@ -248,7 +248,7 @@ describe("AprsView", () => {
       ...station(key, 2000, lat),
       track: [
         { pos: { lat, lon: 13.0 }, ms: 1000 },
-        { pos: { lat, lon: 13.06 }, ms: 2000 },
+        { pos: { lat, lon: 13.06 }, ms: 601_000 },
       ],
     });
     const pl = vi.mocked(L.polyline);
@@ -409,7 +409,7 @@ describe("AprsView", () => {
           ...station("OE2ABC-9", jetzt, 47.8),
           pos: { lat: 47.8, lon: 13 },
           track: [
-            { pos: { lat: 47.7, lon: 12.9 }, ms: jetzt - 60_000 },
+            { pos: { lat: 47.7, lon: 12.9 }, ms: jetzt - 600_000 },
             { pos: { lat: 47.8, lon: 13 }, ms: jetzt },
           ],
         },
@@ -524,7 +524,7 @@ describe("AprsView", () => {
       ...station("OE2AAA-9", 2000, 47.8),
       track: [
         { pos: { lat: 47.8, lon: 13.0 }, ms: 1000 },
-        { pos: { lat: 47.81, lon: 13.06 }, ms: 2000 },
+        { pos: { lat: 47.81, lon: 13.06 }, ms: 601_000 },
       ],
     };
     applyStations({ stations: [st], removed: [] });
@@ -616,7 +616,7 @@ describe("AprsView", () => {
     vi.mocked(L.polyline).mockClear();
     const p = (lat: number, lon: number, ms: number) => ({ pos: { lat, lon }, ms });
     applyStations({
-      stations: [{ ...station("OE2AAA-9", 2000, 47.83), track: [p(47.8, 13, 1), p(47.81, 13.01, 2), p(48, 13, 3), p(47.82, 13.02, 4), p(47.83, 13.04, 5)] }],
+      stations: [{ ...station("OE2AAA-9", 2000, 47.83), track: [p(47.8, 13, 60_000), p(47.81, 13.01, 120_000), p(48, 13, 180_000), p(47.82, 13.02, 240_000), p(47.83, 13.04, 300_000)] }],
       removed: [],
     });
     flushSync();
@@ -648,7 +648,7 @@ describe("AprsView", () => {
       ...station(key, 2000, lat),
       track: [
         { pos: { lat, lon: 13.0 }, ms: 1000 },
-        { pos: { lat: lat + 0.1, lon: 13.06 }, ms: 2000 },
+        { pos: { lat: lat + 0.1, lon: 13.06 }, ms: 601_000 },
       ],
     });
     vi.mocked(L.polyline).mockClear();

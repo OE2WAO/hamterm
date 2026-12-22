@@ -4,7 +4,13 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ## Noch nicht veröffentlicht
 
+### Neu
+- **Hinweis „EMCOM Modus“:** Sind die Notfallfunktionen eingeschaltet, steht oben neben dem Programmnamen „EMCOM Modus – Nutzung für Notfälle bzw. außerhalb des Amateurfunks“; ein Klick führt zum Schalter unter Optionen › Erweitert.
+- **Weitere Ports unter „+N“:** Passen nicht alle Ports in die Leiste oben, stehen die übrigen unter „+N“; der Punkt daran zeigt den schlechtesten Zustand, jeder Eintrag öffnet das gewohnte Port-Menü.
+
 ### Geändert
+- **Terminal merkt sich den Anzeigestil:** Ein im Tab umgeschalteter Stil (Messenger/Einfach) bleibt nach dem Beenden erhalten und gilt nach dem Start wieder für diesen Tab.
+- **APRS-Spurfilter erkennt unmögliche Sprünge:** Punkte, die am Boden schneller als 300 km/h (Luftfahrzeuge und Satelliten 1000 km/h) erreicht wären oder bei denen eine Station weg und gleich wieder zurück springt, etwa zwei Geräte unter demselben Rufzeichen, erscheinen nicht mehr in der Spur.
 - **Zweck des Inhaltsschutzes erklärt:** Schalter und Rechtshinweis der Notfallfunktionen sagen jetzt, wofür die Verschlüsselung gedacht ist: im Not- und Katastrophenfall Patienten- und andere personenbezogene Daten so zu übermitteln, wie es der Datenschutz verlangen kann.
 
 ## [0.9.5] – 2026-12-22
