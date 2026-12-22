@@ -38,11 +38,14 @@ export function formatBits(bytesPerSec: number): string {
   return `${new Intl.NumberFormat(get(lang), { maximumFractionDigits: 0 }).format(Math.round(bytesPerSec * 8))} bit/s`;
 }
 
-/** Entfernung und Richtung, z. B. "15,2 km · 156° SE"; Dezimaltrenner nach der Oberflächensprache. */
-export function formatDistance(km: number, bearing: number | null, compass: string | null): string {
+/**
+ * Entfernung und Richtung, z. B. "15,2 km · 156° SE" (bzw. Meilen mit `imperial`); Dezimaltrenner
+ * nach der Oberflächensprache.
+ */
+export function formatDistance(km: number, bearing: number | null, compass: string | null, unit: "metric" | "imperial" = "metric"): string {
   const f = new Intl.NumberFormat(get(lang), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const richtung = bearing === null ? "" : ` · ${Math.round(bearing)}°${compass ? ` ${compass}` : ""}`;
-  return `${f.format(km)} km${richtung}`;
+  return unit === "imperial" ? `${f.format(km * 0.621371)} mi${richtung}` : `${f.format(km)} km${richtung}`;
 }
 
 /** Anteil in Prozent mit einer Nachkommastelle, z. B. "25,0 %" (Trenner nach der Oberflächensprache). */

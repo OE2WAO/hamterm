@@ -194,7 +194,11 @@ export function wxNearest(points: WxPoint[], ts: number): WxPoint | null {
  * Diagramme aus den Berichten der letzten 24 Stunden vor `now`; nur solche mit Werten (Wind nur,
  * wenn je Wind wehte, wie in aprsmap).
  */
-export function wxCharts(samples: WxSample[], now: number): WxChart[] {
+/**
+ * Diagramme der letzten 24 Stunden. `conv` rechnet einzelne Größen vor dem Zeichnen um
+ * (z. B. °C in °F); die Achse richtet sich nach den umgerechneten Werten.
+ */
+export function wxCharts(samples: WxSample[], now: number, conv: Partial<Record<WxKey, (v: number) => number>> = {}): WxChart[] {
   const from = now - WX_SPAN_MS;
   const series = new Map<WxKey, WxPoint[]>();
   const sorted = samples.filter((s) => s.ts_ms > from && s.ts_ms <= now).sort((a, b) => a.ts_ms - b.ts_ms);
@@ -205,7 +209,7 @@ export function wxCharts(samples: WxSample[], now: number): WxChart[] {
       if (x === undefined || !Number.isFinite(x)) continue;
       let arr = series.get(k);
       if (!arr) series.set(k, (arr = []));
-      arr.push({ ts: s.ts_ms, v: x });
+      arr.push({ ts: s.ts_ms, v: conv[k]?.(x) ?? x });
     }
   }
   const out: WxChart[] = [];

@@ -9,7 +9,6 @@
     aprsDefaults,
     aprsMuted,
     fadeLevel,
-    fmtDistance,
     hasWeather,
     LOOK_DEFAULT,
     mapBright,
@@ -19,7 +18,6 @@
     bearingDeg,
     centerLabels,
     distanceKm,
-    fmtLatLon,
     groupAt,
     LABEL_H,
     mapView,
@@ -43,6 +41,7 @@
   import { weatherValues } from "../../lib/wxGraph";
   import WxGraphs from "./WxGraphs.svelte";
   import { filterTrack, type FilteredTrack } from "../../lib/trackFilter";
+  import { fmtCoord, fmtDist, fmtHeight, tempValue, toLocator, units } from "../../lib/units";
   import { rfView, rfWeight, type HeardPath, type RfView } from "../../lib/rfPaths";
   import { errText } from "../../lib/engineText";
   import { fill, lang, t } from "../../lib/i18n";
@@ -478,6 +477,7 @@
     const nur = only;
     const wx = wxMode;
     const tf = trackFilter;
+    const tu = $units.temp;
     viewTick;
     const age = showAge;
     if (!m) return;
@@ -508,7 +508,7 @@
       const obj = s.kind.type !== "Station";
       const symSig = s.symbol ? s.symbol.table + s.symbol.code : "";
       const t = weatherTempC(s.weather);
-      const tmp = t === null ? "" : `${t}°`;
+      const tmp = t === null ? "" : `${Math.round(tempValue(t, tu))}°`;
       const wind = weatherWind(s.weather);
       const windSig = wind ? `${wind.dir}/${wind.kn}` : "";
       const ageTxt = age ? ageShort(t0 - s.last_ms) : "";
@@ -1181,13 +1181,6 @@
 
   let zoomText = $derived(fill($t("aprs_zoom"), { z: String(Math.round(zoom)) }));
 
-  let tileText = $derived.by(() => {
-    const name = activeMap?.name ?? "–";
-    if (offline) return `${fill($t("aprs_tiles"), { map: name })} · ${$t("aprs_offline")}`;
-    const teile = [fill($t("aprs_tiles"), { map: name }), tstat?.source ?? $t("aprs_tiles_cache")];
-    if (tstat?.pending) teile.push(fill($t("aprs_tiles_pending"), { n: String(tstat.pending) }));
-    return teile.join(" · ");
-  });
 
   const dirLetter = (d: "N" | "S" | "O" | "W") => $t(`aprs_dir_${d}`);
   /** Von der gewählten Station zum Mauszeiger: Entfernung und Richtung. */
@@ -1195,10 +1188,15 @@
     const p = selStation?.pos;
     if (!cursor || !p) return "";
     const km = distanceKm(p, cursor);
-    return `${selStation!.name} → ${km < 1 ? `${Math.round(km * 1000)} m` : fmtDistance(km, $lang, true)} · ${Math.round(bearingDeg(p, cursor)) % 360}°`;
+    return `${selStation!.name} → ${fmtDist(km, $lang, $units.dist, { genau: true, fein: true })} · ${Math.round(bearingDeg(p, cursor)) % 360}°`;
   });
   let cursorText = $derived(
-    cursor ? fmtLatLon(cursor, $lang, dirLetter) + (cursorHeight !== null ? ` · ${Math.round(cursorHeight)} m` : "") : "",
+    cursor
+      ? fmtCoord(cursor, $units.coord, dirLetter) +
+          // Der Locator steht immer dabei (außer er ist schon das gewählte Format).
+          ($units.coord === "loc" ? "" : ` · ${toLocator(cursor)}`) +
+          (cursorHeight !== null ? ` · ${fmtHeight(cursorHeight, $units.dist)}` : "")
+      : "",
   );
 </script>
 
@@ -1243,7 +1241,7 @@
           : fill($t("aprs_filter_only"), { call: stations.find((x) => x.key === only)?.name ?? only ?? "" })}
     </div>{/if}
   {#if wxMode === 2}<div class="templegend" data-testid="aprs-temp-legend">
-      <div class="row"><span>{TEMP_MIN}°</span><span class="bar" style:background={legend}></span><span>+{TEMP_MAX}°</span></div>
+      <div class="row"><span>{Math.round(tempValue(TEMP_MIN, $units.temp))}°</span><span class="bar" style:background={legend}></span><span>+{Math.round(tempValue(TEMP_MAX, $units.temp))}°</span></div>
       {#if outlierCount > 0}<div class="note" data-testid="aprs-temp-outliers">
           {fill($t(outlierByHeight ? "aprs_temp_outliers_h" : "aprs_temp_outliers_d"), { n: String(outlierCount) })}
         </div>{/if}
@@ -1256,7 +1254,7 @@
       </div>
       {#each rf.hearers as h (h.name)}
         <div class="r">
-          <span class="c">{h.name ?? $t("aprs_rf_own")}</span><span>{h.count}×</span><span>{h.km === null ? $t("aprs_rf_nopos") : fmtDistance(h.km, $lang)}</span>
+          <span class="c">{h.name ?? $t("aprs_rf_own")}</span><span>{h.count}×</span><span>{h.km === null ? $t("aprs_rf_nopos") : fmtDist(h.km, $lang, $units.dist)}</span>
         </div>
       {:else}<div class="n">{$t(rfStation.kind.type === "Station" ? "aprs_rf_none" : "aprs_rf_object")}</div>{/each}
     </div>{/if}
@@ -1331,7 +1329,7 @@
       aria-label={$t("aprs_key_tf")}
       title={$t("aprs_tf_tip")}
       onclick={toggleTrackFilter}>F</button
-    > · <span class="tiles">{tileText}</span>{#if cursorText}
+    >{#if offline} · <span class="tiles">{$t("aprs_offline")}</span>{/if}{#if cursorText}
       · <span class="cur" data-testid="aprs-cursor">{cursorText}</span>{/if}{#if cursorDist}
       · <span class="cur" data-testid="aprs-cursor-dist" title={$t("aprs_cursor_dist")}>{cursorDist}</span>{/if}{#if reloadMsg}<span class="msg" role="status"> · {reloadMsg}</span>{/if}
   </div>

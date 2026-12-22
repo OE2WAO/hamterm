@@ -1,8 +1,9 @@
 <script lang="ts">
   // Stationsliste im Bereich APRS: Symbol, Rufzeichen, Entfernung, Richtung, Zeit.
   import type { AprsStation } from "../../lib/api";
-  import { bearingDeg, compass, fmtDistance, listWindow, ROW_H, stationDistance, type Position, NET_PORT, type SortKey, type WayFilter } from "../../lib/aprs";
+  import { bearingDeg, compass, listWindow, ROW_H, stationDistance, type Position, NET_PORT, type SortKey, type WayFilter } from "../../lib/aprs";
   import AprsSymbol from "./AprsSymbol.svelte";
+  import { fmtDist, units } from "../../lib/units";
   import { dateStyle, fmtTime } from "../../lib/datetime";
   import { fill, lang, t } from "../../lib/i18n";
   import { agoText } from "../../lib/portStatus";
@@ -120,7 +121,7 @@
       <span class="c"
         >{s.name}<small><span class="via" class:direct={s.via.type === "Direct"}>{viaText(s)}</span>{#if unter(s)} · {unter(s)}{/if}</small></span
       >
-      <span class="r">{d === null ? "–" : fmtDistance(d, $lang)}</span>
+      <span class="r">{d === null ? "–" : fmtDist(d, $lang, $units.dist)}</span>
       <span>{d === null || !own || !s.pos ? "–" : $t(`aprs_dir_${compass(bearingDeg(own, s.pos))}`)}</span>
       <span class="r t">{fmtTime(s.last_ms, stil)}<small data-testid="aprs-ago">{fill($t("aprs_ago"), { ago: agoText($clock - s.last_ms) })}</small></span>
     </div>

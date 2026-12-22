@@ -17,7 +17,6 @@ import {
   msgStateLabel,
   retryDelaySec,
   filterStations,
-  fmtDistance,
   sortStations,
   groupAt,
   listWindow,
@@ -169,12 +168,6 @@ describe("aprs", () => {
     expect(compass(90)).toBe("O");
     expect(compass(225)).toBe("SW");
     expect(compass(-45)).toBe("NW");
-  });
-
-  it("fmtDistance: unter 10 km eine Nachkommastelle, sonst ganze km", () => {
-    expect(fmtDistance(3.2, "de")).toBe("3,2 km");
-    expect(fmtDistance(98.4, "de")).toBe("98 km");
-    expect(fmtDistance(3.2, "en")).toBe("3.2 km");
   });
 
   it("symbolSprite: Feld in der Symbolzeile, Überlagerung bei Alternativsymbolen", () => {

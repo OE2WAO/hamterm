@@ -1,7 +1,8 @@
 <script lang="ts">
   // Detail der gewählten APRS-Station (oben in der Seitenleiste).
   import type { AprsStation } from "../../lib/api";
-  import { bearingDeg, compass, fmtDistance, fmtLatLon, stationDistance, symbolName, NET_PORT, type Position } from "../../lib/aprs";
+  import { bearingDeg, compass, stationDistance, symbolName, NET_PORT, type Position } from "../../lib/aprs";
+  import { fmtCoord, fmtDist, units } from "../../lib/units";
   import AprsSymbol from "./AprsSymbol.svelte";
   import { dateStyle, fmtTimeSec } from "../../lib/datetime";
   import { fill, lang, t } from "../../lib/i18n";
@@ -47,7 +48,7 @@
     {@const s = station}
     <div class="h">
       <span class="sym" title={symbolName(s.symbol) ?? ""}><AprsSymbol sym={s.symbol} size={26} /></span><b>{s.name}</b>
-      {#if dist !== null}<span class="dist">{fmtDistance(dist, $lang)}{richtung ? ` · ${richtung}` : ""}</span>{/if}
+      {#if dist !== null}<span class="dist">{fmtDist(dist, $lang, $units.dist)}{richtung ? ` · ${richtung}` : ""}</span>{/if}
     </div>
     <div class="kv">
       <span>{$t("aprs_kind")}</span>
@@ -67,7 +68,7 @@
       {/if}
       <span>{$t("aprs_position")}</span>
       <div class="mono">
-        {#if s.pos}{fmtLatLon(s.pos, $lang, dirLetter)}{#if s.pos_implausible}
+        {#if s.pos}{fmtCoord(s.pos, $units.coord, dirLetter)}{#if s.pos_implausible}
             <em class="warn"> · {$t("aprs_pos_implausible")}</em>{/if}{:else}{$t("aprs_no_pos")}{/if}
       </div>
       {#if s.path}

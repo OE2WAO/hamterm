@@ -6,6 +6,7 @@
   import { openUrl, type StationInfo, type StationKind } from "../lib/api";
   import { encName } from "../lib/encryption";
   import { formatDistance, formatPercent, formatRate } from "../lib/format";
+  import { units } from "../lib/units";
   import { dateStyle, fmtDateTime, fmtTimeSec } from "../lib/datetime";
   import { KIND_ICON, kindClass } from "../lib/stationKind";
   import { infoFor } from "../lib/stationCache";
@@ -184,7 +185,7 @@
           {#if sta.qth}<dt>{$t("sv_f_qth")}</dt><dd>{sta.qth}</dd>{/if}
           {#if sta.locator}<dt>{$t("sv_f_loc")}</dt><dd>{sta.locator}</dd>{/if}
           {#if info.distance_km != null}
-            <dt>{$t("info_distance")}</dt><dd>{formatDistance(info.distance_km, info.bearing_deg, info.compass)}</dd>
+            <dt>{$t("info_distance")}</dt><dd>{formatDistance(info.distance_km, info.bearing_deg, info.compass, $units.dist)}</dd>
           {/if}
           <dt>{$t("info_last")}</dt><dd>{letzte}</dd>
           <dt>{$t("info_count")}</dt><dd>{info.stats.count}</dd>

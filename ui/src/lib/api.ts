@@ -598,6 +598,10 @@ export interface UiSettings {
   mail_list_width?: number;
   /** Breite der Seitenleiste in APRS (Pixel); fehlt in älteren Tests. */
   aprs_side_width?: number;
+  /** Einheiten der Anzeige (`lib/units.ts`); fehlen in älteren Tests. */
+  dist_unit?: string;
+  temp_unit?: string;
+  coord_format?: string;
 }
 
 /** Anzeigeformat des Monitors. */

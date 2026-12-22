@@ -6,6 +6,7 @@
   import { dateStyle, fmtTimeSec } from "../../lib/datetime";
   import { lang, t } from "../../lib/i18n";
   import { settings } from "../../lib/stores";
+  import { speedUnitText, speedValue, tempUnitText, tempValue, units } from "../../lib/units";
 
   let { station, onclose }: { station: AprsStation; onclose: () => void } = $props();
 
@@ -13,18 +14,18 @@
   const W = 300;
   const H = 120;
 
-  const UNIT: Record<WxKey, string> = {
-    temp: "°C",
+  let UNIT = $derived<Record<WxKey, string>>({
+    temp: tempUnitText($units.temp),
     baro: "hPa",
-    wind: "km/h",
-    gust: "km/h",
+    wind: speedUnitText($units.dist),
+    gust: speedUnitText($units.dist),
     dir: "°",
     hum: "%",
     lum: "W/m²",
     rain1: "mm",
     rain24: "mm",
     rain0: "mm",
-  };
+  });
   const COLOR: Record<WxKey, string> = {
     temp: "#3aa655",
     baro: "#a35bd6",
@@ -43,7 +44,15 @@
   let weather = $derived(station.weather);
   let samples = $state<WxSample[] | null>(null);
   let now = $state(Date.now());
-  let charts = $derived<WxChart[]>(samples ? wxCharts(samples, now) : []);
+  let charts = $derived<WxChart[]>(
+    samples
+      ? wxCharts(samples, now, {
+          temp: (v) => tempValue(v, $units.temp),
+          wind: (v) => speedValue(v, $units.dist),
+          gust: (v) => speedValue(v, $units.dist),
+        })
+      : [],
+  );
 
   // Neu laden bei anderer Station und bei jedem neuen Wetterbericht.
   $effect(() => {

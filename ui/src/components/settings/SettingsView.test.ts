@@ -168,6 +168,27 @@ describe("SettingsView", () => {
     unmount(c);
   });
 
+  it("Sprache: Einheiten werden gespeichert, Beispiele zeigen jedes Koordinatenformat", async () => {
+    settingsPanel.set("language");
+    const c = mount(SettingsView, { target: ziel });
+    expect(ziel.querySelector('[data-dist-unit="metric"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect([...ziel.querySelectorAll("[data-coord-format] .mono")].map((e) => e.textContent)).toEqual([
+      "47°51.530 N 13°06.580 O",
+      "47.85883 13.10967",
+      `47°51'32" N 13°06'35" O`,
+      "JN67NU",
+    ]);
+    (ziel.querySelector('[data-dist-unit="imperial"]') as HTMLButtonElement).click();
+    await warten();
+    (ziel.querySelector('[data-temp-unit="f"]') as HTMLButtonElement).click();
+    await warten();
+    (ziel.querySelector('[data-coord-format="loc"]') as HTMLButtonElement).click();
+    await warten();
+    const ui = vi.mocked(saveSettings).mock.calls.at(-1)![0].ui;
+    expect([ui.dist_unit, ui.temp_unit, ui.coord_format]).toEqual(["imperial", "f", "loc"]);
+    unmount(c);
+  });
+
   it("Fehler beim Speichern setzt die Darstellung zurück und meldet es", async () => {
     settingsPanel.set("appearance");
     vi.mocked(saveSettings).mockRejectedValueOnce("kaputt");

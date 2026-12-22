@@ -1217,6 +1217,14 @@ pub struct UiSettings {
     pub mail_list_width: u16,
     /// Breite der Seitenleiste in APRS (Pixel; die Oberfläche begrenzt sie).
     pub aprs_side_width: u16,
+    /// Entfernungen und Höhen: "metric" (km, m) oder "imperial" (Meilen, Fuß).
+    pub dist_unit: String,
+    /// Temperatur: "c" (°C) oder "f" (°F).
+    pub temp_unit: String,
+    /// Koordinaten: "dm" (Grad/Minuten), "dd" (Dezimalgrad), "dms"
+    /// (Grad/Minuten/Sekunden) oder "loc" (Locator). Unbekanntes behandelt
+    /// die Oberfläche wie die Vorgabe.
+    pub coord_format: String,
 }
 
 impl Default for UiSettings {
@@ -1236,6 +1244,9 @@ impl Default for UiSettings {
             mail_folders_width: 220,
             mail_list_width: 340,
             aprs_side_width: 360,
+            dist_unit: "metric".into(),
+            temp_unit: "c".into(),
+            coord_format: "dm".into(),
         }
     }
 }
@@ -2239,6 +2250,35 @@ auto_accept_encryption = true
                 ..l
             },
             Settings::default()
+        );
+    }
+
+    #[test]
+    fn units_default_for_old_files_and_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(FILE_NAME), "[ui]\nlang = \"de\"\n").unwrap();
+        let l = Settings::load(dir.path());
+        assert_eq!(
+            (
+                l.ui.dist_unit.as_str(),
+                l.ui.temp_unit.as_str(),
+                l.ui.coord_format.as_str()
+            ),
+            ("metric", "c", "dm")
+        );
+        let mut s = Settings::default();
+        s.ui.dist_unit = "imperial".into();
+        s.ui.temp_unit = "f".into();
+        s.ui.coord_format = "loc".into();
+        s.save(dir.path()).unwrap();
+        let l = Settings::load(dir.path());
+        assert_eq!(
+            (
+                l.ui.dist_unit.as_str(),
+                l.ui.temp_unit.as_str(),
+                l.ui.coord_format.as_str()
+            ),
+            ("imperial", "f", "loc")
         );
     }
 

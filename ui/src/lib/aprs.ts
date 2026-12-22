@@ -233,33 +233,6 @@ export function compass(deg: number): Compass {
   return COMPASS[Math.round(d / 45) % 8] ?? "N";
 }
 
-/** Entfernung: unter 10 km mit einer Nachkommastelle, sonst ganze km; `genau` = immer eine Nachkommastelle. */
-export function fmtDistance(km: number, lang: string, genau = false): string {
-  const stellen = genau || km < 10 ? 1 : 0;
-  const nf = new Intl.NumberFormat(lang === "en" ? "en-US" : lang, {
-    maximumFractionDigits: stellen,
-    minimumFractionDigits: stellen,
-  });
-  return `${nf.format(km)} km`;
-}
-
-/** Position in Grad und Minuten, z. B. „47°48,21′ N 13°06,58′ O“; `dir` liefert die Buchstaben (N, S, O, W). */
-export function fmtLatLon(p: Position, lang: string, dir: (d: "N" | "S" | "O" | "W") => string): string {
-  const sep = lang === "en" ? "." : ",";
-  const teil = (v: number, stellen: number) => {
-    const a = Math.abs(v);
-    let g = Math.floor(a);
-    let min = Math.round((a - g) * 60 * 100) / 100;
-    if (min >= 60) {
-      g += 1;
-      min = 0;
-    }
-    const [ganz, frac = "00"] = min.toFixed(2).split(".");
-    return `${String(g).padStart(stellen, "0")}°${(ganz ?? "0").padStart(2, "0")}${sep}${frac}′`;
-  };
-  return `${teil(p.lat, 2)} ${dir(p.lat < 0 ? "S" : "N")} ${teil(p.lon, 3)} ${dir(p.lon < 0 ? "W" : "O")}`;
-}
-
 /** Entfernung einer Station zur eigenen Position (`null` ohne eine der beiden). */
 export function stationDistance(s: AprsStation, own: Position | null): number | null {
   return own && s.pos ? distanceKm(own, s.pos) : null;
