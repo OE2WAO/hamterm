@@ -497,7 +497,13 @@ pub(super) fn listed_rest_matches(
             NaiveDate::from_ymd_opt(day.2 as i32, day.1, day.0)
                 .and_then(|d| d.and_hms_opt(h, m, 0))
                 .is_some_and(|l| (dt - l).num_seconds().abs() < 120)
-                && subject_prefix_matches(subject, subject_prefix)
+                && if subject_prefix.trim().is_empty() {
+                    // Leerer Listentitel passt zu jedem Betreff: dann wie
+                    // bisher auch die Zeilenzahl prüfen.
+                    subject_lines_match(subject, lines, subject_prefix, listed_lines)
+                } else {
+                    subject_prefix_matches(subject, subject_prefix)
+                }
         }
         None => {
             (dt.day(), dt.month(), dt.year() as u32) == day
@@ -1648,6 +1654,8 @@ mod tests {
             find("OE5ZYX", (5, 12, 2026), Some((14, 30)), "Anderes", 12),
             None
         );
+        // Leerer Listentitel: Zeilenzahl zählt weiter (sonst passte jede Mail).
+        assert_eq!(find("OE5ZYX", (5, 12, 2026), Some((14, 30)), "", 40), None);
         assert_eq!(find("OE5OEX", (5, 12, 2026), None, "Treffen", 12), None);
         assert_eq!(find("OE5ZYX", (6, 12, 2026), None, "Treffen", 12), None);
         // Eine Minute Abweichung (Bestand: 09:23/09:24), zwei nicht.
