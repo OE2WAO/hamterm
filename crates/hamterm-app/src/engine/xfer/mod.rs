@@ -525,7 +525,7 @@ impl Engine {
                     continue;
                 }
                 Some((_, true)) => {
-                    let n = self.rx_binary(id, rest);
+                    let n = self.rx_binary(id, rest, rest.len() == data.len());
                     rest = &rest[n..];
                     continue;
                 }

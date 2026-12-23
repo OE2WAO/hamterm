@@ -38,9 +38,7 @@ use crate::transfer::files;
 const BLOCK: usize = 1024;
 /// Höchstzahl unbestätigter Blöcke.
 const MAX_INFLIGHT: usize = 4;
-/// Abbruch als Textzeile (gesendet mit CR).
-const ABORT_TEXT: &str = "#ABORT#\n";
-/// Abbruch des Senders mitten in den Daten: genau dieser Frame.
+/// Abbruch: für den Sender eine Zeile, mitten in den Daten genau dieser Frame.
 const ABORT_FRAME: &[u8] = b"#ABORT#\r";
 /// Meldung zum Abbruch durch die Gegenstelle.
 const MSG_PEER_ABORT: &str = "Gegenstelle bricht ab (#ABORT#)";
@@ -172,6 +170,11 @@ impl RxXfer {
     pub(super) fn left(&self) -> u64 {
         self.info.size - self.info.done
     }
+
+    /// `data` ist laut CRC das Ende der Datei.
+    fn ends_with(&self, data: &[u8]) -> bool {
+        self.left() == data.len() as u64 && self.expect_crc == Some(crc_thp(self.crc, data))
+    }
 }
 
 impl TxXfer {
@@ -236,21 +239,23 @@ pub(super) fn file_dos_time(meta: &std::fs::Metadata) -> u32 {
 
 impl Engine {
     /// Binärbytes einer laufenden Empfangs-Übertragung; liefert die Zahl
-    /// verbrauchter Bytes (Rest des Frames ist wieder Text).
-    pub(super) fn rx_binary(&mut self, id: SessionId, data: &[u8]) -> usize {
+    /// verbrauchter Bytes (Rest des Frames ist wieder Text). `whole`: `data`
+    /// ist der ganze Frame, nicht der Rest hinter Kopfzeile oder Text.
+    pub(super) fn rx_binary(&mut self, id: SessionId, data: &[u8], whole: bool) -> usize {
         let now = self.now_ms();
         let timeout = self.xfer_timeout();
         let Some(s) = self.sessions.get_mut(&id) else {
             return data.len();
         };
         let heard = s.link.stats().rx_frames;
+        let abort = whole && data == ABORT_FRAME;
         match s.xfer.as_mut() {
             // AutoBIN nach eigenem Abbruch: Der Sender hat aufgehört.
             Some(Xfer::Skip {
                 end: None,
                 frames: Some(_),
                 ..
-            }) if data == ABORT_FRAME => {
+            }) if abort => {
                 s.xfer = None;
                 s.scan = LineScan::default();
                 data.len()
@@ -282,7 +287,7 @@ impl Engine {
                 }
                 n
             }
-            Some(Xfer::Rx(_)) if data == ABORT_FRAME => {
+            Some(Xfer::Rx(r)) if abort && !r.ends_with(data) => {
                 self.rx_end(id, TransferState::Failed, Some(MSG_PEER_ABORT.into()), 0);
                 data.len()
             }
@@ -544,10 +549,12 @@ impl Engine {
         }
     }
 
-    /// `#ABORT#` an die Gegenstelle, als eigener Frame. Ohne Verbindung
-    /// entfällt es.
+    /// `#ABORT#` an die Gegenstelle, immer als ein eigener Frame (geteilt
+    /// gälte es dort als Daten). Ohne Verbindung entfällt es.
     pub(super) fn send_autobin_abort(&mut self, id: SessionId) {
-        let _ = self.send_hidden(id, ABORT_TEXT);
+        if self.send_check(id, false).is_ok() {
+            self.link_send_marker(id, ABORT_FRAME);
+        }
     }
 
     // --- Senden ---
@@ -1058,6 +1065,40 @@ mod tests {
         assert_eq!((last.state, last.crc_ok), (TransferState::Done, Some(true)));
     }
 
+    #[tokio::test]
+    async fn abort_text_right_after_the_header_is_data() {
+        let mut t = engine(true);
+        let mut frame = format!("{}\r", header(ABORT_FRAME, "a.bin")).into_bytes();
+        frame.extend_from_slice(ABORT_FRAME);
+        t.e.rx_stream(t.id, &frame);
+        let last = transfers(&t.events()).pop().unwrap();
+        assert_eq!((last.state, last.crc_ok), (TransferState::Done, Some(true)));
+        // Auch ohne CRC: Nur ein ganzer Frame bricht ab.
+        t.e.rx_stream(t.id, b"#BIN#20#b.bin\r#ABORT#\r");
+        let last = transfers(&t.events()).pop().unwrap();
+        assert_eq!((last.state, last.done), (TransferState::Running, 8));
+    }
+
+    #[tokio::test]
+    async fn abort_text_as_last_frame_is_data_if_the_crc_fits() {
+        let mut t = engine(true);
+        let data = b"abc#ABORT#\r";
+        t.e.rx_stream(t.id, format!("{}\r", header(data, "a.bin")).as_bytes());
+        t.e.rx_stream(t.id, b"abc");
+        t.e.rx_stream(t.id, ABORT_FRAME);
+        let last = transfers(&t.events()).pop().unwrap();
+        assert_eq!((last.state, last.crc_ok), (TransferState::Done, Some(true)));
+        // Andere CRC: wirklich ein Abbruch, 8 Bytes vor dem Ende.
+        t.e.rx_stream(
+            t.id,
+            format!("{}\r", header(b"abc12345678", "b.bin")).as_bytes(),
+        );
+        t.e.rx_stream(t.id, b"abc");
+        t.e.rx_stream(t.id, ABORT_FRAME);
+        let last = transfers(&t.events()).pop().unwrap();
+        assert_eq!(last.state, TransferState::Failed);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn receive_timeout_after_120_s() {
         let mut t = engine(true);
@@ -1279,6 +1320,42 @@ mod tests {
         let tx = queued(&mut t);
         assert_eq!(tx.last().map(String::as_str), Some("#ABORT#\n"), "{tx:?}");
         assert_eq!(tx.iter().filter(|s| s.contains('#')).count(), 1);
+    }
+
+    #[tokio::test]
+    async fn abort_goes_out_in_one_frame_with_a_tiny_paclen() {
+        for comp in [false, true] {
+            let mut t = engine(true);
+            let s = t.e.sessions.get_mut(&t.id).unwrap();
+            s.comp = comp;
+            let params = hamterm_ax25::LinkParams {
+                paclen: 7,
+                ..s.link.params().clone()
+            };
+            // Neuer Link mit kleinem Paclen, verbunden durch UA.
+            let (local, remote) = (s.link.local().clone(), s.link.remote().clone());
+            let mut link = hamterm_ax25::Link::new(local.clone(), remote.clone(), vec![], params);
+            link.connect(0);
+            link.receive(
+                &hamterm_ax25::Frame {
+                    addr: hamterm_ax25::Address {
+                        dest: local,
+                        src: remote,
+                        digis: vec![],
+                        command: false,
+                    },
+                    control: hamterm_ax25::Control::UA { f: true },
+                    pid: None,
+                    info: vec![],
+                },
+                0,
+            );
+            s.link = link;
+            t.e.send_autobin_abort(t.id);
+            // Mit //COMP ungepackt hinter der Kennung 255, weil das kürzer ist.
+            let want = if comp { "ÿ#ABORT#\n" } else { "#ABORT#\n" };
+            assert_eq!(sent(&t.events()), vec![want]);
+        }
     }
 
     #[tokio::test]

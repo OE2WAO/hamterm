@@ -1464,7 +1464,7 @@ impl Engine {
 
     /// Darf jetzt gesendet werden? (verbunden, nicht im Trennen, keine
     /// sendegesperrte Übertragung außer bei `internal`).
-    fn send_check(&self, id: SessionId, internal: bool) -> Result<(), String> {
+    pub(super) fn send_check(&self, id: SessionId, internal: bool) -> Result<(), String> {
         let s = self
             .sessions
             .get(&id)

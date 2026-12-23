@@ -106,14 +106,20 @@ impl Link {
         self.cwnd = self.cwnd.saturating_add(n).min(self.max_window());
     }
 
-    pub(super) fn on_send(&mut self, data: &[u8], out: &mut Vec<LinkOutput>) -> SendId {
+    /// Teilt `data` in Frames zu höchstens `size` Bytes.
+    pub(super) fn on_send(
+        &mut self,
+        data: &[u8],
+        size: usize,
+        out: &mut Vec<LinkOutput>,
+    ) -> SendId {
         let id = SendId(self.next_id);
         self.next_id += 1;
         if data.is_empty() {
             out.push(LinkOutput::Delivered(id));
             return id;
         }
-        let size = self.params.paclen.max(1);
+        let size = size.max(1);
         let count = data.len().div_ceil(size);
         for (i, part) in data.chunks(size).enumerate() {
             self.txq.push_back(Chunk {
@@ -756,6 +762,19 @@ mod tests {
             i.iter().map(|f| f.info.len()).collect::<Vec<_>>(),
             vec![256, 256, 88]
         );
+    }
+
+    #[test]
+    fn send_whole_ignores_paclen() {
+        let params = LinkParams {
+            paclen: 2,
+            ..LinkParams::default()
+        };
+        let mut l = link_with_connected(params);
+        let (_, out) = l.send_whole(b"#ABORT#\r", 0);
+        let i = i_frames(&out);
+        assert_eq!(i.len(), 1);
+        assert_eq!(i[0].info, b"#ABORT#\r");
     }
 
     #[test]
