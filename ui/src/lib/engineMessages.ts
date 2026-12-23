@@ -269,7 +269,6 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
   ["MD5-Fehler – Datei trotzdem gespeichert", "MD5 error – file saved anyway", "Errore MD5 – file salvato comunque"],
   ["CRC-Fehler", "CRC error", "Errore CRC"],
   ["Prüfsummenfehler", "Checksum error", "Errore di checksum"],
-  ["Lücke im Datenstrom", "Gap in the data stream", "Lacuna nel flusso di dati"],
   ["Datei unvollständig ({a} von {b} Bytes)", "File incomplete ({a} of {b} bytes)", "File incompleto ({a} di {b} byte)"],
   ["abgebrochen vor dem INFO-Block", "aborted before the INFO block", "interrotto prima del blocco INFO"],
   ["kein INFO-Block nach #DIDADIT#", "no INFO block after #DIDADIT#", "nessun blocco INFO dopo #DIDADIT#"],
