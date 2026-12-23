@@ -9,6 +9,7 @@
     { id: "de", label: "la_dt_de" },
     { id: "iso", label: "la_dt_iso" },
     { id: "us", label: "la_dt_us" },
+    { id: "eu", label: "la_dt_eu" },
   ];
   // Festes Beispiel: 22.11.2026 18:58 (Ortszeit)
   const BEISPIEL = new Date(2026, 10, 22, 18, 58).getTime();

@@ -1192,6 +1192,8 @@ pub enum DateFormat {
     De,
     Iso,
     Us,
+    /// Tag/Monat/Jahr mit Schrägstrich (23/12/2026), üblich z. B. in Spanien und Frankreich.
+    Eu,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

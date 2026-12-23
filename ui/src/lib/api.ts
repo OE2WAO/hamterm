@@ -592,7 +592,7 @@ export interface UiSettings {
   /** Uhrzeit im Stil „Einfach“; fehlt in älteren Tests (= an). */
   term_times?: boolean;
   lang: string;
-  date_format: "auto" | "de" | "iso" | "us";
+  date_format: "auto" | "de" | "iso" | "us" | "eu";
   /** Spaltenbreiten in MAIL (Pixel); fehlen in älteren Tests. */
   mail_folders_width?: number;
   mail_list_width?: number;

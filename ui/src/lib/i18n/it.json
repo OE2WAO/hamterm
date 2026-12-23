@@ -444,6 +444,7 @@
   "la_dt_de": "Tedesco",
   "la_dt_iso": "ISO",
   "la_dt_us": "US",
+  "la_dt_eu": "Giorno/mese/anno",
   "la_units": "Unità",
   "la_units_desc": "Valgono per la visualizzazione in APRS (mappa, barra, stazioni, andamento meteo) e nella colonna informazioni. Le immissioni nelle opzioni restano metriche.",
   "la_dist": "Distanza, altezza e velocità",

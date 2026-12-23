@@ -11,6 +11,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Locator in der Kartenleiste:** Die Leiste unter der APRS-Karte nennt zur Position unter dem Mauszeiger auch den Locator; die Angabe „Kacheln“ ist dort entfallen.
 - **Hinweis „EMCOM Modus“:** Sind die Notfallfunktionen eingeschaltet, steht oben neben dem Programmnamen „EMCOM Modus – Nutzung für Notfälle bzw. außerhalb des Amateurfunks“; ein Klick führt zum Schalter unter Optionen › Programm › Erweiterte Funktionen.
 - **Weitere Ports unter „+N“:** Passen nicht alle Ports in die Leiste oben, stehen die übrigen unter „+N“; der Punkt daran zeigt den schlechtesten Zustand, jeder Eintrag öffnet das gewohnte Port-Menü.
+- **Datum Tag/Monat/Jahr:** Unter Optionen › Programm › Sprache gibt es das Datumsformat 23/12/2026; „Automatisch“ verwendet es für Spanisch und Französisch.
 
 ### Geändert
 - **OPTIONEN neu geordnet:** Die Bereiche stehen jetzt unter Hauptmenüs in der Reihenfolge der Seitenleiste: Station (Rufzeichen, Ports & Anbindung, Eingehende Verbindungen), Terminal (Anzeige, Texte und Vorlagen, Übertragung), Monitor, Mail (Mailboxen), APRS (Allgemein, Karte), Programm (Darstellung, Sprache, Hinweise, Erweiterte Funktionen, Backup, Diagnose) und Über hamterm; alles bleibt auf einen Blick sichtbar.

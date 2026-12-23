@@ -172,7 +172,7 @@ describe("SettingsView", () => {
   it("Sprache: Datum und Uhrzeit wird gespeichert", async () => {
     settingsPanel.set("language");
     const c = mount(SettingsView, { target: ziel });
-    expect(ziel.querySelectorAll("[data-date-format]").length).toBe(4);
+    expect(ziel.querySelectorAll("[data-date-format]").length).toBe(5);
     expect(ziel.querySelector('[data-date-format="auto"]')?.getAttribute("aria-pressed")).toBe("true");
     (ziel.querySelector('[data-date-format="iso"]') as HTMLButtonElement).click();
     await warten();

@@ -155,26 +155,30 @@ pub enum DateStyle {
     De,
     Iso,
     Us,
+    Eu,
 }
 
-/// Löst `Auto` auf: Deutsch -> `De`, sonst `Us`.
+/// Löst `Auto` auf: Englisch -> `Us`, Spanisch und Französisch -> `Eu`, sonst `De`.
 pub fn date_style(fmt: DateFormat, lang: &str) -> DateStyle {
     match fmt {
         // Nur Englisch schreibt den Monat zuerst; Deutsch, Italienisch usw. den Tag.
         DateFormat::Auto if lang == "en" => DateStyle::Us,
+        DateFormat::Auto if lang == "es" || lang == "fr" => DateStyle::Eu,
         DateFormat::Auto => DateStyle::De,
         DateFormat::De => DateStyle::De,
         DateFormat::Iso => DateStyle::Iso,
         DateFormat::Us => DateStyle::Us,
+        DateFormat::Eu => DateStyle::Eu,
     }
 }
 
-/// Datum: `22.11.2026`, `2026-11-22` oder `11/22/2026`.
+/// Datum: `22.11.2026`, `2026-11-22`, `11/22/2026` oder `22/11/2026`.
 pub fn format_date(dt: NaiveDateTime, style: DateStyle) -> String {
     match style {
         DateStyle::De => dt.format("%d.%m.%Y"),
         DateStyle::Iso => dt.format("%Y-%m-%d"),
         DateStyle::Us => dt.format("%m/%d/%Y"),
+        DateStyle::Eu => dt.format("%d/%m/%Y"),
     }
     .to_string()
 }
@@ -289,6 +293,9 @@ mod tests {
         assert_eq!(date_style(DateFormat::Auto, "de"), DateStyle::De);
         assert_eq!(date_style(DateFormat::Auto, "en"), DateStyle::Us);
         assert_eq!(date_style(DateFormat::Auto, "it"), DateStyle::De);
+        assert_eq!(date_style(DateFormat::Auto, "es"), DateStyle::Eu);
+        assert_eq!(date_style(DateFormat::Auto, "fr"), DateStyle::Eu);
+        assert_eq!(date_style(DateFormat::Eu, "de"), DateStyle::Eu);
         assert_eq!(date_style(DateFormat::De, "en"), DateStyle::De);
         assert_eq!(date_style(DateFormat::Iso, "de"), DateStyle::Iso);
         assert_eq!(date_style(DateFormat::Us, "de"), DateStyle::Us);
@@ -300,6 +307,8 @@ mod tests {
         assert_eq!(format_date(d, DateStyle::De), "22.11.2026");
         assert_eq!(format_date(d, DateStyle::Iso), "2026-11-22");
         assert_eq!(format_date(d, DateStyle::Us), "11/22/2026");
+        assert_eq!(format_date(d, DateStyle::Eu), "22/11/2026");
+        assert_eq!(format_time(d, DateStyle::Eu), "18:58");
         assert_eq!(format_time(d, DateStyle::De), "18:58");
         assert_eq!(format_time(d, DateStyle::Iso), "18:58");
         assert_eq!(format_time(d, DateStyle::Us), "6:58 PM");

@@ -12,18 +12,23 @@ describe("datetime", () => {
     expect(dateStyle("de", "en")).toBe("de");
     expect(dateStyle("iso", "de")).toBe("iso");
     expect(dateStyle("us", "de")).toBe("us");
+    expect(dateStyle("auto", "es")).toBe("eu");
+    expect(dateStyle("auto", "fr")).toBe("eu");
+    expect(dateStyle("eu", "de")).toBe("eu");
   });
 
   it("Datum je Stil", () => {
     expect(fmtDate(at(18, 58), "de")).toBe("22.11.2026");
     expect(fmtDate(at(18, 58), "iso")).toBe("2026-11-22");
     expect(fmtDate(at(18, 58), "us")).toBe("11/22/2026");
+    expect(fmtDate(at(18, 58), "eu")).toBe("22/11/2026");
   });
 
   it("Datum mit Uhrzeit", () => {
     expect(fmtDateTime(at(18, 58), "de")).toBe("22.11.2026 18:58");
     expect(fmtDateTime(at(18, 58), "iso")).toBe("2026-11-22 18:58");
     expect(fmtDateTime(at(18, 58), "us")).toBe("11/22/2026 6:58 PM");
+    expect(fmtDateTime(at(18, 58), "eu")).toBe("22/11/2026 18:58");
     expect(fmtDateTime(at(0, 5), "us")).toBe("11/22/2026 12:05 AM");
     expect(fmtDateTime(at(12, 5), "us")).toBe("11/22/2026 12:05 PM");
   });

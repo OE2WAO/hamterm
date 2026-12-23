@@ -1,21 +1,23 @@
 // Datum und Uhrzeit in der App, deterministisch und unabhängig vom System-Locale.
-export type DateFormat = "auto" | "de" | "iso" | "us";
-export type DateStyle = "de" | "iso" | "us";
+export type DateFormat = "auto" | "de" | "iso" | "us" | "eu";
+export type DateStyle = "de" | "iso" | "us" | "eu";
 
-/** Löst "auto" auf: Englisch -> us, sonst de (Tag vor Monat). */
+/** Löst "auto" auf: Englisch -> us, Spanisch und Französisch -> eu (23/12/2026), sonst de (23.12.2026). */
 export function dateStyle(fmt: DateFormat | undefined, lang: string): DateStyle {
-  if (fmt === "de" || fmt === "iso" || fmt === "us") return fmt;
-  return lang === "en" ? "us" : "de";
+  if (fmt === "de" || fmt === "iso" || fmt === "us" || fmt === "eu") return fmt;
+  if (lang === "en") return "us";
+  return lang === "es" || lang === "fr" ? "eu" : "de";
 }
 
 const p2 = (n: number) => String(n).padStart(2, "0");
 
-/** Datum in Ortszeit: 22.11.2026, 2026-11-22 oder 11/22/2026. */
+/** Datum in Ortszeit: 22.11.2026, 2026-11-22, 11/22/2026 oder 22/11/2026. */
 export function fmtDate(ms: number, style: DateStyle): string {
   const d = new Date(ms);
   const [y, m, t] = [d.getFullYear(), p2(d.getMonth() + 1), p2(d.getDate())];
   if (style === "de") return `${t}.${m}.${y}`;
   if (style === "iso") return `${y}-${m}-${t}`;
+  if (style === "eu") return `${t}/${m}/${y}`;
   return `${m}/${t}/${y}`;
 }
 

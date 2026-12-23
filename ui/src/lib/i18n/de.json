@@ -444,6 +444,7 @@
   "la_dt_de": "Deutsch",
   "la_dt_iso": "ISO",
   "la_dt_us": "US",
+  "la_dt_eu": "Tag/Monat/Jahr",
   "la_units": "Einheiten",
   "la_units_desc": "Gelten für die Anzeige in APRS (Karte, Leiste, Stationen, Wetterverlauf) und in der Infospalte. Eingaben in den Optionen bleiben metrisch.",
   "la_dist": "Entfernung, Höhe und Geschwindigkeit",
