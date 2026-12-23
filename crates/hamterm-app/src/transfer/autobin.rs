@@ -61,17 +61,23 @@ impl BinHeader {
             dos_time: None,
             name: String::new(),
         };
+        // Der Name hat begonnen; er kann mit `#` anfangen (leeres Feld).
+        let mut named = false;
         for field in fields {
             if let Some(v) = field.strip_prefix('|') {
                 header.crc = v.trim().parse().ok();
             } else if let Some(v) = field.strip_prefix('$') {
                 header.dos_time = u32::from_str_radix(v.trim(), 16).ok();
-            } else if !header.name.is_empty() {
-                header.name.push('#');
+            } else {
+                if named {
+                    header.name.push('#');
+                }
                 header.name.push_str(field);
-            } else if !field.trim().is_empty() {
-                header.name = field.to_string();
+                named = true;
             }
+        }
+        if header.name.trim().is_empty() {
+            header.name.clear();
         }
         Some(header)
     }
@@ -191,9 +197,22 @@ mod tests {
         assert_eq!(h.crc, Some(42));
         assert_eq!(h.dos_time, Some(0x5A3B_2C1D));
         assert_eq!(h.name, "C#.pdf");
-        for name in ["C##.pdf", "a#b#c.txt", r"C:\a#b\c.txt", "Liste#"] {
+        for name in [
+            "C##.pdf",
+            "a#b#c.txt",
+            r"C:\a#b\c.txt",
+            "Liste#",
+            "#report.txt",
+            "##x",
+            "#",
+            "##",
+        ] {
             let h = BinHeader::parse(&format!("#BIN#5#|00042#$5A3B2C1D#{name}")).unwrap();
             assert_eq!(h.name, name);
+        }
+        // Ohne Namen: ein leeres Feld am Ende ist keiner.
+        for line in ["#BIN#5#", "#BIN#5#|00042#$5A3B2C1D#", "#BIN#5# "] {
+            assert_eq!(BinHeader::parse(line).unwrap().name, "", "{line}");
         }
         // CRC und Zeit nach dem Namen gelten weiter als Felder.
         let h = BinHeader::parse("#BIN#5#C#.pdf#|00042").unwrap();
