@@ -387,7 +387,7 @@ mod tests {
         run_to(e, until).await;
     }
 
-    const BEACON: &str = "OE2WAO>APZHMT,WIDE2-1:=4748.10N/01302.69E-hamterm";
+    const BEACON: &str = "OE2WAO>APHMTM,WIDE2-1:=4748.10N/01302.69E-hamterm";
 
     #[tokio::test(start_paused = true)]
     async fn status_query_matches_current_state() {
@@ -659,7 +659,7 @@ mod tests {
         run_to(&mut t.e, changed + 30_000).await;
         assert_eq!(
             sent(&mut t.wire1),
-            ["OE2WAO>APZHMT,WIDE1-1,WIDE2-1:=4748.10N/01302.69E-neuer"]
+            ["OE2WAO>APHMTM,WIDE1-1,WIDE2-1:=4748.10N/01302.69E-neuer"]
         );
         assert_eq!(
             t.e.aprs_beacon_deadline(),
@@ -684,7 +684,7 @@ mod tests {
         run_to(&mut t.e, regular).await;
         assert_eq!(
             sent(&mut t.wire1),
-            ["OE2WAO>APZHMT:=4748.10N/01302.69E>neuer"]
+            ["OE2WAO>APHMTM:=4748.10N/01302.69E>neuer"]
         );
     }
 
@@ -808,7 +808,7 @@ mod tests {
         assert_eq!(t.e.aprs_beacon_deadline(), Some(first + 30 * 60_000));
     }
 
-    const NET_BEACON: &str = "OE2WAO>APZHMT,TCPIP*:=4748.10N/01302.69E-hamterm\r\n";
+    const NET_BEACON: &str = "OE2WAO>APHMTM,TCPIP*:=4748.10N/01302.69E-hamterm\r\n";
 
     /// `tx_engine` mit NET an (Ersatz-Client), verbunden und bestätigt;
     /// die Anmeldebake ist schon abgeholt.
@@ -931,7 +931,7 @@ mod tests {
         run_to(&mut t.e, due).await;
         assert_eq!(
             sent(&mut t.wire1),
-            ["OE2WAO-7>APZHMT,WIDE2-1:=4748.10N/01302.69E-hamterm"]
+            ["OE2WAO-7>APHMTM,WIDE2-1:=4748.10N/01302.69E-hamterm"]
         );
         assert_eq!(
             t.e.aprs_msgs_deadline(),

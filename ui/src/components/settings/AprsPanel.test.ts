@@ -184,7 +184,7 @@ describe("AprsPanel", () => {
     einhaengen();
     await warten();
     expect([...q<HTMLSelectElement>("#aprs-ssid").options].map((o) => o.value)).toEqual(["0", "9"]);
-    expect(q("[data-testid='aprs-preview']").textContent).toBe("OE2WAO>APZHMT:=4748.10N/01302.69E-hamterm");
+    expect(q("[data-testid='aprs-preview']").textContent).toBe("OE2WAO>APHMTM:=4748.10N/01302.69E-hamterm");
     expect(document.body.textContent).toContain("Bei direkter Erreichbarkeit eines Gateways ist kein Pfad erforderlich");
     aendern(q<HTMLSelectElement>("#aprs-ssid"), "9");
     await warten();
@@ -202,7 +202,7 @@ describe("AprsPanel", () => {
     loadSettings(basis({ lat: 47.8017, lon: 13.04483, comment: "%myname% mit hamterm" }));
     einhaengen();
     await warten();
-    expect(q("[data-testid='aprs-preview']").textContent).toBe("OE2WAO>APZHMT:=4748.10N/01302.69E-Juergen mit hamterm");
+    expect(q("[data-testid='aprs-preview']").textContent).toBe("OE2WAO>APHMTM:=4748.10N/01302.69E-Juergen mit hamterm");
     expect(document.body.textContent).toContain("Platzhalter wie %myname% aus STATION möglich");
   });
 

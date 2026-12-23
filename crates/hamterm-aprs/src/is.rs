@@ -218,8 +218,8 @@ mod tests {
     #[test]
     fn net_line_format() {
         assert_eq!(
-            net_line("OE2WAO-9", "APZHMT", "!4748.21N/01302.59E-x"),
-            "OE2WAO-9>APZHMT,TCPIP*:!4748.21N/01302.59E-x\r\n"
+            net_line("OE2WAO-9", "APHMTM", "!4748.21N/01302.59E-x"),
+            "OE2WAO-9>APHMTM,TCPIP*:!4748.21N/01302.59E-x\r\n"
         );
     }
 }

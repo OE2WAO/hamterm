@@ -37,8 +37,8 @@ use crate::aprs_settings::{AprsSettings, APRS_KEEP_HOURS};
 use crate::aprs_store::AprsStore;
 use crate::store::aprs::AprsFrameRow;
 
-/// Ziel eigener Frames (Gerätekennung, APZ = experimentell).
-pub const APRS_DEST: &str = "APZHMT";
+/// Ziel eigener Frames (Gerätekennung, bei aprs-deviceid eingetragen).
+pub const APRS_DEST: &str = "APHMTM";
 
 /// Geänderte Stationen höchstens so oft melden (ms).
 const FLUSH_EVERY_MS: u64 = 500;
@@ -1106,7 +1106,7 @@ mod tests {
     async fn own_echo_noted_not_station_message() {
         let (mut e, mut ev, fake) = engine();
         // Eigene Station ist bekannt (später über die Sendefunktion).
-        let own = parse("OE2WAO-9", "APZHMT", &[], pos_info("48.10").as_bytes());
+        let own = parse("OE2WAO-9", "APHMTM", &[], pos_info("48.10").as_bytes());
         e.aprs.table.apply(&own, 1, wall_now());
         // Echo der eigenen Bake und eine eigene Nachricht über einen Digi.
         let echo = aprs_frame("OE2WAO-9", &["OE2XZR-10*", "WIDE2*"], &pos_info("48.10"));

@@ -536,8 +536,8 @@ mod tests {
     #[test]
     fn tnc2_format() {
         assert_eq!(
-            tnc2("OE2WAO", "APZHMT", &[hop("WIDE2-1", true)], b"=x"),
-            "OE2WAO>APZHMT,WIDE2-1*:=x"
+            tnc2("OE2WAO", "APHMTM", &[hop("WIDE2-1", true)], b"=x"),
+            "OE2WAO>APHMTM,WIDE2-1*:=x"
         );
         assert_eq!(tnc2("A", "B", &[], &[0xE4]), "A>B:<0xE4>");
         assert_eq!(tnc2("A", "B", &[], b"a\x1b[2Jb\r"), "A>B:a<0x1B>[2Jb<0x0D>");

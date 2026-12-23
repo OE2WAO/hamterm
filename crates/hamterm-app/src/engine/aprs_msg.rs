@@ -757,7 +757,7 @@ mod tests {
         let start = t.e.now_ms();
         assert_eq!(t.e.aprs_msgs_deadline(), Some(start));
         run_to(&mut t.e, start).await;
-        let want = format!("OE2WAO>APZHMT,WIDE2-1::OE2ABC-7 :Hallo Welt{{{nr}}}");
+        let want = format!("OE2WAO>APHMTM,WIDE2-1::OE2ABC-7 :Hallo Welt{{{nr}}}");
         assert_eq!(sent_msgs(&mut t.wire1), std::slice::from_ref(&want));
         let s = stored(&t.fake, row.id);
         assert_eq!((s.state, s.tries), (Some(OutState::Waiting), 1));
@@ -838,7 +838,7 @@ mod tests {
         rx(&mut t.e, P1, &aprs_frame("OE2ABC", &["WIDE2-1"], info));
         assert_eq!(
             sent(&mut t.wire1),
-            ["OE2WAO>APZHMT,WIDE2-1::OE2ABC   :ack7"]
+            ["OE2WAO>APHMTM,WIDE2-1::OE2ABC   :ack7"]
         );
         let got = incoming(&t.fake);
         assert_eq!(got.len(), 1);
@@ -861,7 +861,7 @@ mod tests {
         rx(&mut t.e, P1, &aprs_frame("OE2ABC", &["WIDE2-1"], info));
         assert_eq!(
             sent(&mut t.wire1),
-            ["OE2WAO>APZHMT,WIDE2-1::OE2ABC   :ack7"]
+            ["OE2WAO>APHMTM,WIDE2-1::OE2ABC   :ack7"]
         );
         assert_eq!(incoming(&t.fake).len(), 1);
         assert!(msg_events(&mut t.ev).is_empty());
@@ -987,7 +987,7 @@ mod tests {
         assert_eq!(stored(&t.fake, row.id).state, Some(OutState::Acked));
         assert_eq!(
             sent(&mut t.wire1),
-            ["OE2WAO>APZHMT,WIDE2-1::OE2ABC   :ackAB"]
+            ["OE2WAO>APHMTM,WIDE2-1::OE2ABC   :ackAB"]
         );
         // Unsere nächste Nachricht trägt das Reply-Ack der Gegenstation.
         let row = send(&mut t.e, "OE2ABC", "Danke");
@@ -995,7 +995,7 @@ mod tests {
         let nr = row.number.unwrap();
         assert_eq!(
             sent_msgs(&mut t.wire1),
-            [format!("OE2WAO>APZHMT,WIDE2-1::OE2ABC   :Danke{{{nr}}}AB")]
+            [format!("OE2WAO>APHMTM,WIDE2-1::OE2ABC   :Danke{{{nr}}}AB")]
         );
     }
 
@@ -1148,7 +1148,7 @@ mod tests {
         let nr = row.number.unwrap();
         assert_eq!(
             sent_msgs(&mut t.wire1),
-            [format!("OE2WAO>APZHMT,WIDE2-1::OE5XYZ-9 :text{{{nr}}}")]
+            [format!("OE2WAO>APHMTM,WIDE2-1::OE5XYZ-9 :text{{{nr}}}")]
         );
         assert!(net_msgs(&spawned).is_empty());
         let s = stored(&t.fake, row.id);
@@ -1175,7 +1175,7 @@ mod tests {
             let nr = row.number.unwrap();
             assert_eq!(
                 net_msgs(&spawned),
-                [format!("OE2WAO>APZHMT,TCPIP*::{to:<9}:text{{{nr}}}\r\n")],
+                [format!("OE2WAO>APHMTM,TCPIP*::{to:<9}:text{{{nr}}}\r\n")],
                 "{to}"
             );
             assert!(sent_msgs(&mut t.wire1).is_empty(), "{to}");
@@ -1339,7 +1339,7 @@ mod tests {
         );
         assert_eq!(
             net_lines(&spawned, 0),
-            ["OE2WAO>APZHMT,TCPIP*::OE5XYZ-9 :ack7\r\n"]
+            ["OE2WAO>APHMTM,TCPIP*::OE5XYZ-9 :ack7\r\n"]
         );
         assert!(sent(&mut t.wire1).is_empty());
         let got = incoming(&t.fake);
@@ -1353,7 +1353,7 @@ mod tests {
         );
         assert_eq!(
             sent(&mut t.wire1),
-            ["OE2WAO>APZHMT,WIDE2-1::OE2ABC   :ack8"]
+            ["OE2WAO>APHMTM,WIDE2-1::OE2ABC   :ack8"]
         );
         assert!(net_lines(&spawned, 0).is_empty());
         // NET nicht bestätigt: kein ack über NET (und nicht über Funk).
@@ -1435,7 +1435,7 @@ mod tests {
         run_to(&mut t.e, now).await;
         assert_eq!(
             sent_msgs(&mut t.wire1),
-            ["OE2WAO>APZHMT,WIDE2-1::OE2AB1   :Text 1{01}"]
+            ["OE2WAO>APHMTM,WIDE2-1::OE2AB1   :Text 1{01}"]
         );
         let s = stored(&t.fake, 1);
         assert_eq!((s.state, s.tries), (Some(OutState::Waiting), 2));

@@ -722,7 +722,7 @@ mod tests {
         drain(&mut ev);
         feed(
             &mut e,
-            line("OE2WAO-9>APZHMT,TCPIP*,qAC,T2AUSTRIA:!4748.10N/01302.69E-Test"),
+            line("OE2WAO-9>APHMTM,TCPIP*,qAC,T2AUSTRIA:!4748.10N/01302.69E-Test"),
         );
         run_in(&mut e, FLUSH_MS).await;
         assert!(station_events(&mut ev).is_empty());
@@ -809,14 +809,14 @@ mod tests {
         e.aprs_start();
         let info = pos_info("48.10");
         // Eigene Station ist bekannt (eigene Bake).
-        let own = hamterm_aprs::parse("OE2WAO-9", "APZHMT", &[], info.as_bytes());
+        let own = hamterm_aprs::parse("OE2WAO-9", "APHMTM", &[], info.as_bytes());
         e.aprs
             .table
             .apply(&own, 1, chrono::Utc::now().timestamp_millis());
         // Ein iGate nahe bei uns bringt die Bake zuerst ins NET …
         feed(
             &mut e,
-            line(&format!("OE2WAO-9>APZHMT,qAR,OE2XYZ-10:{info}")),
+            line(&format!("OE2WAO-9>APHMTM,qAR,OE2XYZ-10:{info}")),
         );
         // … danach kommt das Digi-Echo über Funk.
         rx(
@@ -1085,12 +1085,12 @@ mod tests {
                 verified: true,
             },
         );
-        e.aprs_net_send("OE2WAO-9>APZHMT,TCPIP*:>x\r\n".into());
+        e.aprs_net_send("OE2WAO-9>APHMTM,TCPIP*:>x\r\n".into());
         assert_eq!(
             cmds(&spawned, 0),
             [
                 NetCmd::Line(LOGIN_BEACON.into()),
-                NetCmd::Line("OE2WAO-9>APZHMT,TCPIP*:>x\r\n".into())
+                NetCmd::Line("OE2WAO-9>APHMTM,TCPIP*:>x\r\n".into())
             ]
         );
         feed(
@@ -1121,7 +1121,7 @@ mod tests {
         assert_eq!(e.aprs_net_status().state, AprsNetState::Off);
     }
 
-    const LOGIN_BEACON: &str = "OE2WAO-9>APZHMT,TCPIP*:=4748.10N/01302.69E-\r\n";
+    const LOGIN_BEACON: &str = "OE2WAO-9>APHMTM,TCPIP*:=4748.10N/01302.69E-\r\n";
 
     #[tokio::test(start_paused = true)]
     async fn login_beacon_on_verified_up() {
@@ -1216,7 +1216,7 @@ mod tests {
         let lines = net_lines(&spawned, 0);
         assert_eq!(lines.len(), 1);
         assert!(
-            lines[0].starts_with("OE2WAO-9>APZHMT,TCPIP*:=4754.00N/"),
+            lines[0].starts_with("OE2WAO-9>APHMTM,TCPIP*:=4754.00N/"),
             "{lines:?}"
         );
         let again = e.aprs_beacon_deadline().unwrap();

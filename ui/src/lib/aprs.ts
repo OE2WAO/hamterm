@@ -792,7 +792,7 @@ export function aprsOwnCall(s: Settings | null): string {
 export const aprsPickPosition = writable(false);
 
 /** Gerätekennung (Ziel eigener Frames), wie `APRS_DEST` in der Engine. */
-export const APRS_DEST = "APZHMT";
+export const APRS_DEST = "APHMTM";
 /** Längster Kommentar; wie `APRS_COMMENT_MAX` (aprs_settings.rs). */
 export const APRS_COMMENT_MAX = 43;
 export const APRS_INTERVALS = [10, 15, 20, 30, 45, 60] as const;
@@ -984,7 +984,7 @@ export function commentValid(c: string): boolean {
   return [...c].length <= APRS_COMMENT_MAX && [...c].every((ch) => ch >= " " && ch <= "~" && ch !== "|" && ch !== "~");
 }
 
-/** Vorschau der Bake wie gesendet (`CALL>APZHMT,PFAD:=…`); ohne Position `null`. */
+/** Vorschau der Bake wie gesendet (`CALL>APHMTM,PFAD:=…`); ohne Position `null`. */
 export function beaconPreview(call: string, a: AprsSettings): string | null {
   if (a.lat === null || a.lon === null) return null;
   const hops = pathHops(a.path);

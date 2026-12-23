@@ -93,7 +93,7 @@ mod tests {
                 code: '/'
             })
         );
-        assert_eq!(from_dest("APZHMT"), None);
+        assert_eq!(from_dest("APHMTM"), None);
         assert_eq!(from_dest(""), None);
         assert_eq!(from_dest("GPSZZ"), None);
     }

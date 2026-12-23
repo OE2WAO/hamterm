@@ -14,6 +14,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Datum Tag/Monat/Jahr:** Unter Optionen › Programm › Sprache gibt es das Datumsformat 23/12/2026; „Automatisch“ verwendet es für Spanisch und Französisch.
 
 ### Geändert
+- **APRS-Gerätekennung APHMTM:** Eigene APRS-Frames tragen jetzt die Gerätekennung APHMTM statt der vorläufigen APZHMT, so erkennen Empfänger und Auswertungen hamterm.
 - **OPTIONEN neu geordnet:** Die Bereiche stehen jetzt unter Hauptmenüs in der Reihenfolge der Seitenleiste: Station (Rufzeichen, Ports & Anbindung, Eingehende Verbindungen), Terminal (Anzeige, Texte und Vorlagen, Übertragung), Monitor, Mail (Mailboxen), APRS (Allgemein, Karte), Programm (Darstellung, Sprache, Hinweise, Erweiterte Funktionen, Backup, Diagnose) und Über hamterm; alles bleibt auf einen Blick sichtbar.
 - **Terminal merkt sich den Anzeigestil:** Ein im Tab umgeschalteter Stil (Messenger/Einfach) bleibt nach dem Beenden erhalten und gilt nach dem Start wieder für diesen Tab.
 - **APRS-Spurfilter erkennt unmögliche Sprünge:** Punkte, die am Boden schneller als 300 km/h (Luftfahrzeuge und Satelliten 1000 km/h) erreicht wären oder bei denen eine Station weg und gleich wieder zurück springt, etwa zwei Geräte unter demselben Rufzeichen, erscheinen nicht mehr in der Spur.

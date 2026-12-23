@@ -148,7 +148,7 @@ mod tests {
         };
         let s = position(pos, sym, "hamterm");
         assert_eq!(s, "=4748.10N/01302.69E-hamterm");
-        let p = parse("OE2WAO", "APZHMT", &[], s.as_bytes());
+        let p = parse("OE2WAO", "APHMTM", &[], s.as_bytes());
         match p.body {
             Body::Position(r) => {
                 assert_eq!(r.symbol, sym);

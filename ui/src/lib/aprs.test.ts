@@ -374,10 +374,10 @@ describe("Bake: Frame und Prüfungen", () => {
   it("beaconPreview mit und ohne Pfad", () => {
     const a = { ...aprsDefaults(), lat: 47.8017, lon: 13.04483, comment: "hamterm" };
     expect(a.path).toBe("");
-    expect(beaconPreview("OE2WAO", a)).toBe("OE2WAO>APZHMT:=4748.10N/01302.69E-hamterm");
-    expect(beaconPreview("OE2WAO", { ...a, path: "WIDE2-1" })).toBe("OE2WAO>APZHMT,WIDE2-1:=4748.10N/01302.69E-hamterm");
-    expect(beaconPreview("OE2WAO-9", { ...a, path: "" })).toBe("OE2WAO-9>APZHMT:=4748.10N/01302.69E-hamterm");
-    expect(beaconPreview("OE2WAO", { ...a, path: "wide1-1, wide2-1" })).toBe("OE2WAO>APZHMT,WIDE1-1,WIDE2-1:=4748.10N/01302.69E-hamterm");
+    expect(beaconPreview("OE2WAO", a)).toBe("OE2WAO>APHMTM:=4748.10N/01302.69E-hamterm");
+    expect(beaconPreview("OE2WAO", { ...a, path: "WIDE2-1" })).toBe("OE2WAO>APHMTM,WIDE2-1:=4748.10N/01302.69E-hamterm");
+    expect(beaconPreview("OE2WAO-9", { ...a, path: "" })).toBe("OE2WAO-9>APHMTM:=4748.10N/01302.69E-hamterm");
+    expect(beaconPreview("OE2WAO", { ...a, path: "wide1-1, wide2-1" })).toBe("OE2WAO>APHMTM,WIDE1-1,WIDE2-1:=4748.10N/01302.69E-hamterm");
     expect(beaconPreview("OE2WAO", { ...a, lat: null })).toBeNull();
   });
   it("pathValid wie im Backend", () => {
