@@ -340,7 +340,7 @@ describe("AprsMessages", () => {
     const c = mount(AprsMessages, { target: ziel });
     await tick();
     const link = ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-setup-link"]')!;
-    expect(link.textContent).toContain("APRS einrichten");
+    expect(link.textContent).toContain("OPTIONEN › APRS › Allgemein einrichten");
     link.click();
     expect(get(settingsPanel)).toBe("aprs");
     expect(get(view)).toBe("settings");

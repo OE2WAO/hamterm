@@ -143,7 +143,7 @@ hamterm hält intakte Frames hinter einer Lücke zurück und gibt sie erst lück
 - **Seitenumbruch-Texte:** Die Aufforderungen bei aktivem Seitenumbruch stammen aus Quelltext und Sprachdateien; die tatsächlichen Texte echter Boxen sind nicht geprüft.
 - **BPQ bei Direkt-Connect:** Ob beim direkten Connect auf das Applikations-Rufzeichen eine Zeile vor der SID kommt, ist offen (hamterm erkennt die SID auch nach solchen Zeilen); ebenso die genauen Monatsnamen und Versionsziffern echter Boxen.
 
-## Englische und italienische Oberfläche: Meldungen teils deutsch
+## Englische, italienische und spanische Oberfläche: Meldungen teils deutsch
 
 Meldungen aus dem Rust-Teil entstehen deutsch und werden in der Oberfläche übersetzt (`ui/src/lib/engineText.ts`, Tabelle in `ui/src/lib/engineMessages.ts`). Debug-Zeilen im Monitor, die Protokolldatei und seltene interne Fehler bleiben deutsch, ebenso Texte, die Betriebssystem oder Gegenstelle liefern. Eine neue Meldung erscheint erst übersetzt, wenn sie in der Tabelle steht; ein Test meldet Vorlagen, die es im Rust-Teil nicht mehr gibt.
 

@@ -1,22 +1,24 @@
-// Mehrsprachigkeit: alle Oberflächentexte stehen in i18n/{en,de,it}.json.
+// Mehrsprachigkeit: alle Oberflächentexte stehen in i18n/{en,de,it,es}.json.
 // `t` ist ein Store mit Übersetzungsfunktion: in Komponenten `$t("schluessel")`.
 import { derived, writable } from "svelte/store";
 import de from "./i18n/de.json";
 import en from "./i18n/en.json";
 import it from "./i18n/it.json";
+import es from "./i18n/es.json";
 
-export type Lang = "en" | "de" | "it";
+export type Lang = "en" | "de" | "it" | "es";
 
 /** Angebotene Sprachen in Anzeigereihenfolge (Englisch zuerst), jeweils im eigenen Namen. */
 export const LANGS: readonly { id: Lang; name: string; short: string }[] = [
   { id: "en", name: "English", short: "EN" },
   { id: "de", name: "Deutsch", short: "DE" },
   { id: "it", name: "Italiano", short: "IT" },
+  { id: "es", name: "Español", short: "ES" },
 ];
 
 export const isLang = (l: unknown): l is Lang => LANGS.some((x) => x.id === l);
 
-const tabellen: Record<Lang, Record<string, string>> = { en, de, it };
+const tabellen: Record<Lang, Record<string, string>> = { en, de, it, es };
 
 export const lang = writable<Lang>("de");
 

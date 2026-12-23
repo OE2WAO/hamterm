@@ -162,7 +162,7 @@ describe("SettingsView", () => {
   it("Sprache wechselt in den Einstellungen", async () => {
     settingsPanel.set("language");
     const c = mount(SettingsView, { target: ziel });
-    expect([...ziel.querySelectorAll<HTMLButtonElement>("[data-lang]")].map((b) => b.textContent)).toEqual(["English", "Deutsch", "Italiano"]);
+    expect([...ziel.querySelectorAll<HTMLButtonElement>("[data-lang]")].map((b) => b.textContent)).toEqual(["English", "Deutsch", "Italiano", "Español"]);
     (ziel.querySelector('[data-lang="en"]') as HTMLButtonElement).click();
     await warten();
     expect(get(settings)?.ui.lang).toBe("en");

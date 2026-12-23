@@ -26,9 +26,10 @@ describe("Tabelle der Rust-Meldungen", () => {
   });
 
   it("gleiche Werte in allen Sprachen, keine Vorlage doppelt", () => {
-    for (const [de, en, itText] of ENGINE_MESSAGES) {
+    for (const [de, en, itText, esText] of ENGINE_MESSAGES) {
       expect(werte(en), de).toEqual(werte(de));
       expect(werte(itText), de).toEqual(werte(de));
+      expect(werte(esText), de).toEqual(werte(de));
     }
     const alle = ENGINE_MESSAGES.map(([de]) => de);
     expect(alle.filter((x, i) => alle.indexOf(x) !== i)).toEqual([]);
@@ -50,6 +51,11 @@ describe("Tabelle der Rust-Meldungen", () => {
     setLang("it");
     expect(engineText("Die Datei ist größer als 10 MB", get(t))).toBe("Il file è più grande di 10 MB");
     expect(engineText("Datenbankfehler: x", get(t))).not.toContain("Datenbankfehler");
+    setLang("es");
+    expect(engineText("Port Funk ist ausgeschaltet", get(t))).toBe("El puerto Funk está apagado");
+    expect(engineText("POP3: Zeitüberschreitung: die Box antwortet nicht · NNTP: übersprungen – Box nicht erreichbar", get(t))).toBe(
+      "POP3: Tiempo agotado: el buzón no responde · NNTP: omitido; buzón inalcanzable",
+    );
     setLang("de");
     expect(engineText("Port Funk ist ausgeschaltet", get(t))).toBe("Port Funk ist ausgeschaltet");
   });

@@ -6,7 +6,7 @@ hamterm is a platform for reliable digital communication in amateur radio: messa
 
 **Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
 
-> **Status:** under development, but usable. Current release: **0.9.5**. The user interface is available in English, German and Italian.
+> **Status:** under development, but usable. Current release: **0.9.5**. The user interface is available in English, German, Italian and Spanish.
 
 ## Download
 
@@ -51,7 +51,7 @@ No runtime has to be installed separately.
 
 **Between hamterm stations:** detection of the other side, packed chat, packed and resumable files, pictures, signed messages; emergency encryption (content protection) after a legal notice – for emergencies and disasters, where patient data and other personal data may have to be transmitted and data protection can require that outsiders cannot read them. The method is described openly: [hamterm-protokoll](https://github.com/OE2WAO/hamterm-protokoll).
 
-**Interface:** light/dark, adjustable colours and font sizes, English, German, Italian; further languages via translation files
+**Interface:** light/dark, adjustable colours and font sizes, English, German, Italian, Spanish; further languages via translation files
 
 Changes per version: [CHANGELOG.md](CHANGELOG.md) (German). Known limitations: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
@@ -92,7 +92,7 @@ hamterm ist eine Plattform für verlässliche digitale Kommunikation im Amateurf
 
 **Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
 
-> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.9.5**. Die Oberfläche gibt es auf Deutsch, Englisch und Italienisch.
+> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.9.5**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch und Spanisch.
 
 ## Download
 
@@ -137,7 +137,7 @@ Eine Laufzeit muss nicht nachinstalliert werden.
 
 **Zwischen hamterm-Stationen:** Erkennung der Gegenstelle, gepackter Chat, gepackte und fortsetzbare Dateien, Bilder, signierte Nachrichten; Notfall-Verschlüsselung (Inhaltsschutz) nach Rechtshinweis – für den Not- und Katastrophenfall, in dem Patienten- und andere personenbezogene Daten übermittelt werden müssen und der Datenschutz verlangen kann, dass Unbeteiligte sie nicht mitlesen. Das Verfahren ist offen beschrieben: [hamterm-protokoll](https://github.com/OE2WAO/hamterm-protokoll).
 
-**Oberfläche:** Hell/Dunkel, einstellbare Farben und Schriftgrößen, Deutsch, Englisch, Italienisch; weitere Sprachen über Übersetzungsdateien
+**Oberfläche:** Hell/Dunkel, einstellbare Farben und Schriftgrößen, Deutsch, Englisch, Italienisch, Spanisch; weitere Sprachen über Übersetzungsdateien
 
 Was sich je Version geändert hat: [CHANGELOG.md](CHANGELOG.md). Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 

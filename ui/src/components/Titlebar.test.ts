@@ -485,9 +485,9 @@ describe("Rufzeichen-Menü (Verfügbarkeit)", () => {
     knopf.click();
     flushSync();
     const punkte = [...document.querySelectorAll<HTMLButtonElement>(".drop-menu [data-lang-item]")];
-    expect(punkte.map((b) => b.dataset.langItem)).toEqual(["en", "de", "it"]);
-    expect(punkte.map((b) => b.textContent?.trim())).toEqual(["ENEnglish", "DEDeutsch", "ITItaliano"]);
-    expect(punkte.map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+    expect(punkte.map((b) => b.dataset.langItem)).toEqual(["en", "de", "it", "es"]);
+    expect(punkte.map((b) => b.textContent?.trim())).toEqual(["ENEnglish", "DEDeutsch", "ITItaliano", "ESEspañol"]);
+    expect(punkte.map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "true", "false", "false"]);
     punkte[2].click();
     await Promise.resolve();
     await Promise.resolve();

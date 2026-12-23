@@ -366,7 +366,7 @@ describe("AprsPanel", () => {
   });
 
   it("no net text mentions Internet", () => {
-    for (const lg of ["de", "en", "it"]) {
+    for (const lg of ["de", "en", "it", "es"]) {
       const d = JSON.parse(readFileSync(`src/lib/i18n/${lg}.json`, "utf8")) as Record<string, string>;
       const keys = Object.keys(d).filter((k) => /^(aps|aprs)_net/.test(k));
       expect(keys.length).toBeGreaterThan(10);
