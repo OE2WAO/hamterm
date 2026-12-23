@@ -2,7 +2,7 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
-## Noch nicht veröffentlicht
+## [0.9.6] – 2026-12-24
 
 ### Neu
 - **Spanisch:** Die Oberfläche gibt es jetzt auch auf Spanisch (Español), umzuschalten oben in der Titelleiste oder unter Optionen › Programm › Sprache.
