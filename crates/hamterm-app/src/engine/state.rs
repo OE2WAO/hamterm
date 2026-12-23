@@ -80,7 +80,8 @@ pub(super) struct Session {
     /// (keine Dateiübertragung, kein //COMP, keine Fernsteuerbefehle, keine
     /// hamterm-Erkennung). Nur die Anmelde-Automatik beim Aufbau bleibt.
     pub automation: bool,
-    /// Automatik-Sitzung darf DIDADIT empfangen (`Command::AutomationDidadit`).
+    /// Automatik-Sitzung darf Binärmails empfangen, per DIDADIT oder AutoBIN
+    /// (`Command::AutomationDidadit`).
     pub automation_didadit: bool,
     /// Automatik-Sitzung hat ihr Ziel erreicht (`Command::TargetReached`):
     /// Knotenmeldungen im Empfangstext wechseln das Ziel nicht mehr.
@@ -1397,8 +1398,8 @@ impl Engine {
         Ok(CommandReply::None)
     }
 
-    /// `Command::AutomationDidadit`: DIDADIT-Empfang der Automatik-Sitzung
-    /// erlauben bzw. sperren.
+    /// `Command::AutomationDidadit`: Binärempfang (DIDADIT, AutoBIN) der
+    /// Automatik-Sitzung erlauben bzw. sperren.
     pub fn set_automation_didadit(
         &mut self,
         id: SessionId,

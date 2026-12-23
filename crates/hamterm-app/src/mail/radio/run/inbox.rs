@@ -28,7 +28,7 @@ impl Run<'_, '_> {
         // Ohne Nummer: einmal das ganze Fach listen und zuordnen.
         if mails.iter().any(|m| m.article_no.is_none()) {
             let out = self.cmd_own(&format!("D {own}"))?;
-            if let DirResult::Entries { entries, .. } = parse_dir(&out) {
+            if let DirResult::Entries { entries, .. } = parse_dir_personal(&out) {
                 for e in &entries {
                     if let Some(m) = mails.iter_mut().find(|m| {
                         m.article_no.is_none()
@@ -48,7 +48,7 @@ impl Run<'_, '_> {
                 continue; // bleibt vorgemerkt
             };
             let out = self.cmd_own(&cmd_dir(&own, Range::One(n)))?;
-            let fits = match parse_dir(&out) {
+            let fits = match parse_dir_personal(&out) {
                 DirResult::Entries { entries, .. } => entries.iter().any(|e| {
                     e.number == n && listed_matches(m, &e.from, e.date, e.time, &e.subject, e.lines)
                 }),
@@ -92,7 +92,7 @@ impl Run<'_, '_> {
         if let Some(m) = max {
             if !self.number_holds(MailFolder::Inbox, "", &own, m)? {
                 let out = self.cmd_own(&cmd_dir(&own, Range::Last(self.titles as u32)))?;
-                let entries = match parse_dir(&out) {
+                let entries = match parse_dir_personal(&out) {
                     DirResult::Entries { entries, .. } => entries,
                     DirResult::Empty => vec![],
                     DirResult::Unknown => {
@@ -114,7 +114,7 @@ impl Run<'_, '_> {
             None => Range::Last(self.titles as u32),
         };
         let out = self.cmd_own(&cmd_dir(&own, range))?;
-        let entries = match parse_dir(&out) {
+        let entries = match parse_dir_personal(&out) {
             DirResult::Entries { entries, .. } => entries,
             DirResult::Empty => return Ok(()),
             DirResult::Unknown => {

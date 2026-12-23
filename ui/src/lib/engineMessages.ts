@@ -2299,11 +2299,11 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "La boîte ne répond pas ({a})",
   ],
   [
-    "Binärmail – die Box startet eine DIDADIT-Übertragung bei „{a}“; über Funk nicht abrufbar",
-    "Binary mail – the box starts a DIDADIT transfer at “{a}”; cannot be retrieved over radio",
-    "Messaggio binario – la BBS avvia un trasferimento DIDADIT a “{a}”; non prelevabile via radio",
-    "Correo binario: el buzón inicia una transferencia DIDADIT en «{a}»; no se puede descargar por radio",
-    "Message binaire – la boîte lance un transfert DIDADIT à « {a} » ; impossible à récupérer par radio",
+    "Binärmail – die Box startet bei „{a}“ eine Dateiübertragung; holen mit „Über Funk holen …“ in der Mail",
+    "Binary mail – the box starts a file transfer at “{a}”; fetch it with “Fetch over radio …” in the mail",
+    "Messaggio binario – la BBS avvia un trasferimento di file a “{a}”; recuperalo con “Recupera via radio …” nel messaggio",
+    "Correo binario: el buzón inicia una transferencia de archivo en «{a}»; descárgalo con «Descargar por radio …» en el correo",
+    "Message binaire – la boîte lance un transfert de fichier à « {a} » ; récupérez-le avec « Récupérer par radio … » dans le message",
   ],
   [
     "Fehler auf der Leitung: {a}",

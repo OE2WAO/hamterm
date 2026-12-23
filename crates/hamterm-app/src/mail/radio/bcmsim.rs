@@ -72,6 +72,9 @@ pub struct BcmSim {
     binary: Vec<i64>,
     /// Ordner, in den eine erlaubte DIDADIT-Übertragung die Datei legt.
     binary_dir: Option<std::path::PathBuf>,
+    /// Konto mit `ALTER BINMODE` AutoBIN: Binärmails kommen mit Kopfzeile
+    /// `#BIN#…` statt DIDADIT.
+    autobin: bool,
     node: Option<String>,
     reject: Option<(String, String)>,
     state: Arc<Mutex<BcmState>>,
@@ -91,6 +94,7 @@ impl BcmSim {
             unreadable: vec![],
             binary: vec![],
             binary_dir: None,
+            autobin: false,
             node: None,
             reject: None,
             state: Arc::new(Mutex::new(BcmState::default())),
@@ -190,6 +194,14 @@ impl BcmSim {
     /// meldet sich danach mit dem Prompt.
     pub fn binary_dir(mut self, dir: &std::path::Path) -> Self {
         self.binary_dir = Some(dir.to_path_buf());
+        self
+    }
+
+    /// Binärmails per AutoBIN statt DIDADIT (Konto mit `ALTER BINMODE`
+    /// AutoBIN): Kopfzeile `#BIN#<Länge>#|<CRC>#<Name>`, danach wartet die
+    /// Box auf `#OK#`.
+    pub fn autobin(mut self) -> Self {
+        self.autobin = true;
         self
     }
 
@@ -386,6 +398,15 @@ impl SimLink {
     }
 
     fn dir_text_personal(&self, range: Option<Range>) -> String {
+        // Leeres Fach (bzw. nichts im Bereich): wie OpenBCM nur der Hinweis,
+        // ohne Inhaltsverzeichnis (Mitschnitt, fixtures/openbcm/errors.txt).
+        if select(&self.cfg.personal, range).is_empty() {
+            return format!(
+                "\nFuer {} @ {} ist keine Nachricht gespeichert.\n",
+                self.cfg.call,
+                self.box_full()
+            );
+        }
         let mut s = format!(
             "\nInhaltsverzeichnis fuer {} @ {}:\n",
             self.cfg.call,
@@ -625,7 +646,11 @@ impl SimLink {
                                 let data = format!("PNG-{}", m.number).into_bytes();
                                 std::fs::write(&path, &data).unwrap();
                                 self.transfer = Some(crate::TransferInfo {
-                                    protocol: crate::TransferProtocol::Didadit,
+                                    protocol: if self.cfg.autobin {
+                                        crate::TransferProtocol::AutoBin
+                                    } else {
+                                        crate::TransferProtocol::Didadit
+                                    },
                                     direction: crate::TransferDirection::Rx,
                                     name,
                                     path: path.to_string_lossy().into_owned(),
@@ -640,10 +665,19 @@ impl SimLink {
                                 // Wie OpenBCM (Mitschnitt 05.12.2026): Text der Mail,
                                 // Ankündigung, Übertragung, Erfolgsmeldung, Prompt.
                                 let body = bin_text(&m.body);
-                                self.emit_all(format!(
-                                    "\n{head}{body}Starte DIDADIT-Download\n\n#DIDADIT#\n\nDIDADIT-TX OK (1272 bit/s)\n\n"
-                                ));
+                                let len = data.len();
+                                self.emit_all(if self.cfg.autobin {
+                                    format!("\n{head}{body}\n#BIN#{len}#|1234#bild.png\n\n")
+                                } else {
+                                    format!(
+                                        "\n{head}{body}Starte DIDADIT-Download\n\n#DIDADIT#\n\nDIDADIT-TX OK (1272 bit/s)\n\n"
+                                    )
+                                });
                             }
+                            None if self.cfg.autobin => self.queue.push_back(format!(
+                                "\n{head}{}\n#BIN#7#|1234#bild.png\n",
+                                bin_text(&m.body)
+                            )),
                             None => self.queue.push_back(format!(
                                 "\n{head}{}Starte DIDADIT-Download\n\n#DIDADIT#\n\u{1}FILENAME=x.zip\n",
                                 bin_text(&m.body)

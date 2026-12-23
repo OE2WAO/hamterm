@@ -262,11 +262,12 @@ pub enum Command {
         session: SessionId,
         on: bool,
     },
-    /// Automatik-Sitzung: DIDADIT-Empfang erlauben (`on`) bzw. wieder
-    /// sperren. Nur solange erlaubt, startet die Zeile `#DIDADIT#` den
-    /// Empfang in den Download-Ordner (Verlauf als `Event::Transfer`); andere
-    /// Verfahren bleiben aus. Eine laufende Übertragung endet nicht beim
-    /// Sperren. Antwort: `CommandReply::None`.
+    /// Automatik-Sitzung: Binärempfang erlauben (`on`) bzw. wieder sperren.
+    /// Nur solange erlaubt, startet die Zeile `#DIDADIT#` bzw. eine
+    /// AutoBIN-Kopfzeile `#BIN#…` (Antwort `#OK#`) den Empfang in den
+    /// Download-Ordner (Verlauf als `Event::Transfer`); YAPP und 7plus bleiben
+    /// aus. Eine laufende Übertragung endet nicht beim Sperren. Antwort:
+    /// `CommandReply::None`.
     AutomationDidadit {
         session: SessionId,
         on: bool,

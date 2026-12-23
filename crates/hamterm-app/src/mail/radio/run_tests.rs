@@ -894,6 +894,18 @@ fn sim_bin116() -> BcmSim {
 }
 
 #[test]
+fn empty_box_is_no_error() {
+    // Keine Nachricht in der Box: kein Fehler, keine Wartezeit, nichts neu.
+    let s = Store::open_memory().unwrap();
+    let t0 = std::time::Instant::now();
+    let (rep, st) = run(sim(), &s);
+    assert_eq!(rep.errors, Vec::<String>::new());
+    assert_eq!(rep.new_personal, 0);
+    assert!(t0.elapsed() < Duration::from_millis(1500));
+    assert!(st.lock().unwrap().closed);
+}
+
+#[test]
 fn requested_binary_mail_comes_as_attachment() {
     // Angefordert: `R` mit erlaubtem DIDADIT; die Datei hängt danach an der
     // Mail, Betreff ohne „(BIN)“, Kennung = MID.
@@ -961,7 +973,7 @@ fn didadit_start_ends_run_and_clears_request() {
     assert!(has_cmd(&st, "R OE2WAO 116"));
     assert!(t0.elapsed() < Duration::from_millis(1500));
     assert!(
-        rep.errors.iter().any(|e| e.contains("DIDADIT")),
+        rep.errors.iter().any(|e| e.contains("Binärmail")),
         "{:?}",
         rep.errors
     );
@@ -969,6 +981,53 @@ fn didadit_start_ends_run_and_clears_request() {
     assert!(!m.fetch_pending);
     assert_eq!(m.subject, "(BIN) test2");
     assert_eq!(m.body, None);
+}
+
+#[test]
+fn requested_autobin_mail_comes_as_attachment() {
+    // Konto mit BINMODE AutoBIN: die Box kündigt mit `#BIN#…` an; hamterm
+    // nimmt die Datei ebenso als Anhang, der Text endet vor der Kopfzeile.
+    let dir = tempfile::tempdir().unwrap();
+    let s = Store::open_memory().unwrap();
+    let id = inbox_title(&s, 116, "(BIN) test2");
+    s.mail_set_fetch_pending(id, true).unwrap();
+    let (rep, st) = run(sim_bin116().autobin().binary_dir(dir.path()), &s);
+    assert_eq!(rep.errors, Vec::<String>::new());
+    assert!(has_cmd(&st, "R OE2WAO 116"), "{:?}", commands(&st));
+    let m = s.mail_view(id).unwrap().unwrap();
+    assert_eq!(m.subject, "test2");
+    assert_eq!(m.attachments.len(), 1, "{m:#?}");
+    let body = m.body.unwrap();
+    assert!(body.contains("Test mit Anhang\n\n73 de OE2WAO"), "{body}");
+    assert!(!body.contains("#BIN#"), "{body}");
+    let (_, data) = s.mail_attachment(id, 0).unwrap().unwrap();
+    assert_eq!(data, b"PNG-116");
+}
+
+#[test]
+fn autobin_start_ends_run_and_clears_request() {
+    // Ohne `(BIN)` im Titel, Box mit AutoBIN: wie bei DIDADIT endet der Lauf
+    // nach der kurzen Ruhe-Frist statt nach der Leerlauf-Frist, die Mail ist
+    // gekennzeichnet und nicht mehr vorgemerkt.
+    let s = Store::open_memory().unwrap();
+    let id = inbox_title(&s, 116, "test2");
+    s.mail_set_fetch_pending(id, true).unwrap();
+    let sim = sim()
+        .personal(116, 'R', "OE2WAO", "26.11.26", "12:39", "test2", "", "QB1")
+        .binary(116)
+        .autobin();
+    let t0 = std::time::Instant::now();
+    let (rep, st) = run(sim, &s);
+    assert!(has_cmd(&st, "R OE2WAO 116"));
+    assert!(t0.elapsed() < Duration::from_millis(1500));
+    assert!(
+        rep.errors.iter().any(|e| e.contains("Binärmail")),
+        "{:?}",
+        rep.errors
+    );
+    let m = s.mail_get(id).unwrap().unwrap();
+    assert!(!m.fetch_pending);
+    assert_eq!(m.subject, "(BIN) test2");
 }
 
 #[test]

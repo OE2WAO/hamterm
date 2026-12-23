@@ -875,7 +875,7 @@
   "mail_radio_fetch_now": "Récupérer maintenant",
   "mail_radio_fetch_now_title": "Récupérer par radio tout de suite – seulement ce message, sans synchronisation complète",
   "mail_fetch_pending": "en file – arrive avec la prochaine synchronisation radio",
-  "mail_radio_binary": "Message binaire (avec pièce jointe). Par radio, il arrive en transfert DIDADIT ; sa taille n'est connue qu'au début – à 1200 Bd, chaque Ko prend environ 15 s. Il n'est jamais récupéré tout seul.",
+  "mail_radio_binary": "Message binaire (avec pièce jointe). Par radio, il arrive par DIDADIT ou AutoBIN, selon le réglage du compte dans la boîte (ALTER BINMODE) ; DIDADIT reprend après une interruption, AutoBIN recommence. Sa taille n'est connue qu'au début – à 1200 Bd, chaque Ko prend environ 15 s. Il n'est jamais récupéré tout seul.",
   "mail_radio_fetch_bin": "Récupérer par radio …",
   "mail_radio_binary_confirm": "Le transfert peut durer de nombreuses minutes et occupe le canal radio pendant ce temps. Vous pouvez annuler à tout moment. Récupérer maintenant ?",
   "mail_radio_binary_later": "Pas maintenant",

@@ -875,7 +875,7 @@
   "mail_radio_fetch_now": "Jetzt holen",
   "mail_radio_fetch_now_title": "Sofort über Funk holen – nur diese Nachricht, ohne ganzen Abgleich",
   "mail_fetch_pending": "vorgemerkt – kommt beim nächsten Funk-Abgleich",
-  "mail_radio_binary": "Binärmail (mit Anhang). Über Funk kommt sie als DIDADIT-Übertragung; die Größe steht erst bei Beginn fest – bei 1200 Bd dauert jedes KB etwa 15 s. Sie wird nie von selbst geholt.",
+  "mail_radio_binary": "Binärmail (mit Anhang). Über Funk kommt sie per DIDADIT oder AutoBIN, je nach Einstellung des Kontos in der Box (ALTER BINMODE); DIDADIT setzt nach einem Abbruch fort, AutoBIN beginnt neu. Die Größe steht erst bei Beginn fest – bei 1200 Bd dauert jedes KB etwa 15 s. Sie wird nie von selbst geholt.",
   "mail_radio_fetch_bin": "Über Funk holen …",
   "mail_radio_binary_confirm": "Die Übertragung kann viele Minuten dauern und belegt so lange den Funkkanal. „Abbrechen“ ist jederzeit möglich. Jetzt holen?",
   "mail_radio_binary_later": "Nicht jetzt",

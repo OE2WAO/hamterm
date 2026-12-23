@@ -12,6 +12,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Hinweis „EMCOM Modus“:** Sind die Notfallfunktionen eingeschaltet, steht oben neben dem Programmnamen „EMCOM Modus – Nutzung für Notfälle bzw. außerhalb des Amateurfunks“; ein Klick führt zum Schalter unter Optionen › Programm › Erweiterte Funktionen.
 - **Weitere Ports unter „+N“:** Passen nicht alle Ports in die Leiste oben, stehen die übrigen unter „+N“; der Punkt daran zeigt den schlechtesten Zustand, jeder Eintrag öffnet das gewohnte Port-Menü.
 - **Datum Tag/Monat/Jahr:** Unter Optionen › Programm › Sprache gibt es das Datumsformat 23/12/2026; „Automatisch“ verwendet es für Spanisch und Französisch.
+- **Binärmails auch per AutoBIN:** Der Mail-Abruf über Funk holt eine Binärmail jetzt auch, wenn das Konto in der Box auf AutoBIN steht (ALTER BINMODE), nicht nur bei DIDADIT. Bisher wartete der Abruf dann eine Minute und meldete einen Fehler.
 
 ### Geändert
 - **APRS-Gerätekennung APHMTM:** Eigene APRS-Frames tragen jetzt die Gerätekennung APHMTM statt der vorläufigen APZHMT, so erkennen Empfänger und Auswertungen hamterm.
@@ -22,6 +23,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Zweck des Inhaltsschutzes erklärt:** Schalter und Rechtshinweis der Notfallfunktionen sagen jetzt, wofür die Verschlüsselung gedacht ist: im Not- und Katastrophenfall Patienten- und andere personenbezogene Daten so zu übermitteln, wie es der Datenschutz verlangen kann.
 
 ### Behoben
+- **Leeres Postfach über Funk:** Ist in der Box keine persönliche Nachricht gespeichert, gilt das jetzt in jeder Sprache der Box als leer; bisher erkannte hamterm nur den deutschen und englischen Hinweis und meldete sonst „Liste nicht lesbar“.
 - **Rubriken verwalten:** Die Liste der Rubriken überlagert das Feld „Rubrik eintragen“ nicht mehr.
 - **APRS-Spuren werden mit der Zeit kürzer:** Auf der Karte stehen nur noch Wegpunkte, die innerhalb von „Zeit voll sichtbar“ plus „Ausblenden“ (Menü ANSICHT) empfangen wurden; ältere fallen hinten weg. Bisher galt die Zeit nur für den letzten Empfang, und eine Station, die laufend sendete, zeigte ihre ganze gespeicherte Spur.
 

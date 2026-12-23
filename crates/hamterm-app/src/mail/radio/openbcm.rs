@@ -255,6 +255,28 @@ pub fn parse_dir(text: &str) -> DirResult {
     }
 }
 
+/// Liste des eigenen Fachs (`D <eigenes Rufzeichen> …`). Das Fach gibt es
+/// immer; den Hinweis „keine Nachricht“ formuliert die Box aber je nach
+/// eingestellter Sprache anders. Deshalb gilt jede Antwort ohne Listenzeilen
+/// als leer, nicht nur die bekannten deutschen und englischen Texte. Nicht
+/// lesbar ist sie nur, wenn Zeilen mit einer Nummer am Anfang dastehen, die
+/// sich nicht als Listenzeile lesen lassen (anderes Listenformat).
+pub fn parse_dir_personal(text: &str) -> DirResult {
+    match parse_dir(text) {
+        DirResult::Unknown if !has_unread_list_line(text) => DirResult::Empty,
+        r => r,
+    }
+}
+
+/// Eine Zeile, die wie eine Listenzeile beginnt (Nummer), aber keine ist.
+fn has_unread_list_line(text: &str) -> bool {
+    text_lines(text).iter().any(|l| {
+        prompt_dir(l).is_none()
+            && l.trim_start().starts_with(|c: char| c.is_ascii_digit())
+            && parse_dir_line(l).is_none()
+    })
+}
+
 /// Tage seit 1970-01-01 (proleptisch gregorianisch).
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
@@ -449,18 +471,27 @@ pub fn parse_read_single(text: &str) -> Option<ReadMail> {
 }
 
 /// Text einer per `R` geholten Binärmail: alles vor „Starte DIDADIT-Download“
-/// (danach folgen nur Ankündigung und Erfolgsmeldung der Übertragung),
-/// ohne Leerzeilen am Ende.
+/// bzw. vor der AutoBIN-Kopfzeile `#BIN#…` (danach folgen nur Ankündigung
+/// und Erfolgsmeldung der Übertragung), ohne Leerzeilen am Ende.
 pub fn binary_mail_text(body: &str) -> String {
     let mut lines: Vec<&str> = Vec::new();
     for l in body.split('\n') {
         let t = l.trim();
-        if t.starts_with("Starte DIDADIT") || t == "#DIDADIT#" || t.starts_with("DIDADIT-TX") {
+        if t.starts_with("Starte DIDADIT")
+            || t == "#DIDADIT#"
+            || t.starts_with("DIDADIT-TX")
+            || crate::transfer::autobin::BinHeader::parse(t).is_some()
+        {
             break;
         }
         lines.push(l);
     }
-    while lines.last().is_some_and(|l| l.trim().is_empty()) {
+    // Ankündigung vor einer AutoBIN-Kopfzeile („Starte …-Download“) gehört
+    // nicht zum Text.
+    while lines.last().is_some_and(|l| {
+        let t = l.trim();
+        t.is_empty() || (t.starts_with("Starte ") && t.ends_with("-Download"))
+    }) {
         lines.pop();
     }
     if lines.is_empty() {
@@ -689,6 +720,18 @@ mod tests {
     }
 
     #[test]
+    fn binary_mail_text_ends_before_autobin_header() {
+        let body = "Text vor dem Anhang.\n73\n\n#BIN#1234#|5678#$5A3B1C2D#bild.png\n";
+        assert_eq!(binary_mail_text(body), "Text vor dem Anhang.\n73\n");
+        assert_eq!(
+            binary_mail_text("Text\nStarte AutoBIN-Download\n#BIN#10#|1#x.zip\n"),
+            "Text\n"
+        );
+        // Ohne gültige Kopfzeile bleibt `#BIN#` Text.
+        assert_eq!(binary_mail_text("a\n#BIN#\nb\n"), "a\n#BIN#\nb\n");
+    }
+
+    #[test]
     fn prompts() {
         assert_eq!(prompt_dir("foo\n1(OE2WAO)-->"), Some("OE2WAO".into()));
         assert_eq!(
@@ -772,6 +815,30 @@ mod tests {
         assert_eq!(parse_dir(&err_case("unread_de")), DirResult::Empty);
         assert_eq!(parse_dir(&err_case("none_de")), DirResult::Empty);
         assert_eq!(parse_dir("irgendwas\n1(X)-->"), DirResult::Unknown);
+    }
+
+    #[test]
+    fn personal_dir_empty_in_any_language() {
+        // Hinweis in anderer Sprache (Wortlaut beliebig): leer, kein Fehler.
+        for t in [
+            "Nessun messaggio per OE2WAO @ OE2XZR.#OE2.AUT.EU.\n1(OE2WAO)-->",
+            "Aucun message pour OE2WAO.\n1(OE2WAO)-->",
+            "\n1(OE2WAO)-->",
+            &err_case("empty_de"),
+        ] {
+            assert_eq!(parse_dir_personal(t), DirResult::Empty, "{t}");
+        }
+        // Listenzeilen werden weiter gelesen …
+        assert!(matches!(
+            parse_dir_personal(&fx_dir_personal()),
+            DirResult::Entries { .. }
+        ));
+        // … und eine unbekannte Listenform bleibt ein Fehler, statt still
+        // als leer zu gelten.
+        assert_eq!(
+            parse_dir_personal("  12 seltsames Format\n1(OE2WAO)-->"),
+            DirResult::Unknown
+        );
     }
 
     #[test]

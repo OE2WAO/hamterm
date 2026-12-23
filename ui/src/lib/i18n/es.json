@@ -875,7 +875,7 @@
   "mail_radio_fetch_now": "Descargar ahora",
   "mail_radio_fetch_now_title": "Descargar por radio de inmediato: solo este mensaje, sin sincronización completa",
   "mail_fetch_pending": "en cola: llega con la próxima sincronización por radio",
-  "mail_radio_binary": "Correo binario (con adjunto). Por radio llega como transferencia DIDADIT; su tamaño solo se conoce al empezar: a 1200 Bd cada KB tarda unos 15 s. Nunca se descarga por sí solo.",
+  "mail_radio_binary": "Correo binario (con adjunto). Por radio llega por DIDADIT o AutoBIN, según el ajuste de la cuenta en el buzón (ALTER BINMODE); DIDADIT continúa tras una interrupción, AutoBIN empieza de nuevo. Su tamaño solo se conoce al empezar: a 1200 Bd cada KB tarda unos 15 s. Nunca se descarga por sí solo.",
   "mail_radio_fetch_bin": "Descargar por radio …",
   "mail_radio_binary_confirm": "La transferencia puede durar muchos minutos y ocupa mientras tanto el canal de radio. Puedes cancelarla en cualquier momento. ¿Descargar ahora?",
   "mail_radio_binary_later": "Ahora no",

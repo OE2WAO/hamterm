@@ -34,8 +34,8 @@ pub enum RadioError {
     Timeout(String),
     /// Vom Nutzer abgebrochen.
     Aborted,
-    /// Die Box beginnt eine Binärübertragung (DIDADIT), die die
-    /// Mail-Automatik nicht führt; die Leitung ist damit nicht mehr nutzbar.
+    /// Die Box beginnt eine Binärübertragung (DIDADIT oder AutoBIN), die die
+    /// Mail-Automatik hier nicht führt; die Leitung ist damit nicht mehr nutzbar.
     Binary(String),
     Io(String),
 }
@@ -50,7 +50,7 @@ impl fmt::Display for RadioError {
             RadioError::Aborted => write!(f, "Abgebrochen"),
             RadioError::Binary(s) => write!(
                 f,
-                "Binärmail – die Box startet eine DIDADIT-Übertragung bei „{s}“; über Funk nicht abrufbar"
+                "Binärmail – die Box startet bei „{s}“ eine Dateiübertragung; holen mit „Über Funk holen …“ in der Mail"
             ),
             RadioError::Io(s) => write!(f, "Fehler auf der Leitung: {s}"),
         }
@@ -143,7 +143,7 @@ fn dur_text(d: Duration) -> String {
 
 /// Wie oft `abort` mindestens geprüft wird.
 const ABORT_SLICE: Duration = Duration::from_millis(500);
-/// Nach einer DIDADIT-Ankündigung: so lange ohne Daten und ohne Prompt,
+/// Nach einer DIDADIT- oder AutoBIN-Ankündigung: so lange ohne Daten und ohne Prompt,
 /// dann gilt die Übertragung als echt (die Box wartet auf den Partner).
 const DIDADIT_QUIET: Duration = Duration::from_secs(10);
 
@@ -295,7 +295,7 @@ impl<'a> Dialog<'a> {
         let mut last_data = Instant::now();
         // Ankündigung gesehen; entscheidend ist erst die Stille danach: Ein
         // Mailtext mit denselben Zeilen endet mit dem Prompt der Box.
-        let mut didadit = didadit_start(&self.buf);
+        let mut didadit = binary_start(&self.buf);
         loop {
             if self.abort.load(Ordering::Relaxed) {
                 return Err(RadioError::Aborted);
@@ -362,7 +362,7 @@ impl<'a> Dialog<'a> {
                 while !self.buf.is_char_boundary(from) {
                     from -= 1;
                 }
-                didadit = didadit || didadit_start(&self.buf[from..]);
+                didadit = didadit || binary_start(&self.buf[from..]);
                 let cut = match &self.pager {
                     Some(p) => p(&self.buf),
                     None => paging_prompt(&self.buf).then_some(3),
@@ -459,6 +459,20 @@ impl<'a> Dialog<'a> {
     }
 }
 
+/// Die Box beginnt eine Binärübertragung: DIDADIT oder AutoBIN.
+fn binary_start(buf: &str) -> bool {
+    didadit_start(buf) || autobin_start(buf)
+}
+
+/// AutoBIN: eine Kopfzeile `#BIN#<Länge>…` am Zeilenanfang (Konto der Box
+/// mit `ALTER BINMODE` AutoBIN). Die Box wartet danach auf `#OK#`; ein
+/// gewöhnlicher Mailtext mit einer solchen Zeile endet dagegen mit dem
+/// Prompt (siehe Ruhe-Frist in `read_until_quiet`).
+fn autobin_start(buf: &str) -> bool {
+    buf.split('\n')
+        .any(|l| crate::transfer::autobin::BinHeader::parse(l).is_some())
+}
+
 /// Die Box beginnt eine DIDADIT-Übertragung: Zeile `#DIDADIT#` direkt nach
 /// „Starte DIDADIT-Download“ (Mitschnitt 05.12.2026, `R` einer Binärmail).
 fn didadit_start(buf: &str) -> bool {
@@ -485,6 +499,16 @@ mod tests {
         ));
         assert!(!didadit_start("Text einer Mail\n#DIDADIT#\nweiter\n"));
         assert!(!didadit_start("Starte DIDADIT-Download\n"));
+    }
+
+    #[test]
+    fn autobin_start_needs_header_at_line_start() {
+        assert!(autobin_start(
+            "Text der Mail\n\n#BIN#10528#|48628#bild.png\n"
+        ));
+        assert!(binary_start("#BIN#5\n"));
+        assert!(!autobin_start("Text mit #BIN#5 mitten in der Zeile\n"));
+        assert!(!autobin_start("#BIN#\n#BIN#x\n"));
     }
 
     #[test]

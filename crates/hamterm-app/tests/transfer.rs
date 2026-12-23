@@ -290,3 +290,68 @@ async fn send_file_errors() {
     let e = send_file(&p, &ok, TxCompression::None).unwrap_err();
     assert!(e.contains("Dateiübertragung"), "{e}");
 }
+
+/// Mail-Automatik (RawTap): AutoBIN nur, wenn Binärempfang ausdrücklich
+/// erlaubt ist – wie DIDADIT, auch bei ausgeschaltetem Dateiempfang in den
+/// Optionen. So holt der Mail-Abruf eine Binärmail eines Box-Kontos mit
+/// `ALTER BINMODE` AutoBIN.
+#[tokio::test]
+async fn automation_receives_autobin_only_when_allowed() {
+    let mut p = pair(27870, false, None).await;
+    let (sa, sb) = (p.sa, p.sb);
+    p.b.cmd(Command::RawTap {
+        session: sb,
+        on: true,
+    })
+    .unwrap();
+    // Gesperrt: die Kopfzeile bleibt Text, keine Übertragung, kein `#OK#`.
+    p.a.cmd(Command::SendRaw {
+        session: sa,
+        data: b"#BIN#5#|1#zu.txt\rGESPERRT\r".to_vec(),
+    })
+    .unwrap();
+    let ev =
+        p.b.until("Text bei B", |e| {
+            matches!(e, Event::SessionData { id, text, .. } if *id == sb && text.contains("GESPERRT"))
+        })
+        .await;
+    assert!(transfers(&ev, sb).is_empty());
+    assert!(text(&ev, sb).contains("#BIN#5"));
+    // Erlaubt: AutoBIN von A kommt im Download-Ordner von B an.
+    p.b.cmd(Command::AutomationDidadit {
+        session: sb,
+        on: true,
+    })
+    .unwrap();
+    let data = payload(5000);
+    let src = p.src("bild.png", &data);
+    assert_eq!(
+        send_file(&p, &src, TxCompression::None),
+        Ok(CommandReply::None)
+    );
+    let ev = p.b.until_end("Ende B", sb).await;
+    assert_eq!(states(&ev, sb), FLOW);
+    let tb = transfers(&ev, sb).pop().unwrap();
+    assert_eq!(tb.protocol, TransferProtocol::AutoBin);
+    assert_eq!(tb.crc_ok, Some(true));
+    assert_eq!(std::fs::read(&tb.path).unwrap(), data);
+    // Kopfzeile als Text (wie im Terminal), die Daten nicht.
+    let t = text(&ev, sb);
+    assert!(t.contains("#BIN#5000"), "{t}");
+    assert!(
+        t.len() < 200,
+        "keine Binärdaten als Text: {} Zeichen",
+        t.len()
+    );
+    p.a.until_end("Ende A", sa).await;
+    // Danach wieder Text (z. B. der Prompt der Box).
+    p.a.cmd(Command::SendRaw {
+        session: sa,
+        data: b"1(OE2WAO)-->".to_vec(),
+    })
+    .unwrap();
+    p.b.until("Prompt bei B", |e| {
+        matches!(e, Event::SessionData { id, text, .. } if *id == sb && text.contains("(OE2WAO)-->"))
+    })
+    .await;
+}

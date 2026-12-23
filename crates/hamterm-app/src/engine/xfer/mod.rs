@@ -586,10 +586,11 @@ impl Engine {
         }
     }
 
-    /// Empfang einer Automatik-Sitzung mit erlaubtem DIDADIT: laufende
-    /// Übertragung an den Automaten, sonst Text wie in der Automatik (ohne
-    /// 7plus-Abzweig, //COMP, AutoBIN, YAPP); nur die Zeile `#DIDADIT#`
-    /// startet den Empfang.
+    /// Empfang einer Automatik-Sitzung mit erlaubtem Binärempfang: laufende
+    /// Übertragung an den Automaten bzw. in die AutoBIN-Datei, sonst Text wie
+    /// in der Automatik (ohne 7plus-Abzweig, //COMP, YAPP). Die Box sendet
+    /// je nach `ALTER BINMODE` des Kontos DIDADIT (Zeile `#DIDADIT#`) oder
+    /// AutoBIN (Kopfzeile `#BIN#…`, Antwort `#OK#`); beides startet den Empfang.
     pub(in crate::engine) fn automation_rx(&mut self, id: SessionId, data: &[u8]) {
         let mut rest = data;
         while !rest.is_empty() {
@@ -599,6 +600,12 @@ impl Engine {
             match s.xfer.as_ref().map(|x| (Kind::of(x), x.binary_rx())) {
                 Some((Kind::Proto, true)) => {
                     let n = self.proto_bytes(id, rest);
+                    rest = &rest[n..];
+                    continue;
+                }
+                Some((_, true)) => {
+                    // AutoBIN-Daten (oder Rest nach Abbruch verschlucken).
+                    let n = self.rx_binary(id, rest);
                     rest = &rest[n..];
                     continue;
                 }
@@ -616,17 +623,23 @@ impl Engine {
             let allow = s.automation_didadit && s.xfer.is_none();
             let mut pos = 0;
             let mut didadit = false;
+            let mut header = None;
             while pos < rest.len() {
                 let (n, line) = s.scan.feed(&rest[pos..]);
                 pos += n;
                 let Some((line, cr)) = line else {
                     continue;
                 };
-                if allow && is_didadit_line(&line) {
+                if !allow {
+                    continue;
+                }
+                let h = autobin::parse_header(&line);
+                if h.is_some() || is_didadit_line(&line) {
                     if cr && rest.get(pos) == Some(&b'\n') {
                         pos += 1;
                     }
-                    didadit = true;
+                    didadit = h.is_none();
+                    header = h;
                     break;
                 }
             }
@@ -639,6 +652,9 @@ impl Engine {
                 let t = s.rx.push(text);
                 s.rx_flush_at = s.rx.has_pending().then_some(now + crate::text::RX_FLUSH_MS);
                 self.emit_text(id, t);
+            }
+            if let Some(h) = header {
+                self.rx_start(id, h);
             }
             if didadit {
                 self.start_didadit_rx(id);

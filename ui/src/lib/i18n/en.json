@@ -875,7 +875,7 @@
   "mail_radio_fetch_now": "Fetch now",
   "mail_radio_fetch_now_title": "Fetch over radio right away – only this message, no full sync",
   "mail_fetch_pending": "queued – arrives with the next radio sync",
-  "mail_radio_binary": "Binary mail (with attachment). Over radio it comes as a DIDADIT transfer; its size is only known once it starts – at 1200 Bd each KB takes about 15 s. It is never fetched on its own.",
+  "mail_radio_binary": "Binary mail (with attachment). Over radio it comes via DIDADIT or AutoBIN, depending on the account setting in the box (ALTER BINMODE); DIDADIT resumes after an abort, AutoBIN starts over. Its size is only known once it starts – at 1200 Bd each KB takes about 15 s. It is never fetched on its own.",
   "mail_radio_fetch_bin": "Fetch over radio …",
   "mail_radio_binary_confirm": "The transfer can take many minutes and occupies the radio channel meanwhile. You can cancel at any time. Fetch now?",
   "mail_radio_binary_later": "Not now",

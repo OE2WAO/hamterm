@@ -15,8 +15,8 @@ use super::mbl::run::run_mbl_sync;
 use super::mbl::CMD_BYE;
 use super::openbcm::{
     binary_mail_text, box_dir_of_group, cmd_dir, cmd_erase, cmd_quit, cmd_read, cmd_send,
-    defuse_text, group_of_box_dir, is_binary_title, parse_dir, parse_erase, parse_read,
-    parse_read_single, parse_send_result, prompt_dir, strip_binary_title, text_prompt,
+    defuse_text, group_of_box_dir, is_binary_title, parse_dir, parse_dir_personal, parse_erase,
+    parse_read, parse_read_single, parse_send_result, prompt_dir, strip_binary_title, text_prompt,
     title_prompt, DirEntry, DirResult, EraseOutcome, Range, ReadMail, SendOutcome,
 };
 use crate::mail::parse::encode_text;
@@ -512,7 +512,13 @@ impl Run<'_, '_> {
             return Ok(true);
         };
         let out = self.cmd(&cmd_dir(dir, Range::One(n)), Some(dir))?.0;
-        match parse_dir(&out) {
+        // Eigenes Fach: „keine Nachricht“ in jeder Sprache der Box.
+        let res = if folder == MailFolder::Inbox {
+            parse_dir_personal(&out)
+        } else {
+            parse_dir(&out)
+        };
+        match res {
             DirResult::Entries { entries, .. } => {
                 Ok(entries.iter().any(|e| e.number == n && still_listed(&m, e)))
             }
