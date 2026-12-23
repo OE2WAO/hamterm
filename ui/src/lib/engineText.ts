@@ -78,21 +78,21 @@ const MUSTER: [RegExp, string][] = [
   [/^Mail über Funk: Port in Optionen › Mail › Mailboxen prüfen, sobald Ports zugeordnet sind\.$/, "eng_cm_radio_port"],
 ];
 
-type Uebersetzung = "en" | "it" | "es";
-type Vorlage = { re: RegExp; fest: number; en: string; it: string; es: string };
+type Uebersetzung = "en" | "it" | "es" | "fr";
+type Vorlage = { re: RegExp; fest: number; en: string; it: string; es: string; fr: string };
 
 /** Vorlage mit `{a}` … als Ausdruck; `fest` = Länge des festen Textes. */
-function vorlage(de: string, en: string, it: string, es: string): Vorlage {
+function vorlage(de: string, en: string, it: string, es: string, fr: string): Vorlage {
   const teile = de.split(/\{(\w+)\}/);
   const re = teile.map((x, i) => (i % 2 ? `(?<${x}>.+?)` : x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("");
   const fest = teile.reduce((n, x, i) => (i % 2 ? n : n + x.length), 0);
-  return { re: new RegExp(`^${re}$`, "s"), fest, en, it, es };
+  return { re: new RegExp(`^${re}$`, "s"), fest, en, it, es, fr };
 }
 
 /** Genaueste Vorlage zuerst: „Funk: Löschen von …“ vor „Funk: {a}“. Erst bei Bedarf aufgebaut. */
 let vorlagen: Vorlage[] | null = null;
 const alleVorlagen = (): Vorlage[] =>
-  (vorlagen ??= ENGINE_MESSAGES.map(([de, en, it, es]) => vorlage(de, en, it, es)).sort((a, b) => b.fest - a.fest));
+  (vorlagen ??= ENGINE_MESSAGES.map(([de, en, it, es, fr]) => vorlage(de, en, it, es, fr)).sort((a, b) => b.fest - a.fest));
 
 /** Übersetzt `msg`; eingesetzte Werte, die selbst Meldungen sind, bis zur Tiefe `tiefe`. */
 function uebersetze(msg: string, tr: Tr, l: Uebersetzung, tiefe: number): string {

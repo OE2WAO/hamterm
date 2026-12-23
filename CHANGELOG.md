@@ -6,6 +6,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ### Neu
 - **Spanisch:** Die Oberfläche gibt es jetzt auch auf Spanisch (Español), umzuschalten oben in der Titelleiste oder unter Optionen › Programm › Sprache.
+- **Französisch:** Die Oberfläche gibt es jetzt auch auf Französisch (Français), umzuschalten oben in der Titelleiste oder unter Optionen › Programm › Sprache.
 - **Einheiten wählbar:** Unter Optionen › Programm › Sprache lassen sich Entfernung, Höhe und Geschwindigkeit (km, m, km/h oder Meilen, Fuß, mph), Temperatur (°C oder °F) und das Format der Koordinaten wählen: Grad/Minuten (47°51.530), Dezimalgrad (47.85883 13.10967), Grad/Minuten/Sekunden (47°51'32") oder Locator (JN67NU). Sie gelten in APRS (Karte, Leiste, Stationen, Wetterverlauf) und in der Infospalte.
 - **Locator in der Kartenleiste:** Die Leiste unter der APRS-Karte nennt zur Position unter dem Mauszeiger auch den Locator; die Angabe „Kacheln“ ist dort entfallen.
 - **Hinweis „EMCOM Modus“:** Sind die Notfallfunktionen eingeschaltet, steht oben neben dem Programmnamen „EMCOM Modus – Nutzung für Notfälle bzw. außerhalb des Amateurfunks“; ein Klick führt zum Schalter unter Optionen › Programm › Erweiterte Funktionen.

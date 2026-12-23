@@ -4,6 +4,7 @@ import de from "./i18n/de.json";
 import en from "./i18n/en.json";
 import itTab from "./i18n/it.json";
 import esTab from "./i18n/es.json";
+import frTab from "./i18n/fr.json";
 import { t, setLang, LANGS, isLang } from "./i18n";
 
 describe("i18n", () => {
@@ -20,19 +21,27 @@ describe("i18n", () => {
     const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
     for (const [k, v] of Object.entries(en)) expect(ph((esTab as Record<string, string>)[k]), k).toEqual(ph(v));
   });
+  it("fr hat dieselben Schlüssel und Platzhalter wie en", () => {
+    expect(Object.keys(frTab)).toEqual(Object.keys(en));
+    const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
+    for (const [k, v] of Object.entries(en)) expect(ph((frTab as Record<string, string>)[k]), k).toEqual(ph(v));
+  });
   it("Sprachliste: Englisch zuerst, jede Sprache hat eine Tabelle", () => {
-    expect(LANGS.map((l) => l.id)).toEqual(["en", "de", "it", "es"]);
+    expect(LANGS.map((l) => l.id)).toEqual(["en", "de", "it", "es", "fr"]);
     expect(isLang("it")).toBe(true);
-    expect(isLang("fr")).toBe(false);
+    expect(isLang("fr")).toBe(true);
+    expect(isLang("nl")).toBe(false);
     setLang("it");
     expect(get(t)("nav_settings")).not.toBe("nav_settings");
     expect(get(t)("lang_group")).toBe("Lingua");
     setLang("es");
     expect(get(t)("lang_group")).toBe("Idioma");
+    setLang("fr");
+    expect(get(t)("lang_group")).toBe("Langue");
     setLang("de");
   });
   it("kein Wert ist leer", () => {
-    for (const m of [de, en, itTab, esTab])
+    for (const m of [de, en, itTab, esTab, frTab])
       for (const [k, v] of Object.entries(m)) expect(v.trim(), k).not.toBe("");
   });
   it("t liefert je nach Sprache den Text", () => {

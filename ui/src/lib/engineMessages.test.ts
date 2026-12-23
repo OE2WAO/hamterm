@@ -26,10 +26,11 @@ describe("Tabelle der Rust-Meldungen", () => {
   });
 
   it("gleiche Werte in allen Sprachen, keine Vorlage doppelt", () => {
-    for (const [de, en, itText, esText] of ENGINE_MESSAGES) {
+    for (const [de, en, itText, esText, frText] of ENGINE_MESSAGES) {
       expect(werte(en), de).toEqual(werte(de));
       expect(werte(itText), de).toEqual(werte(de));
       expect(werte(esText), de).toEqual(werte(de));
+      expect(werte(frText), de).toEqual(werte(de));
     }
     const alle = ENGINE_MESSAGES.map(([de]) => de);
     expect(alle.filter((x, i) => alle.indexOf(x) !== i)).toEqual([]);
@@ -55,6 +56,11 @@ describe("Tabelle der Rust-Meldungen", () => {
     expect(engineText("Port Funk ist ausgeschaltet", get(t))).toBe("El puerto Funk está apagado");
     expect(engineText("POP3: Zeitüberschreitung: die Box antwortet nicht · NNTP: übersprungen – Box nicht erreichbar", get(t))).toBe(
       "POP3: Tiempo agotado: el buzón no responde · NNTP: omitido; buzón inalcanzable",
+    );
+    setLang("fr");
+    expect(engineText("Port Funk ist ausgeschaltet", get(t))).toBe("Le port Funk est arrêté");
+    expect(engineText("POP3: Zeitüberschreitung: die Box antwortet nicht · NNTP: übersprungen – Box nicht erreichbar", get(t))).toBe(
+      "POP3\u00a0: Délai dépassé\u00a0: la boîte ne répond pas · NNTP\u00a0: ignoré – boîte injoignable",
     );
     setLang("de");
     expect(engineText("Port Funk ist ausgeschaltet", get(t))).toBe("Port Funk ist ausgeschaltet");
