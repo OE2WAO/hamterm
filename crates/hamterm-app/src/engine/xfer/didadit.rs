@@ -3,11 +3,12 @@
 //!
 //! Ablauf: Nach der Zeile `#DIDADIT#` gehören alle Empfangsbytes dem
 //! Automaten. INFO → `#OK#` + START (mit Fortsetzen einer passenden
-//! Teildatei), DATA streng aufsteigend in `<Name>.part`, FIN → FINACK bzw.
-//! einmal REQ für den fehlenden Rest. Nach Abbruch, Fehler, Zeitablauf oder
+//! Teildatei), DATA lückenlos in `<Name>.part` (Stücke hinter einer Lücke
+//! warten im Speicher), FIN → FINACK bzw. REQ für die fehlenden Bereiche,
+//! solange jede Runde etwas bringt. Nach Abbruch, Fehler, Zeitablauf oder
 //! Verbindungsende bleiben `.part` und `.part.json` liegen (`resumable`).
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -41,6 +42,12 @@ const DRAIN_EXTRA: u64 = 65_536;
 const INFO_WAIT_MS: u64 = 10_000;
 /// Höchstens so viele Bytes vor dem INFO-Block zurückhalten.
 const MAX_HELD: usize = 16 * 1024;
+/// Höchstens so viele getrennte Stücke hinter Lücken merken; weitere werden
+/// verworfen und später nachgefordert (Schutz vor vielen winzigen Blöcken).
+const MAX_AHEAD: usize = 1024;
+/// Höchstens so viele Bereiche je REQ (8 Bytes je Bereich); der Rest folgt
+/// nach dem nächsten FIN.
+const MAX_REQ_RANGES: usize = 128;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
@@ -64,11 +71,15 @@ pub(in crate::engine) struct DidaditRx {
     file: Option<File>,
     /// Bisher geschriebene Bytes (= nächster erwarteter Offset).
     pos: u64,
+    /// Stücke hinter einer Lücke (Offset → Bytes), ohne Überlappung. Sie
+    /// kommen erst in die Teildatei, wenn die Lücke davor gefüllt ist: Die
+    /// Teildatei hat nie Löcher, auch nicht nach einem Absturz.
+    ahead: BTreeMap<u64, Vec<u8>>,
     md5: Md5Stream,
     /// MD5 laut INFO (Hex, klein; leer = keine Angabe).
     want_md5: String,
-    /// REQ nach FIN schon gesendet.
-    req_sent: bool,
+    /// Vorhandene Bytes beim letzten REQ.
+    req_have: Option<u64>,
     /// Gebundene, noch unbestätigte Sende-Ids.
     ids: Vec<u64>,
     progress: Progress,
@@ -160,9 +171,10 @@ impl DidaditRx {
             part: None,
             file: None,
             pos: 0,
+            ahead: BTreeMap::new(),
             md5: Md5Stream::new(),
             want_md5: String::new(),
-            req_sent: false,
+            req_have: None,
             ids: Vec::new(),
             progress: Progress::default(),
             held: Vec::new(),
@@ -194,10 +206,18 @@ impl DidaditRx {
 
     /// Ende mit `state`; Teildatei bleibt (Datei wird geschlossen).
     fn stop(&mut self, state: TransferState, msg: impl Into<String>) -> Step {
+        self.close();
+        end_step(state, msg)
+    }
+
+    /// Ende: Datei schließen; Stücke hinter einer Lücke gehen verloren,
+    /// fortgesetzt wird ab der ersten Lücke.
+    fn close(&mut self) {
         self.phase = Phase::Done;
         self.file = None;
         self.claim = None;
-        end_step(state, msg)
+        self.ahead.clear();
+        self.info.done = self.pos;
     }
 
     /// Wie `stop`, mit ABORT an die Gegenstelle und Schlucken der
@@ -205,9 +225,7 @@ impl DidaditRx {
     fn stop_abort(&mut self, state: TransferState, msg: Option<String>) -> Step {
         let abort = self.abort_block();
         let left = self.info.size.saturating_sub(self.pos);
-        self.phase = Phase::Done;
-        self.file = None;
-        self.claim = None;
+        self.close();
         Step {
             out: vec![Out::Raw(abort)],
             end: Some((state, msg)),
@@ -350,34 +368,19 @@ impl DidaditRx {
             // Schon vorhanden (Wiederholung): ignorieren.
             return Step::default();
         }
-        // Überlappt das Vorhandene: nur den neuen Rest nehmen.
-        let (off, chunk) = if off < self.pos {
-            (self.pos, &chunk[(self.pos - off) as usize..])
-        } else {
-            (off, chunk)
-        };
-        if off > self.pos {
-            return self.stop_abort(TransferState::Failed, Some("Lücke im Datenstrom".into()));
-        }
-        if self.pos + chunk.len() as u64 > self.info.size {
+        if end > self.info.size {
             return self.stop_abort(
                 TransferState::Failed,
                 Some("Daten über die angekündigte Größe hinaus".into()),
             );
         }
-        let written = match self.file.as_mut() {
-            Some(f) => f.write_all(chunk),
-            None => Ok(()),
-        };
-        if let Err(e) = written {
+        if let Err(e) = self.store(off, chunk) {
             return self.stop_abort(
                 TransferState::Failed,
                 Some(format!("Datei nicht beschreibbar: {e}")),
             );
         }
-        self.md5.update(chunk);
-        self.pos += chunk.len() as u64;
-        self.info.done = self.pos;
+        self.info.done = self.have();
         let first = self.info.state == TransferState::Waiting;
         if first {
             self.info.state = TransferState::Running;
@@ -390,19 +393,99 @@ impl DidaditRx {
         }
     }
 
+    /// Nimmt ein Stück auf, dessen Ende hinter `pos` liegt: in die Datei,
+    /// wenn es anschließt, sonst merken. Überlappt es Vorhandenes, zählt
+    /// nur das Neue.
+    fn store(&mut self, off: u64, chunk: &[u8]) -> std::io::Result<()> {
+        if off > self.pos {
+            self.hold(off, chunk);
+            return Ok(());
+        }
+        self.append(&chunk[(self.pos - off) as usize..])?;
+        // Gemerkte Stücke, die jetzt anschließen.
+        while let Some(e) = self.ahead.first_entry() {
+            if *e.key() > self.pos {
+                break;
+            }
+            let (o, held) = e.remove_entry();
+            if let Some(rest) = held.get((self.pos - o) as usize..) {
+                self.append(rest)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Schreibt an das Ende der Teildatei.
+    fn append(&mut self, chunk: &[u8]) -> std::io::Result<()> {
+        if let Some(f) = self.file.as_mut() {
+            f.write_all(chunk)?;
+        }
+        self.md5.update(chunk);
+        self.pos += chunk.len() as u64;
+        Ok(())
+    }
+
+    /// Merkt von einem Stück hinter einer Lücke, was noch fehlt.
+    fn hold(&mut self, mut off: u64, mut chunk: &[u8]) {
+        while !chunk.is_empty() {
+            // Vom Stück davor schon abgedeckt?
+            let before = self.ahead.range(..=off).next_back();
+            let before_end = before.map(|(o, d)| o + d.len() as u64);
+            let known = before_end.map_or(0, |e| e.saturating_sub(off));
+            let known = known.min(chunk.len() as u64);
+            off += known;
+            chunk = &chunk[known as usize..];
+            // Neu ist alles bis zum nächsten gemerkten Stück.
+            let next = self.ahead.range(off..).next().map(|(o, _)| o - off);
+            let n = next.map_or(chunk.len(), |g| (g as usize).min(chunk.len()));
+            if n == 0 {
+                continue;
+            }
+            let (new, rest) = chunk.split_at(n);
+            let full = self.ahead.len() >= MAX_AHEAD;
+            match self.ahead.range_mut(..off).next_back() {
+                Some((o, d)) if o + d.len() as u64 == off => d.extend_from_slice(new),
+                _ if full => return,
+                _ => {
+                    self.ahead.insert(off, new.to_vec());
+                }
+            }
+            off += n as u64;
+            chunk = rest;
+        }
+    }
+
+    /// Vorhandene Bytes: Teildatei und Stücke hinter Lücken.
+    fn have(&self) -> u64 {
+        self.pos + self.ahead.values().map(|d| d.len() as u64).sum::<u64>()
+    }
+
+    /// Fehlende Bereiche (Offset, Länge), höchstens `MAX_REQ_RANGES`.
+    fn missing(&self) -> Vec<(u32, u32)> {
+        let mut at = self.pos;
+        let mut gaps = Vec::new();
+        let ends = self.ahead.iter().map(|(o, d)| (*o, o + d.len() as u64));
+        for (from, to) in ends.chain([(self.info.size, self.info.size)]) {
+            if from > at {
+                // Größen sind durch MAX_RECEIVE_BYTES begrenzt (passen in u32).
+                gaps.push((at as u32, (from - at) as u32));
+            }
+            at = to;
+        }
+        gaps.truncate(MAX_REQ_RANGES);
+        gaps
+    }
+
     fn on_fin(&mut self) -> Step {
-        if self.pos < self.info.size {
-            if self.req_sent {
-                let msg = format!(
-                    "Datei unvollständig ({} von {} Bytes)",
-                    self.pos, self.info.size
-                );
+        let missing = self.missing();
+        if !missing.is_empty() {
+            let have = self.have();
+            // Hat das letzte REQ nichts gebracht, bringt ein weiteres auch nichts.
+            if self.req_have.replace(have) == Some(have) {
+                let msg = format!("Datei unvollständig ({have} von {} Bytes)", self.info.size);
                 return self.stop_abort(TransferState::Failed, Some(msg));
             }
-            self.req_sent = true;
-            let len = self.info.size - self.pos;
-            // Größen sind durch MAX_RECEIVE_BYTES begrenzt (passen in u32).
-            let req = req_payload(&[(self.pos as u32, len as u32)]);
+            let req = req_payload(&missing);
             return Step {
                 out: vec![Out::Raw(encode_block(
                     BlockType::Req,
@@ -1275,20 +1358,163 @@ mod tests {
     }
 
     #[test]
-    fn rx_gap_fails_and_keeps_part() {
+    fn rx_gap_is_requested_and_filled() {
         let tmp = tempfile::tempdir().unwrap();
         let mut m = rx(tmp.path());
         feed(&mut m, 0, &hello_info());
         feed(&mut m, 0, &data(0, b"h"));
+        // Block mit „e“ fehlt.
         let st = feed(&mut m, 0, &data(2, b"llo"));
-        let (state, msg) = end(&st).unwrap();
-        assert_eq!(state, TransferState::Failed);
-        assert_eq!(msg.as_deref(), Some("Lücke im Datenstrom"));
+        assert!(end(&st).is_none());
+        assert_eq!(m.info().done, 4);
+        // Die Teildatei hat keine Löcher.
+        let part = tmp.path().join("hello.txt.part");
+        assert_eq!(std::fs::read(&part).unwrap(), b"h");
+        // REQ nur für die Lücke.
+        let st = feed(&mut m, 0, &fin());
+        assert_eq!(raws(&st), vec![req(&[(1, 1)])]);
+        feed(&mut m, 0, &data(1, b"e"));
+        let st = feed(&mut m, 0, &fin());
+        assert_eq!(raws(&st), vec![finack()]);
+        assert_eq!(end(&st).unwrap().0, TransferState::Done);
+        assert_eq!(m.info().crc_ok, Some(true));
+        let file = tmp.path().join("hello.txt");
+        assert_eq!(std::fs::read(file).unwrap(), b"hello");
+    }
+
+    #[test]
+    fn rx_gap_end_resumes_at_first_gap() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut m = rx(tmp.path());
+        feed(&mut m, 0, &hello_info());
+        feed(&mut m, 0, &data(0, b"h"));
+        feed(&mut m, 0, &data(2, b"llo"));
+        m.on_close("weg");
+        assert_eq!(m.info().done, 1);
         assert!(m.info().resumable);
         let part = tmp.path().join("hello.txt.part");
         assert_eq!(std::fs::read(&part).unwrap(), b"h");
         assert!(read_meta(&part).is_some());
-        assert!(!tmp.path().join("hello.txt").exists());
+        drop(m);
+        let mut m = rx(tmp.path());
+        let st = feed(&mut m, 0, &hello_info());
+        assert_eq!(raws(&st), vec![start(1)]);
+    }
+
+    #[test]
+    fn rx_req_repeats_while_rounds_bring_data() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut m = rx(tmp.path());
+        feed(&mut m, 0, &hello_info());
+        feed(&mut m, 0, &data(1, b"e"));
+        feed(&mut m, 0, &data(3, b"l"));
+        let st = feed(&mut m, 0, &fin());
+        assert_eq!(raws(&st), vec![req(&[(0, 1), (2, 1), (4, 1)])]);
+        feed(&mut m, 0, &data(2, b"l"));
+        let st = feed(&mut m, 0, &fin());
+        assert_eq!(raws(&st), vec![req(&[(0, 1), (4, 1)])]);
+        // Eine Runde ohne neue Daten: Ende.
+        let st = feed(&mut m, 0, &fin());
+        let (state, msg) = end(&st).unwrap();
+        assert_eq!(state, TransferState::Failed);
+        assert_eq!(msg.as_deref(), Some("Datei unvollständig (3 von 5 Bytes)"));
+    }
+
+    /// Stücke in beliebiger Reihenfolge und Überlappung ergeben die Datei.
+    #[test]
+    fn rx_pieces_in_any_order_and_overlap() {
+        let content: Vec<u8> = (0..200u8).collect();
+        let want = crate::transfer::didadit::md5_hex(&content);
+        let mut seed = 1u32;
+        let mut rnd = |n: u32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (seed >> 16) % n
+        };
+        for _ in 0..200 {
+            let tmp = tempfile::tempdir().unwrap();
+            let mut m = rx(tmp.path());
+            feed(&mut m, 0, &info_block(200, &want, 4096));
+            let mut have = [false; 200];
+            for _ in 0..rnd(20) {
+                let from = rnd(200) as usize;
+                let to = (from + 1 + rnd(40) as usize).min(200);
+                have[from..to].fill(true);
+                feed(&mut m, 0, &data(from as u32, &content[from..to]));
+                let n = have.iter().filter(|x| **x).count();
+                assert_eq!(m.info().done, n as u64);
+            }
+            for (off, len) in m.missing() {
+                let r = off as usize..(off + len) as usize;
+                assert!(have[r.clone()].iter().all(|x| !x));
+                feed(&mut m, 0, &data(off, &content[r]));
+            }
+            let st = feed(&mut m, 0, &fin());
+            assert_eq!(end(&st).unwrap().0, TransferState::Done);
+            assert_eq!(m.info().crc_ok, Some(true));
+        }
+    }
+
+    #[test]
+    fn rx_limits_pieces_behind_gaps_and_ranges_per_req() {
+        let size = 3 * MAX_AHEAD as u64;
+        let tmp = tempfile::tempdir().unwrap();
+        let mut m = rx(tmp.path());
+        feed(&mut m, 0, &info_block(size, HELLO_MD5, 4096));
+        for off in (1..size as u32).step_by(2) {
+            feed(&mut m, 0, &data(off, b"x"));
+        }
+        assert_eq!(m.ahead.len(), MAX_AHEAD);
+        let st = feed(&mut m, 0, &fin());
+        assert!(end(&st).is_none());
+        let want: Vec<_> = (0..MAX_REQ_RANGES as u32).map(|i| (2 * i, 1)).collect();
+        assert_eq!(raws(&st), vec![req(&want)]);
+        // Fortlaufende Daten hinter einer Lücke sind nur ein Stück.
+        let tmp = tempfile::tempdir().unwrap();
+        let mut m = rx(tmp.path());
+        feed(&mut m, 0, &info_block(size, HELLO_MD5, 4096));
+        for off in 1..size as u32 {
+            feed(&mut m, 0, &data(off, b"x"));
+        }
+        assert_eq!(m.ahead.len(), 1);
+        assert_eq!(m.missing(), vec![(0, 1)]);
+    }
+
+    /// Sender und Empfänger gegeneinander, unterwegs geht ein Block verloren.
+    #[test]
+    fn lost_block_is_repeated_by_our_sender() {
+        let content: Vec<u8> = (0..10_000u32).map(|i| (i % 251) as u8).collect();
+        let (from, to) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (mut s, st) = tx(from.path(), &content);
+        let mut r = rx(to.path());
+        let mut next = 2;
+        let mut answers = raws(&feed(&mut r, 0, &raws(&[st]).concat()));
+        tx_feed(&mut s, 0, b"#OK#\r", &mut next);
+        let mut blocks = 0;
+        for _ in 0..100 {
+            let mut out = raws(&tx_feed(&mut s, 0, &answers.concat(), &mut next));
+            // Zustellungen öffnen das Fenster wieder.
+            let ids: Vec<u64> = s.window.inflight.iter().map(|(i, _)| *i).collect();
+            for id in ids {
+                let Some(st) = s.on_delivered(0, id) else {
+                    continue;
+                };
+                bind_all(&mut s, &st, &mut next);
+                out.extend(raws(&[st]));
+            }
+            answers.clear();
+            for b in out {
+                blocks += 1;
+                if blocks != 2 {
+                    answers.extend(raws(&feed(&mut r, 0, &b)));
+                }
+            }
+            if s.phase == TxPhase::Done {
+                break;
+            }
+        }
+        assert_eq!(s.info().done, content.len() as u64);
+        assert_eq!(r.info().crc_ok, Some(true));
+        assert_eq!(s.rounds, 1);
     }
 
     #[test]
