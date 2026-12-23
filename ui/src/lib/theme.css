@@ -827,7 +827,7 @@ mark.hit.cur{background:#f5c542; color:#1a1a1a; box-shadow:0 0 0 1px #c99a0e}
 .compose textarea{min-height:280px; font:13.5px/1.55 var(--font-mono)}
 .compose .row2{display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:12px}
 .compose .cnt{font:11px var(--font-mono); color:var(--faint); text-align:right; margin-top:-8px}
-.groups{width:min(560px, 100%); max-height:min(640px, calc(100vh - 40px)); grid-template-rows:auto auto auto minmax(0,1fr) auto}
+.groups{width:min(560px, 100%); max-height:min(640px, calc(100vh - 40px)); grid-template-rows:auto auto auto auto minmax(0,1fr) auto}
 .groups .glist{overflow:auto; border:1px solid var(--line-soft); border-radius:10px; min-height:120px}
 .groups .grow-item{display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--line-soft); font-size:13px}
 .groups .grow-item:last-child{border-bottom:0}
