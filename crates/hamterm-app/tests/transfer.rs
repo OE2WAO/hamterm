@@ -323,6 +323,19 @@ async fn automation_receives_autobin_only_when_allowed() {
         on: true,
     })
     .unwrap();
+    // Kopfzeile mitten im Mailtext (Text folgt im selben Frame): bleibt
+    // Text, auch wenn Binärempfang erlaubt ist.
+    p.a.cmd(Command::SendRaw {
+        session: sa,
+        data: b"#BIN#5#|1#falle.txt\rIM TEXT\r".to_vec(),
+    })
+    .unwrap();
+    let ev =
+        p.b.until("Text bei B", |e| {
+            matches!(e, Event::SessionData { id, text, .. } if *id == sb && text.contains("IM TEXT"))
+        })
+        .await;
+    assert!(transfers(&ev, sb).is_empty());
     let data = payload(5000);
     let src = p.src("bild.png", &data);
     assert_eq!(

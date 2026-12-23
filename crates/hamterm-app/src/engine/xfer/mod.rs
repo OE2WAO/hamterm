@@ -633,7 +633,12 @@ impl Engine {
                 if !allow {
                     continue;
                 }
-                let h = autobin::parse_header(&line);
+                // AutoBIN nur, wenn die Kopfzeile das Ende des Empfangenen
+                // ist: Die Box wartet danach auf `#OK#`. Folgt im selben
+                // Frame weiterer Text, steht die Zeile im Mailtext (ein
+                // Absender könnte sie dort einfügen) und bleibt Text.
+                let h = autobin::parse_header(&line)
+                    .filter(|_| rest[pos..].iter().all(|b| b.is_ascii_whitespace()));
                 if h.is_some() || is_didadit_line(&line) {
                     if cr && rest.get(pos) == Some(&b'\n') {
                         pos += 1;
