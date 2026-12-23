@@ -26,6 +26,7 @@ import {
   centerLabels,
   trackColor,
   fadeLevel,
+  trackWindow,
   LOOK_DEFAULT,
   mapBright,
   mapLumFactor,
@@ -538,6 +539,17 @@ describe("Ausblenden, Wetter vorhanden, Ansichtsverlauf", () => {
     expect(fadeLevel(75 * 60_000, look)).toBe(0.6);
     expect(fadeLevel(90 * 60_000, look)).toBe(0);
     expect(fadeLevel(5 * 60_000, { full_min: 0, fade_min: 0 })).toBe(0);
+  });
+
+  it("Spur: nur Punkte innerhalb von voll sichtbar + ausblenden, ältere fallen hinten weg", () => {
+    const jetzt = 1_000 * 60_000;
+    const p = (minAlt: number) => ({ ms: jetzt - minAlt * 60_000 });
+    const spur = [p(200), p(120), p(90), p(60), p(10)];
+    expect(trackWindow(spur, jetzt, look)).toEqual([p(90), p(60), p(10)]);
+    expect(trackWindow(spur, jetzt + 60 * 60_000, look)).toEqual([p(10)]);
+    expect(trackWindow(spur, jetzt + 200 * 60_000, look)).toEqual([]);
+    const frisch = [p(30), p(5)];
+    expect(trackWindow(frisch, jetzt, look)).toBe(frisch);
   });
 
   it("Wetterdaten nur mit mindestens einem gültigen Wert", () => {

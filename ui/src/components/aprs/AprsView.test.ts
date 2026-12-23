@@ -151,6 +151,9 @@ function einstellungen(standardAn = true): Settings {
   };
 }
 
+/** Beginn der Testspuren: knapp vor „jetzt“, sonst fallen die Punkte aus dem Zeitfenster der Karte. */
+const SPUR0 = Date.now() - 1_000_000;
+
 const station = (key: string, last_ms: number, lat: number, comment = ""): AprsStation => ({
   key,
   name: key.replace(/^obj:/, ""),
@@ -247,8 +250,8 @@ describe("AprsView", () => {
     const mitSpur = (key: string, lat: number) => ({
       ...station(key, 2000, lat),
       track: [
-        { pos: { lat, lon: 13.0 }, ms: 1000 },
-        { pos: { lat, lon: 13.06 }, ms: 601_000 },
+        { pos: { lat, lon: 13.0 }, ms: SPUR0 + 1000 },
+        { pos: { lat, lon: 13.06 }, ms: SPUR0 + 601_000 },
       ],
     });
     const pl = vi.mocked(L.polyline);
@@ -523,8 +526,8 @@ describe("AprsView", () => {
     const st = {
       ...station("OE2AAA-9", 2000, 47.8),
       track: [
-        { pos: { lat: 47.8, lon: 13.0 }, ms: 1000 },
-        { pos: { lat: 47.81, lon: 13.06 }, ms: 601_000 },
+        { pos: { lat: 47.8, lon: 13.0 }, ms: SPUR0 + 1000 },
+        { pos: { lat: 47.81, lon: 13.06 }, ms: SPUR0 + 601_000 },
       ],
     };
     applyStations({ stations: [st], removed: [] });
@@ -609,12 +612,31 @@ describe("AprsView", () => {
     unmount(c);
   });
 
+  it("Spur wird kürzer: Punkte älter als voll sichtbar + ausblenden fallen weg", async () => {
+    view.set("aprs");
+    loadSettings(einstellungen());
+    const c = mount(AprsView, { target: ziel });
+    vi.mocked(L.polyline).mockClear();
+    const jetzt = Date.now();
+    // Vorgabe: 6 h voll sichtbar + 30 min ausblenden = 390 min.
+    const p = (lat: number, minAlt: number) => ({ pos: { lat, lon: 13 }, ms: jetzt - minAlt * 60_000 });
+    applyStations({
+      stations: [{ ...station("OE2AAA-9", jetzt, 47.83), track: [p(47.8, 500), p(47.81, 400), p(47.82, 300), p(47.825, 100), p(47.83, 1)] }],
+      removed: [],
+    });
+    flushSync();
+    await tick();
+    const linie = vi.mocked(L.polyline).mock.calls.at(-1)![0] as number[][];
+    expect(linie.map((x) => x[0])).toEqual([47.82, 47.825, 47.83]);
+    unmount(c);
+  });
+
   it("Spurfilter: ab Werk an, Taste f und Knopf F schalten ihn (gespeichert)", async () => {
     view.set("aprs");
     loadSettings(einstellungen());
     const c = mount(AprsView, { target: ziel });
     vi.mocked(L.polyline).mockClear();
-    const p = (lat: number, lon: number, ms: number) => ({ pos: { lat, lon }, ms });
+    const p = (lat: number, lon: number, ms: number) => ({ pos: { lat, lon }, ms: SPUR0 + ms });
     applyStations({
       stations: [{ ...station("OE2AAA-9", 2000, 47.83), track: [p(47.8, 13, 60_000), p(47.81, 13.01, 120_000), p(48, 13, 180_000), p(47.82, 13.02, 240_000), p(47.83, 13.04, 300_000)] }],
       removed: [],
@@ -647,8 +669,8 @@ describe("AprsView", () => {
     const mitSpur = (key: string, lat: number) => ({
       ...station(key, 2000, lat),
       track: [
-        { pos: { lat, lon: 13.0 }, ms: 1000 },
-        { pos: { lat: lat + 0.1, lon: 13.06 }, ms: 601_000 },
+        { pos: { lat, lon: 13.0 }, ms: SPUR0 + 1000 },
+        { pos: { lat: lat + 0.1, lon: 13.06 }, ms: SPUR0 + 601_000 },
       ],
     });
     vi.mocked(L.polyline).mockClear();

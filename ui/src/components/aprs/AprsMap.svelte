@@ -9,6 +9,7 @@
     aprsDefaults,
     aprsMuted,
     fadeLevel,
+    trackWindow,
     hasWeather,
     LOOK_DEFAULT,
     mapBright,
@@ -454,6 +455,11 @@
     return f;
   }
 
+  /** Spur, wie sie auf der Karte steht: Spurfilter und Zeitfenster der Ansicht. */
+  function shownTrack(s: AprsStation): AprsStation["track"] {
+    return trackWindow(visTrack(s, trackFilter).points, now, look);
+  }
+
   function toggleTrackFilter(): void {
     const on = !trackFilter;
     void changeSettings((x) => (x.map ? { ...x, map: { ...x.map, track_filter: on } } : x));
@@ -554,7 +560,9 @@
       }
       // Spuren an: alle, je Station in eigener Farbe; aus: nur die der gewählten Station.
       // Kennung billig: Länge, erster und letzter Punkt (die Spur wächst nur am Ende).
-      const { points: tr, hidden } = visTrack(s, tf);
+      // Nur Punkte innerhalb von „Zeit voll sichtbar“ + „Zeit ausblenden“: ältere fallen hinten weg.
+      const { points: alle, hidden } = visTrack(s, tf);
+      const tr = trackWindow(alle, t0, lk);
       const first = tr[0];
       const last = tr[tr.length - 1];
       const showLine = (tracks || istSel) && tr.length >= 2 && first && last;
@@ -632,7 +640,7 @@
     if (!st || !rfPaths) return null;
     if (!rfPaths.length) return { segments: [], hearers: [], names: [] };
     const at = new Map(stations.filter((s) => s.pos && !s.pos_implausible).map((s) => [s.key, s.pos!]));
-    const shown = visTrack(st, trackFilter).points.map((p) => p.pos);
+    const shown = shownTrack(st).map((p) => p.pos);
     if (st.pos && !st.pos_implausible) shown.push(st.pos);
     return rfView(rfPaths, (name) => (name === null ? own : (at.get(name) ?? null)), shown);
   });
@@ -670,7 +678,7 @@
   function fitRf(st: AprsStation, v: RfView): void {
     const m = map;
     if (!m) return;
-    const all = [...visTrack(st, trackFilter).points.map((p) => p.pos), ...v.segments.flatMap((s) => [s.from, s.to])];
+    const all = [...shownTrack(st).map((p) => p.pos), ...v.segments.flatMap((s) => [s.from, s.to])];
     if (st.pos && !st.pos_implausible) all.push(st.pos);
     const first = all[0];
     if (!first) return;
@@ -788,7 +796,7 @@
     pushView();
     only = key;
     onpick([key]);
-    const pts = visTrack(st, trackFilter).points.map((p) => [p.pos.lat, p.pos.lon] as [number, number]);
+    const pts = shownTrack(st).map((p) => [p.pos.lat, p.pos.lon] as [number, number]);
     if (pts.length >= 2) {
       restoring = true;
       try {
@@ -816,7 +824,7 @@
   function focusStation(key: string): void {
     const st = stations.find((x) => x.key === key);
     if (!st) return;
-    if (visTrack(st, trackFilter).points.length >= 2) trackClick(key);
+    if (shownTrack(st).length >= 2) trackClick(key);
     else if (st.pos) {
       pushView();
       only = key;

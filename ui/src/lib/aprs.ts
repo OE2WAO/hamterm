@@ -595,6 +595,18 @@ export function fadeLevel(ageMs: number, look: Pick<MapLook, "full_min" | "fade_
   return Math.round(l * 20) / 20;
 }
 
+/**
+ * Spurpunkte, die noch auf die Karte gehören: empfangen innerhalb von `full_min` + `fade_min`.
+ * Ältere Punkte fallen hinten weg, die Spur wird mit der Zeit kürzer. Punkte in Empfangsreihenfolge;
+ * fällt nichts weg, kommt dasselbe Feld zurück (kein Neuzeichnen).
+ */
+export function trackWindow<P extends { ms: number }>(points: P[], nowMs: number, look: Pick<MapLook, "full_min" | "fade_min">): P[] {
+  const ab = nowMs - (look.full_min + look.fade_min) * 60_000;
+  const i = points.findIndex((p) => p.ms >= ab);
+  if (i === 0) return points;
+  return i < 0 ? [] : points.slice(i);
+}
+
 /** Wetterbericht mit mindestens einem gültigen Wert (Temperatur, Wind, Feuchte, Luftdruck, Regen). */
 export function hasWeather(weather: string | null | undefined): boolean {
   if (!weather) return false;

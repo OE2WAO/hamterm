@@ -19,6 +19,9 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Logbuch kompakter:** Die Zeilen im Logbuch stehen enger, so passen mehr Verbindungen auf eine Seite.
 - **Zweck des Inhaltsschutzes erklärt:** Schalter und Rechtshinweis der Notfallfunktionen sagen jetzt, wofür die Verschlüsselung gedacht ist: im Not- und Katastrophenfall Patienten- und andere personenbezogene Daten so zu übermitteln, wie es der Datenschutz verlangen kann.
 
+### Behoben
+- **APRS-Spuren werden mit der Zeit kürzer:** Auf der Karte stehen nur noch Wegpunkte, die innerhalb von „Zeit voll sichtbar“ plus „Ausblenden“ (Menü ANSICHT) empfangen wurden; ältere fallen hinten weg. Bisher galt die Zeit nur für den letzten Empfang, und eine Station, die laufend sendete, zeigte ihre ganze gespeicherte Spur.
+
 ## [0.9.5] – 2026-12-22
 
 ### Neu
