@@ -23,6 +23,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Zweck des Inhaltsschutzes erklärt:** Schalter und Rechtshinweis der Notfallfunktionen sagen jetzt, wofür die Verschlüsselung gedacht ist: im Not- und Katastrophenfall Patienten- und andere personenbezogene Daten so zu übermitteln, wie es der Datenschutz verlangen kann.
 
 ### Behoben
+- **Gelöschte Mail kam als „Mail nicht gefunden“ zurück:** Zählte die Box bei einer persönlichen Mail mehr Zeilen als hamterm (z. B. 14 statt 10), erkannte hamterm sie in der Liste nicht wieder. Das Löschen in der Box blieb hängen, jeder Abruf legte sie als neuen Titel an, und beim Öffnen hieß es „Mail nicht gefunden“. Jetzt genügen Absender, Betreff und Uhrzeit, und eine angeforderte Mail verschwindet nicht mehr in ihrer gelöschten Doppelten.
 - **Leeres Postfach über Funk:** Ist in der Box keine persönliche Nachricht gespeichert, gilt das jetzt in jeder Sprache der Box als leer; bisher erkannte hamterm nur den deutschen und englischen Hinweis und meldete sonst „Liste nicht lesbar“.
 - **Rubriken verwalten:** Die Liste der Rubriken überlagert das Feld „Rubrik eintragen“ nicht mehr.
 - **APRS-Spuren werden mit der Zeit kürzer:** Auf der Karte stehen nur noch Wegpunkte, die innerhalb von „Zeit voll sichtbar“ plus „Ausblenden“ (Menü ANSICHT) empfangen wurden; ältere fallen hinten weg. Bisher galt die Zeit nur für den letzten Empfang, und eine Station, die laufend sendete, zeigte ihre ganze gespeicherte Spur.

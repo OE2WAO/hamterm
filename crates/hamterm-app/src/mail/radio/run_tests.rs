@@ -536,6 +536,42 @@ fn erase_known_number() {
 }
 
 #[test]
+fn erase_matches_despite_other_line_count() {
+    // Beobachtet 23.12.2026: gespeichert 10 Zeilen, die Box listet 14. Die
+    // Mail muss trotzdem erkannt und gelöscht werden; sonst bleibt das
+    // Löschen hängen und jeder Abruf legt sie als neuen Titel an.
+    let s = Store::open_memory().unwrap();
+    let mut row = inbox_row(
+        "MID1",
+        Some(1),
+        "OE1ABC",
+        "Funktioniert",
+        "03.12.26",
+        "10:00",
+        "x",
+    );
+    row.lines = 10;
+    let id = s.mail_of("OE2WAO").insert(&row).unwrap().unwrap();
+    s.mail_delete_local(id).unwrap();
+    let body = "z\n".repeat(14);
+    let sim = sim().personal(
+        1,
+        'R',
+        "OE1ABC",
+        "03.12.26",
+        "10:00",
+        "Funktioniert",
+        &body,
+        "MID1",
+    );
+    let (rep, st) = run(sim, &s);
+    assert_eq!(rep.errors, Vec::<String>::new());
+    assert_eq!(st.lock().unwrap().erased, vec![1]);
+    assert_eq!(rep.new_personal, 0);
+    assert!(s.mail_of("OE2WAO").pending_deletes().unwrap().is_empty());
+}
+
+#[test]
 fn erase_checks_line_before_erasing() {
     let s = Store::open_memory().unwrap();
     let id = s

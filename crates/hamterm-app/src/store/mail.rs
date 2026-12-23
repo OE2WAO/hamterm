@@ -487,14 +487,35 @@ pub(super) fn listed_rest_matches(
         return false;
     };
     let dt = dt.naive_utc();
-    let when = match time {
+    match time {
         // Box und Mailkopf runden die Minute verschieden (Mitschnitt: 09:23/09:24).
-        Some((h, m)) => NaiveDate::from_ymd_opt(day.2 as i32, day.1, day.0)
-            .and_then(|d| d.and_hms_opt(h, m, 0))
-            .is_some_and(|l| (dt - l).num_seconds().abs() < 120),
-        None => (dt.day(), dt.month(), dt.year() as u32) == day,
+        // Mit Uhrzeit (eigenes Fach) sind Absender, Betreff und Zeitpunkt
+        // eindeutig genug: Die Zeilenzahl der Liste darf dann beliebig
+        // abweichen (beobachtet 23.12.2026: Liste 14, gespeichert 10 Zeilen;
+        // vorher wurde die Mail nie wiedererkannt).
+        Some((h, m)) => {
+            NaiveDate::from_ymd_opt(day.2 as i32, day.1, day.0)
+                .and_then(|d| d.and_hms_opt(h, m, 0))
+                .is_some_and(|l| (dt - l).num_seconds().abs() < 120)
+                && subject_prefix_matches(subject, subject_prefix)
+        }
+        None => {
+            (dt.day(), dt.month(), dt.year() as u32) == day
+                && subject_lines_match(subject, lines, subject_prefix, listed_lines)
+        }
+    }
+}
+
+/// Betreff beginnt mit dem Listentitel (ohne `(BIN) ` auf beiden Seiten).
+pub(super) fn subject_prefix_matches(subject: &str, listed: &str) -> bool {
+    let bin = |s: &str| {
+        let t = s.trim_start();
+        match t.get(..5) {
+            Some(p) if p.eq_ignore_ascii_case("(BIN)") => t[5..].trim_start().to_string(),
+            _ => s.to_string(),
+        }
     };
-    when && subject_lines_match(subject, lines, subject_prefix, listed_lines)
+    bin(subject).trim_end().starts_with(bin(listed).trim_end())
 }
 
 /// Betreff beginnt mit dem Listentitel (ohne `(BIN) ` der Box-Liste);
@@ -1015,9 +1036,12 @@ impl Store {
     /// vorhandene erhält fehlenden Text, Kopf, Rohbytes und die Box-Nummer von
     /// `id`; die zusammengeführte Zeile übernimmt danach die Zeilennummer
     /// `id` (die Oberfläche zeigt gerade `id` und findet die Mail so wieder). Ist die vorhandene aber lokal gelöscht
-    /// (ohne ausstehendes Löschen in der Box), gewinnt die sichtbare Zeile
+    /// (auch mit noch ausstehendem Löschen in der Box), gewinnt die sichtbare Zeile
     /// `id`: Der Nutzer hat ihren Inhalt gerade angefordert, sie soll nicht
-    /// verschwinden. Die gelöschte Doppelte fällt weg, `id` übernimmt die
+    /// verschwinden; ein noch ausstehendes Löschen in der Box entfällt damit
+    /// (die Mail ist wieder da und lässt sich erneut löschen). Ohne diese
+    /// Regel verschwand die angeforderte Mail in der gelöschten („Mail nicht
+    /// gefunden“, beobachtet 23.12.2026). Die gelöschte Doppelte fällt weg, `id` übernimmt die
     /// Kennung (und ist damit selbst die Marke gegen erneutes Holen). Anders
     /// als bei der einmaligen Umstellung `mail_normalize_board_rids`, wo
     /// „gelöscht“ gewinnt: dort fordert niemand gerade einen Inhalt an.
@@ -1026,7 +1050,7 @@ impl Store {
         let tx = self.write_tx()?;
         let other: Option<(i64, bool, bool)> = tx
             .query_row(
-                "SELECT o.id, o.deleted = 1 AND o.delete_pending = 0, o.deleted = 0 FROM mail_messages o JOIN mail_messages m ON m.id = ?1                  WHERE o.own_call = m.own_call AND o.account = m.account AND o.folder = m.folder AND o.board = m.board AND o.remote_id = ?2                  AND o.id != ?1",
+                "SELECT o.id, o.deleted = 1, o.deleted = 0 FROM mail_messages o JOIN mail_messages m ON m.id = ?1                  WHERE o.own_call = m.own_call AND o.account = m.account AND o.folder = m.folder AND o.board = m.board AND o.remote_id = ?2                  AND o.id != ?1",
                 params![id, rid],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
@@ -1614,6 +1638,16 @@ mod tests {
         assert_eq!(find("OE5ZYX", (5, 12, 2026), None, "Treffen", 10), Some(id));
         assert_eq!(find("OE5ZYX", (5, 12, 2026), None, "Treffen", 15), Some(id));
         assert_eq!(find("OE5ZYX", (5, 12, 2026), None, "Treffen", 16), None);
+        // Mit Uhrzeit (eigenes Fach) zählt die Zeilenzahl nicht: Absender,
+        // Betreff und Zeitpunkt genügen (Box: 14, gespeichert 10 Zeilen).
+        assert_eq!(
+            find("OE5ZYX", (5, 12, 2026), Some((14, 30)), "Treffen", 40),
+            Some(id)
+        );
+        assert_eq!(
+            find("OE5ZYX", (5, 12, 2026), Some((14, 30)), "Anderes", 12),
+            None
+        );
         assert_eq!(find("OE5OEX", (5, 12, 2026), None, "Treffen", 12), None);
         assert_eq!(find("OE5ZYX", (6, 12, 2026), None, "Treffen", 12), None);
         // Eine Minute Abweichung (Bestand: 09:23/09:24), zwei nicht.
@@ -1774,8 +1808,9 @@ mod tests {
         assert_eq!(m.remote_id, "BID7");
         assert_eq!(m.body.as_deref(), Some("Inhalt"));
         assert_eq!(m.article_no, Some(7));
-        // Posteingang mit ausstehendem Löschen in der Box: wie bisher in
-        // die vorhandene Zeile (sie trägt das Löschen).
+        // Posteingang mit ausstehendem Löschen in der Box: auch hier gewinnt
+        // die angeforderte, sichtbare Zeile (sonst „Mail nicht gefunden“);
+        // das ausstehende Löschen entfällt, die Mail ist wieder da.
         let pend = s
             .mail_of("OE2WAO")
             .insert(&new(MailFolder::Inbox, "", "MID8"))
@@ -1785,8 +1820,12 @@ mod tests {
         let mut t = new(MailFolder::Inbox, "", "OE2WAO#8");
         t.body = None;
         let title = s.mail_of("OE2WAO").insert(&t).unwrap().unwrap();
-        assert_eq!(s.mail_adopt_rid(title, "MID8").unwrap(), pend);
-        assert!(s.mail_get(title).unwrap().is_none());
+        assert_eq!(s.mail_adopt_rid(title, "MID8").unwrap(), title);
+        assert!(s.mail_get(pend).unwrap().is_none());
+        let m = s.mail_get_visible(title).unwrap().unwrap();
+        assert_eq!(m.remote_id, "MID8");
+        assert!(!m.delete_pending);
+        assert!(s.mail_of("OE2WAO").pending_deletes().unwrap().is_empty());
     }
 
     #[test]
