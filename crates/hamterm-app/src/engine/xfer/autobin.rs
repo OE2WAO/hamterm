@@ -10,6 +10,12 @@
 //! `#ABORT#`), dann Blöcke zu 1024 Bytes, höchstens 4 unbestätigt. Bei
 //! //COMP (Huffman) schaltet die Engine vorher ein und danach wieder aus.
 //!
+//! Abbruch: `#ABORT#` in beiden Richtungen (wie Paxon). Der Empfänger sendet
+//! es als Zeile; der Sender als eigenen Frame zwischen den Daten, der beim
+//! Empfang nur als ganzer Frame zählt. Bricht der Empfänger ab, schließt der
+//! Sender mit demselben Frame ab: Danach kommt nur noch Text. Programme, die
+//! `#ABORT#` nicht kennen, senden bzw. erwarten weiter die angekündigten Bytes.
+//!
 //! Binärdaten laufen nie durch `LineScan` oder die //COMP-Erkennung.
 
 use std::collections::VecDeque;
@@ -32,6 +38,16 @@ use crate::transfer::files;
 const BLOCK: usize = 1024;
 /// Höchstzahl unbestätigter Blöcke.
 const MAX_INFLIGHT: usize = 4;
+/// Abbruch als Textzeile (gesendet mit CR).
+const ABORT_TEXT: &str = "#ABORT#\n";
+/// Abbruch des Senders mitten in den Daten: genau dieser Frame.
+const ABORT_FRAME: &[u8] = b"#ABORT#\r";
+/// Meldung zum Abbruch durch die Gegenstelle.
+const MSG_PEER_ABORT: &str = "Gegenstelle bricht ab (#ABORT#)";
+/// Nach eigenem Abbruch des Empfangs: so lange ohne Frame der Gegenstelle,
+/// bis wieder Text gilt (ms). Beachtet sie `#ABORT#`, kommt der angekündigte
+/// Rest nicht mehr; sonst endet das Schlucken nach dessen letztem Byte.
+const ABORT_QUIET_MS: u64 = 6_000;
 /// Längste beachtete Zeile (Kopfzeile, Antwort); längere sind nur Text.
 const MAX_LINE: usize = 512;
 /// Längste gesendete Kopfzeile (Bytes, ohne Zeilenende): OpenBCM speichert
@@ -166,6 +182,12 @@ impl TxXfer {
         }
     }
 
+    /// Es sind noch nicht alle Bytes an den Link übergeben: Die Gegenstelle
+    /// wartet nach einem Abbruch auf den Rest.
+    pub(super) fn unfinished(&self) -> bool {
+        self.sent < self.data.len()
+    }
+
     /// Liefert und löscht `comp_by_us` (kein `//COMP 0` in `tx_end`).
     pub(super) fn take_comp_by_us(&mut self) -> bool {
         std::mem::take(&mut self.comp_by_us)
@@ -223,6 +245,16 @@ impl Engine {
         };
         let heard = s.link.stats().rx_frames;
         match s.xfer.as_mut() {
+            // AutoBIN nach eigenem Abbruch: Der Sender hat aufgehört.
+            Some(Xfer::Skip {
+                end: None,
+                frames: Some(_),
+                ..
+            }) if data == ABORT_FRAME => {
+                s.xfer = None;
+                s.scan = LineScan::default();
+                data.len()
+            }
             Some(Xfer::Skip {
                 remaining,
                 deadline,
@@ -249,6 +281,10 @@ impl Engine {
                     s.scan = LineScan::default();
                 }
                 n
+            }
+            Some(Xfer::Rx(_)) if data == ABORT_FRAME => {
+                self.rx_end(id, TransferState::Failed, Some(MSG_PEER_ABORT.into()), 0);
+                data.len()
             }
             Some(Xfer::Rx(r)) => {
                 let left = r.info.size - r.info.done;
@@ -452,8 +488,9 @@ impl Engine {
         self.emit_transfer(id, &r.info);
     }
 
-    /// Empfang beenden ohne Datei (`.part` weg). `remaining` > 0: restliche
-    /// angekündigte Bytes still verschlucken.
+    /// Empfang beenden ohne Datei (`.part` weg). `remaining` > 0: Die
+    /// Gegenstelle sendet noch; `#ABORT#` an sie und still verschlucken, was
+    /// von den angekündigten Bytes noch kommt.
     pub(super) fn rx_end(
         &mut self,
         id: SessionId,
@@ -471,13 +508,14 @@ impl Engine {
         };
         let port = s.port;
         if remaining > 0 {
+            let quiet_ms = ABORT_QUIET_MS.min(timeout);
             s.xfer = Some(Xfer::Skip {
                 remaining,
-                deadline: now + timeout,
-                quiet_ms: timeout,
+                deadline: now + quiet_ms,
+                quiet_ms,
                 tail: None,
                 end: None,
-                frames: None,
+                frames: Some(s.link.stats().rx_frames),
             });
         } else {
             s.scan = LineScan::default();
@@ -501,6 +539,15 @@ impl Engine {
             format!("AutoBIN-Empfang {what}: {}{why}", r.info.name),
         );
         self.emit_transfer(id, &r.info);
+        if remaining > 0 {
+            self.send_autobin_abort(id);
+        }
+    }
+
+    /// `#ABORT#` an die Gegenstelle, als eigener Frame. Ohne Verbindung
+    /// entfällt es.
+    pub(super) fn send_autobin_abort(&mut self, id: SessionId) {
+        let _ = self.send_hidden(id, ABORT_TEXT);
     }
 
     // --- Senden ---
@@ -571,13 +618,27 @@ impl Engine {
         Ok(CommandReply::None)
     }
 
-    /// Antwort-Zeile der Gegenstelle (nur beim Warten auf `#OK#` wirksam).
+    /// Antwort-Zeile der Gegenstelle; `#OK#` und `#NO#` wirken nur beim
+    /// Warten auf `#OK#`, `#ABORT#` bis zum Ende.
     pub(super) fn tx_answer(&mut self, id: SessionId, a: Answer) {
         let now = self.now_ms();
         let Some(Xfer::Tx(t)) = self.sessions.get_mut(&id).and_then(|s| s.xfer.as_mut()) else {
             return;
         };
         if t.phase == TxPhase::Running {
+            if a == Answer::Abort {
+                // Kein `//COMP 0`: Die Gegenstelle verschluckt eventuell
+                // noch schon gesendete Blöcke und die Zeile mit. Nur hier aus.
+                let unfinished = t.unfinished();
+                let by_us = self.take_comp_by_us(id);
+                self.tx_end(id, TransferState::Failed, Some(MSG_PEER_ABORT.into()));
+                if unfinished {
+                    self.send_autobin_abort(id);
+                }
+                if by_us {
+                    self.comp_off_local(id);
+                }
+            }
             return;
         }
         match a {
@@ -594,11 +655,9 @@ impl Engine {
                 TransferState::Failed,
                 Some("Gegenstelle lehnt ab (#NO#)".into()),
             ),
-            Answer::Abort => self.tx_end(
-                id,
-                TransferState::Failed,
-                Some("Gegenstelle bricht ab (#ABORT#)".into()),
-            ),
+            Answer::Abort => {
+                self.tx_end(id, TransferState::Failed, Some(MSG_PEER_ABORT.into()));
+            }
         }
     }
 
@@ -938,14 +997,73 @@ mod tests {
         t.e.rx_stream(t.id, b"90Text\r");
         let ev = t.events();
         assert_eq!(text_of(&ev), "#BIN#10#a.bin\nText\n");
+        assert_eq!(sent(&ev), vec!["#OK#\n", "#ABORT#\n"]);
         assert_eq!(states(&ev).last(), Some(&TransferState::Aborted));
         assert_eq!(std::fs::read_dir(t.dir.path()).unwrap().count(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn text_after_abort_when_peer_stops() {
+        // Die Gegenstelle beachtet #ABORT#: Der Rest kommt nicht mehr.
+        let mut t = engine(true);
+        t.e.rx_stream(t.id, b"#BIN#1000#a.bin\r12345");
+        t.e.abort_transfer(t.id).unwrap();
+        t.e.rx_stream(t.id, b"noch unterwegs");
+        tokio::time::advance(std::time::Duration::from_millis(ABORT_QUIET_MS - 1)).await;
+        t.e.tick();
+        assert!(t.e.sessions[&t.id].xfer.is_some());
+        tokio::time::advance(std::time::Duration::from_millis(2)).await;
+        t.e.tick();
+        assert!(t.e.sessions[&t.id].xfer.is_none());
+        t.e.rx_stream(t.id, b"danach\r");
+        assert_eq!(text_of(&t.events()), "#BIN#1000#a.bin\ndanach\n");
+    }
+
+    #[tokio::test]
+    async fn text_right_after_the_senders_abort_frame() {
+        let mut t = engine(true);
+        t.e.rx_stream(t.id, b"#BIN#1000#a.bin\r12345");
+        t.e.abort_transfer(t.id).unwrap();
+        t.e.rx_stream(t.id, b"noch unterwegs");
+        t.e.rx_stream(t.id, b"#ABORT#\r");
+        t.e.rx_stream(t.id, b"danach\r");
+        let ev = t.events();
+        assert_eq!(text_of(&ev), "#BIN#1000#a.bin\ndanach\n");
+        assert_eq!(sent(&ev), vec!["#OK#\n", "#ABORT#\n"]);
+    }
+
+    #[tokio::test]
+    async fn abort_frame_of_sender_ends_receive() {
+        let mut t = engine(true);
+        t.e.rx_stream(t.id, b"#BIN#1000#a.bin\r12345");
+        t.e.rx_stream(t.id, b"#ABORT#\r");
+        t.e.rx_stream(t.id, b"danach\r");
+        let ev = t.events();
+        let last = transfers(&ev).pop().unwrap();
+        assert_eq!(last.state, TransferState::Failed);
+        assert_eq!(last.message.as_deref(), Some(MSG_PEER_ABORT));
+        assert_eq!(text_of(&ev), "#BIN#1000#a.bin\ndanach\n");
+        // Keine Antwort darauf.
+        assert_eq!(sent(&ev), vec!["#OK#\n"]);
+        assert_eq!(std::fs::read_dir(t.dir.path()).unwrap().count(), 0);
+    }
+
+    #[tokio::test]
+    async fn abort_text_inside_a_data_frame_is_data() {
+        let mut t = engine(true);
+        let data = b"x\r#ABORT#\ry";
+        t.e.rx_stream(t.id, format!("{}\r", header(data, "a.bin")).as_bytes());
+        t.e.rx_stream(t.id, data);
+        let last = transfers(&t.events()).pop().unwrap();
+        assert_eq!((last.state, last.crc_ok), (TransferState::Done, Some(true)));
     }
 
     #[tokio::test(start_paused = true)]
     async fn receive_timeout_after_120_s() {
         let mut t = engine(true);
         t.e.rx_stream(t.id, b"#BIN#10#a.bin\r123");
+        // `#OK#` ist bestätigt, sonst wartete `#ABORT#` im Link.
+        assert_eq!(queued(&mut t), vec!["#OK#\n"]);
         assert_eq!(
             t.e.sessions[&t.id].xfer.as_ref().and_then(Xfer::deadline),
             Some(t.e.now_ms() + TRANSFER_TIMEOUT_MS)
@@ -963,6 +1081,7 @@ mod tests {
         assert_eq!(last.state, TransferState::Failed);
         assert!(last.message.unwrap().contains("120 s"));
         assert!(text_of(&ev).ends_with("danach\n"));
+        assert_eq!(sent(&ev), vec!["#ABORT#\n"]);
     }
 
     #[tokio::test]
@@ -1121,6 +1240,99 @@ mod tests {
             Some(Xfer::Tx(x)) => x.inflight.iter().map(|(s, _)| *s).collect(),
             _ => panic!("Senden erwartet"),
         }
+    }
+
+    /// Was noch im Link wartet, als Texte: bestätigt reihum jede Nummer
+    /// (N(R) außerhalb des Fensters ignoriert der Link).
+    fn queued(t: &mut T) -> Vec<String> {
+        let id = t.id;
+        let mut out = Vec::new();
+        for i in 0..200u8 {
+            let l = &t.e.sessions[&id].link;
+            let ack = hamterm_ax25::Frame {
+                addr: hamterm_ax25::Address {
+                    dest: l.local().clone(),
+                    src: l.remote().clone(),
+                    digis: vec![],
+                    command: false,
+                },
+                control: hamterm_ax25::Control::RR {
+                    nr: i % 8,
+                    pf: false,
+                },
+                pid: None,
+                info: vec![],
+            };
+            let now = t.e.now_ms();
+            let o = t.e.sessions.get_mut(&id).unwrap().link.receive(&ack, now);
+            t.e.handle_outputs(id, o);
+            out.extend(sent(&t.events()));
+        }
+        out
+    }
+
+    #[tokio::test]
+    async fn abort_of_send_goes_out_after_the_queued_blocks() {
+        let mut t = engine(true);
+        running_tx(&mut t);
+        t.e.abort_transfer(t.id).unwrap();
+        let tx = queued(&mut t);
+        assert_eq!(tx.last().map(String::as_str), Some("#ABORT#\n"), "{tx:?}");
+        assert_eq!(tx.iter().filter(|s| s.contains('#')).count(), 1);
+    }
+
+    #[tokio::test]
+    async fn abort_before_ok_is_sent() {
+        let mut t = engine(true);
+        let src = t.dir.path().join("q.bin");
+        std::fs::write(&src, b"abc").unwrap();
+        t.e.send_file(t.id, &src, TxCompression::None, TransferProtocol::AutoBin)
+            .unwrap();
+        t.events();
+        t.e.abort_transfer(t.id).unwrap();
+        assert_eq!(sent(&t.events()), vec!["#ABORT#\n"]);
+    }
+
+    #[tokio::test]
+    async fn no_abort_line_when_all_bytes_are_handed_over() {
+        // Die Gegenstelle bekommt die Datei noch ganz und ist dann im Text.
+        let mut t = engine(true);
+        let src = t.dir.path().join("q.bin");
+        std::fs::write(&src, b"abc").unwrap();
+        t.e.send_file(t.id, &src, TxCompression::None, TransferProtocol::AutoBin)
+            .unwrap();
+        t.e.rx_stream(t.id, b"#OK#\r");
+        t.e.abort_transfer(t.id).unwrap();
+        let ev = t.events();
+        assert_eq!(states(&ev).last(), Some(&TransferState::Aborted));
+        assert!(sent(&ev).iter().all(|s| s != "#ABORT#\n"));
+    }
+
+    #[tokio::test]
+    async fn abort_line_of_receiver_stops_send() {
+        let mut t = engine(true);
+        let sids = running_tx(&mut t);
+        // Andere Zeilen ändern nichts.
+        t.e.rx_stream(t.id, b"Hallo\r#NO#\r");
+        assert!(t.e.sessions[&t.id].xfer.is_some());
+        t.e.rx_stream(t.id, b"#ABO");
+        t.e.rx_stream(t.id, b"RT#\r");
+        let ev = t.events();
+        let last = transfers(&ev).pop().unwrap();
+        assert_eq!(last.state, TransferState::Failed);
+        assert_eq!(last.message.as_deref(), Some(MSG_PEER_ABORT));
+        assert!(t.e.sessions[&t.id].xfer.is_none());
+        // Keine weiteren Blöcke, am Ende einmal #ABORT#, Text geht wieder.
+        let out = sids
+            .iter()
+            .map(|s| hamterm_ax25::LinkOutput::Delivered(hamterm_ax25::SendId(*s)))
+            .collect();
+        t.e.handle_outputs(t.id, out);
+        assert!(t.e.sessions[&t.id].xfer.is_none());
+        let tx = queued(&mut t);
+        assert_eq!(tx.last().map(String::as_str), Some("#ABORT#\n"), "{tx:?}");
+        assert_eq!(tx.iter().filter(|s| s.contains('#')).count(), 1);
+        assert!(t.e.send_user(t.id, "wieder Text\n").is_ok());
     }
 
     #[tokio::test]
