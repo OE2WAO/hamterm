@@ -45,8 +45,9 @@ const MAX_HELD: usize = 16 * 1024;
 /// Höchstens so viele getrennte Stücke hinter Lücken merken; weitere werden
 /// verworfen und später nachgefordert (Schutz vor vielen winzigen Blöcken).
 const MAX_AHEAD: usize = 1024;
-/// Höchstens so viele Bereiche je REQ (8 Bytes je Bereich); der Rest folgt
-/// nach dem nächsten FIN.
+/// Höchstens so viele Bereiche je REQ (8 Bytes je Bereich). Bei mehr Lücken
+/// werden die nächstgelegenen zusammengefasst: Ein REQ deckt immer alles
+/// Fehlende ab, denn Sender geben nach wenigen Runden auf (hamterm nach 3).
 const MAX_REQ_RANGES: usize = 128;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -460,7 +461,8 @@ impl DidaditRx {
         self.pos + self.ahead.values().map(|d| d.len() as u64).sum::<u64>()
     }
 
-    /// Fehlende Bereiche (Offset, Länge), höchstens `MAX_REQ_RANGES`.
+    /// Fehlende Bereiche (Offset, Länge), höchstens `MAX_REQ_RANGES`; dafür
+    /// notfalls mit den kürzesten vorhandenen Stücken dazwischen.
     fn missing(&self) -> Vec<(u32, u32)> {
         let mut at = self.pos;
         let mut gaps = Vec::new();
@@ -472,8 +474,23 @@ impl DidaditRx {
             }
             at = to;
         }
-        gaps.truncate(MAX_REQ_RANGES);
-        gaps
+        let extra = gaps.len().saturating_sub(MAX_REQ_RANGES);
+        if extra == 0 {
+            return gaps;
+        }
+        // Vor welchen Lücken das vorhandene Stück am kürzesten ist.
+        let mut join: Vec<usize> = (1..gaps.len()).collect();
+        join.sort_by_key(|&i| gaps[i].0 - (gaps[i - 1].0 + gaps[i - 1].1));
+        join.truncate(extra);
+        join.sort_unstable();
+        let mut merged: Vec<(u32, u32)> = Vec::with_capacity(MAX_REQ_RANGES);
+        for (i, &(o, l)) in gaps.iter().enumerate() {
+            match merged.last_mut() {
+                Some(m) if join.binary_search(&i).is_ok() => m.1 = o + l - m.0,
+                _ => merged.push((o, l)),
+            }
+        }
+        merged
     }
 
     fn on_fin(&mut self) -> Step {
@@ -1466,7 +1483,15 @@ mod tests {
         assert_eq!(m.ahead.len(), MAX_AHEAD);
         let st = feed(&mut m, 0, &fin());
         assert!(end(&st).is_none());
-        let want: Vec<_> = (0..MAX_REQ_RANGES as u32).map(|i| (2 * i, 1)).collect();
+        // Alle Stücke sind gleich kurz: Die ersten Lücken werden verbunden,
+        // die letzte reicht über die nicht mehr gemerkten Stücke bis zum Ende.
+        let gaps = MAX_AHEAD as u32 + 1;
+        let joined = 2 * (gaps - MAX_REQ_RANGES as u32) + 1;
+        let last = 2 * (gaps - 1);
+        let mut want = vec![(0, joined)];
+        want.extend((joined + 1..last).step_by(2).map(|o| (o, 1)));
+        want.push((last, size as u32 - last));
+        assert_eq!(want.len(), MAX_REQ_RANGES);
         assert_eq!(raws(&st), vec![req(&want)]);
         // Fortlaufende Daten hinter einer Lücke sind nur ein Stück.
         let tmp = tempfile::tempdir().unwrap();
@@ -1479,10 +1504,50 @@ mod tests {
         assert_eq!(m.missing(), vec![(0, 1)]);
     }
 
+    #[test]
+    fn missing_joins_gaps_at_the_shortest_pieces() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut m = rx(tmp.path());
+        feed(&mut m, 0, &info_block(100_000, HELLO_MD5, 4096));
+        // 130 Lücken zu 1 Byte vor je 10 Bytes, zwei Stücke sind kürzer.
+        let mut off = 0;
+        let mut starts = Vec::new();
+        for i in 0..130u32 {
+            starts.push(off);
+            let n = if i == 7 || i == 90 { 3 } else { 10 };
+            feed(&mut m, 0, &data(off + 1, &vec![b'x'; n]));
+            off += 1 + n as u32;
+        }
+        let mut want: Vec<_> = starts.iter().map(|&o| (o, 1)).collect();
+        want.push((off, 100_000 - off));
+        // 131 Lücken: 7/8, 90/91 und (alle gleich lang) 0/1 verbunden.
+        want[90].1 = 5;
+        want[7].1 = 5;
+        want[0].1 = 12;
+        for i in [91, 8, 1] {
+            want.remove(i);
+        }
+        assert_eq!(m.missing(), want);
+    }
+
     /// Sender und Empfänger gegeneinander, unterwegs geht ein Block verloren.
     #[test]
     fn lost_block_is_repeated_by_our_sender() {
-        let content: Vec<u8> = (0..10_000u32).map(|i| (i % 251) as u8).collect();
+        assert_eq!(rounds_with_losses(10_000, |n| n == 2), 1);
+    }
+
+    /// Mehr Lücken, als in drei REQ zu je `MAX_REQ_RANGES` passen.
+    #[test]
+    fn many_lost_blocks_need_one_round() {
+        let blocks = 2 * (4 * MAX_REQ_RANGES + 1);
+        let lost = |n| n <= blocks && n % 2 == 1;
+        assert_eq!(rounds_with_losses(blocks * TX_BLOCK, lost), 1);
+    }
+
+    /// Überträgt `len` Bytes; `lost` sagt, welche Blöcke des Senders (ab 1,
+    /// ohne INFO) verloren gehen. Liefert die Zahl der REQ-Runden.
+    fn rounds_with_losses(len: usize, lost: impl Fn(usize) -> bool) -> u32 {
+        let content: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
         let (from, to) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let (mut s, st) = tx(from.path(), &content);
         let mut r = rx(to.path());
@@ -1490,7 +1555,7 @@ mod tests {
         let mut answers = raws(&feed(&mut r, 0, &raws(&[st]).concat()));
         tx_feed(&mut s, 0, b"#OK#\r", &mut next);
         let mut blocks = 0;
-        for _ in 0..100 {
+        for _ in 0..100 + len / 100 {
             let mut out = raws(&tx_feed(&mut s, 0, &answers.concat(), &mut next));
             // Zustellungen öffnen das Fenster wieder.
             let ids: Vec<u64> = s.window.inflight.iter().map(|(i, _)| *i).collect();
@@ -1504,7 +1569,7 @@ mod tests {
             answers.clear();
             for b in out {
                 blocks += 1;
-                if blocks != 2 {
+                if !lost(blocks) {
                     answers.extend(raws(&feed(&mut r, 0, &b)));
                 }
             }
@@ -1514,7 +1579,7 @@ mod tests {
         }
         assert_eq!(s.info().done, content.len() as u64);
         assert_eq!(r.info().crc_ok, Some(true));
-        assert_eq!(s.rounds, 1);
+        s.rounds
     }
 
     #[test]
