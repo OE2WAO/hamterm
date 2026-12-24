@@ -408,11 +408,14 @@ impl Port {
         let mut ptt = match ptt() {
             Ok(p) => p,
             Err(e) => {
-                let text =
+                let text = if self.cfg.ptt.kind == super::ptt::PttKind::Cm108 {
+                    super::cm108::cm108_open_error(&e, cfg!(unix))
+                } else {
                     match crate::kiss_serial::open_error(&self.cfg.ptt.device, &e, cfg!(unix)) {
                         PortError::Device(t) => format!("PTT: {t}"),
                         other => format!("PTT: {other:?}"),
-                    };
+                    }
+                };
                 return self.open_failed(text);
             }
         };
@@ -422,7 +425,7 @@ impl Port {
             drop(ptt);
             return self.open_failed(format!(
                 "PTT an {} lässt sich nicht schalten: {e}",
-                self.cfg.ptt.device
+                self.cfg.ptt.label()
             ));
         }
         self.last_open_error = None;

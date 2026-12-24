@@ -1000,6 +1000,14 @@ pub async fn serial_ports() -> Result<Vec<SerialPortInfo>, String> {
         .map_err(|e| e.to_string())
 }
 
+/// CM108-kompatible HID-Geräte für die PTT einer Soundkarte; bei Fehlern leer.
+#[tauri::command]
+pub async fn cm108_devices() -> Result<Vec<hamterm_transport::HidPttDevice>, String> {
+    tauri::async_runtime::spawn_blocking(hamterm_transport::list_cm108_devices)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Tongeräte (Ein- und Ausgänge) für die Port-Art Soundkarte; bei Fehlern leer.
 #[tauri::command]
 pub async fn audio_devices() -> Result<hamterm_transport::AudioDevices, String> {

@@ -501,6 +501,48 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "No se puede desactivar el PTT: {a}; ¿dispositivo desconectado?",
     "Impossible de désactiver la PTT : {a} – appareil débranché ?",
   ],
+  [
+    "CM108-Gerät nicht gefunden – angeschlossen? Nach dem Umstecken an eine andere USB-Buchse das Gerät unter PORTS neu wählen",
+    "CM108 device not found – is it plugged in? After moving it to another USB socket, choose the device again under PORTS",
+    "Dispositivo CM108 non trovato – è collegato? Dopo averlo spostato su un'altra presa USB, sceglierlo di nuovo in PORTS",
+    "No se encuentra el dispositivo CM108: ¿está conectado? Si lo has pasado a otra toma USB, vuelve a elegirlo en PORTS",
+    "Périphérique CM108 introuvable – est-il branché ? Après l'avoir branché sur une autre prise USB, choisissez-le à nouveau sous PORTS",
+  ],
+  [
+    "Keine Berechtigung für das CM108-Gerät – USB-Stecker einmal ab- und wieder anstecken (die udev-Regel von hamterm greift erst danach)",
+    "No permission for the CM108 device – unplug and replug the USB plug once (hamterm's udev rule only takes effect after that)",
+    "Nessuna autorizzazione per il dispositivo CM108 – staccare e ricollegare una volta la spina USB (la regola udev di hamterm vale solo dopo)",
+    "Sin permiso para el dispositivo CM108: desconecta y vuelve a conectar el USB una vez (la regla udev de hamterm solo se aplica después)",
+    "Pas d'autorisation pour le périphérique CM108 – débranchez et rebranchez une fois la prise USB (la règle udev de hamterm ne s'applique qu'ensuite)",
+  ],
+  [
+    "CM108-Gerät ist belegt – nutzt ein anderes Programm die PTT?",
+    "CM108 device is busy – is another program using the PTT?",
+    "Il dispositivo CM108 è occupato – un altro programma usa il PTT?",
+    "El dispositivo CM108 está ocupado: ¿usa otro programa el PTT?",
+    "Le périphérique CM108 est occupé – un autre programme utilise-t-il la PTT ?",
+  ],
+  [
+    "CM108-PTT gibt es auf diesem System nicht",
+    "CM108 PTT is not available on this system",
+    "Il PTT CM108 non è disponibile su questo sistema",
+    "El PTT CM108 no está disponible en este sistema",
+    "La PTT CM108 n'est pas disponible sur ce système",
+  ],
+  [
+    "CM108-Gerät lässt sich nicht öffnen: {a}",
+    "Cannot open the CM108 device: {a}",
+    "Impossibile aprire il dispositivo CM108: {a}",
+    "No se puede abrir el dispositivo CM108: {a}",
+    "Impossible d'ouvrir le périphérique CM108 : {a}",
+  ],
+  [
+    "GPIO {a} ungültig (1 bis {b})",
+    "GPIO {a} is invalid (1 to {b})",
+    "GPIO {a} non valido (da 1 a {b})",
+    "GPIO {a} no válido (de 1 a {b})",
+    "GPIO {a} non valide (1 à {b})",
+  ],
 
   // ---- Einstellungen ----
   [
@@ -629,6 +671,13 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Porta “{a}”: nessuna interfaccia indicata per il PTT",
     "Puerto «{a}»: no se indicó interfaz para el PTT",
     "Port « {a} » : aucune interface indiquée pour la PTT",
+  ],
+  [
+    "Port „{a}“: GPIO {b} ungültig (1 bis {c})",
+    "Port “{a}”: GPIO {b} is invalid (1 to {c})",
+    "Porta “{a}”: GPIO {b} non valido (da 1 a {c})",
+    "Puerto «{a}»: GPIO {b} no válido (de 1 a {c})",
+    "Port « {a} » : GPIO {b} non valide (1 à {c})",
   ],
   [
     "Port „{a}“: Grundport {b} fehlt oder ist keine Soundkarte",

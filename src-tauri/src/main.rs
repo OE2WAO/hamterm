@@ -312,6 +312,7 @@ fn main() {
             commands::trace_stop,
             commands::serial_ports,
             commands::audio_devices,
+            commands::cm108_devices,
             commands::start_capture,
             commands::stop_capture,
             commands::open_url,

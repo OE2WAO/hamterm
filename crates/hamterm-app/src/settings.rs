@@ -8,7 +8,7 @@ use hamterm_ax25::LinkParams;
 use hamterm_modem::{ModemMode, ModemParams};
 use hamterm_transport::{
     AudioChannel, AxudpConfig, KissInit, KissSerialConfig, KissTcpConfig, ModemPortConfig, PortId,
-    PttConfig, PttKind, SoundcardConfig, TncParams, TNC_TIME_MAX_MS,
+    PttConfig, PttKind, SoundcardConfig, TncParams, CM108_GPIO_MAX, TNC_TIME_MAX_MS,
 };
 use serde::{Deserialize, Serialize};
 
@@ -497,13 +497,17 @@ pub enum PortKind {
         tx_level: u8,
         #[serde(default)]
         ptt: PttKind,
-        /// Serielle Schnittstelle der PTT (RTS/DTR/CI-V).
+        /// Serielle Schnittstelle der PTT (RTS/DTR/CI-V), bei CM108 die
+        /// Kennung des HID-Geräts.
         #[serde(default)]
         ptt_device: String,
         #[serde(default = "default_civ_address")]
         civ_address: u8,
         #[serde(default = "default_civ_baud")]
         civ_baud: u32,
+        /// GPIO-Pin der PTT bei CM108 (1 bis 8).
+        #[serde(default = "default_ptt_gpio")]
+        ptt_gpio: u8,
         #[serde(default)]
         tnc: TncSettings,
     },
@@ -562,6 +566,10 @@ fn default_civ_address() -> u8 {
 }
 fn default_civ_baud() -> u32 {
     115_200
+}
+
+fn default_ptt_gpio() -> u8 {
+    hamterm_transport::CM108_GPIO_DEFAULT
 }
 
 fn enabled_default() -> bool {
@@ -698,6 +706,7 @@ impl PortSettings {
             ptt_device,
             civ_address,
             civ_baud,
+            ptt_gpio,
             tnc,
             ..
         } = &self.kind
@@ -713,6 +722,7 @@ impl PortSettings {
                 device: ptt_device.trim().to_string(),
                 civ_address: *civ_address,
                 civ_baud: *civ_baud,
+                gpio: *ptt_gpio,
             },
             // Vom Kanal genutzt: persist, slottime, full_duplex.
             tnc: tnc.values(),
@@ -924,6 +934,7 @@ pub fn validate_ports(ports: &[PortSettings]) -> Result<(), String> {
             output_device,
             ptt,
             ptt_device,
+            ptt_gpio,
             ..
         } = &p.kind
         {
@@ -936,6 +947,12 @@ pub fn validate_ports(ports: &[PortSettings]) -> Result<(), String> {
             if *ptt != PttKind::None && ptt_device.trim().is_empty() {
                 return Err(format!(
                     "Port „{}“: keine Schnittstelle für die PTT angegeben",
+                    shown(p)
+                ));
+            }
+            if *ptt == PttKind::Cm108 && !(1..=CM108_GPIO_MAX).contains(ptt_gpio) {
+                return Err(format!(
+                    "Port „{}“: GPIO {ptt_gpio} ungültig (1 bis {CM108_GPIO_MAX})",
                     shown(p)
                 ));
             }
@@ -3367,6 +3384,7 @@ paclen = 128
                 ptt_device: ptt_device.into(),
                 civ_address: 0xA4,
                 civ_baud: 115_200,
+                ptt_gpio: 3,
                 tnc: Default::default(),
             },
             link: LinkParams::default(),
@@ -3387,6 +3405,7 @@ paclen = 128
                 ptt_device: "COM7".into(),
                 civ_address: 0x94,
                 civ_baud: 19_200,
+                ptt_gpio: 3,
                 tnc: TncSettings {
                     use_device: false,
                     txdelay_ms: 400,
@@ -3417,6 +3436,7 @@ paclen = 128
                 ptt_device: String::new(),
                 civ_address: 0xA4,
                 civ_baud: 115_200,
+                ptt_gpio: 3,
                 tnc: TncSettings::default(),
             }
         );
@@ -3494,6 +3514,54 @@ paclen = 128
             *ptt = PttKind::None;
         }
         assert!(validate_ports(&[p]).is_ok());
+    }
+
+    #[test]
+    fn cm108_ptt_gpio_checked_and_passed_on() {
+        let with_gpio = |g: u8| {
+            let mut p = soundcard(1, "In", "Out", r"\\?\hid#vid_0d8c&pid_0012#1");
+            if let PortKind::Soundcard { ptt, ptt_gpio, .. } = &mut p.kind {
+                *ptt = PttKind::Cm108;
+                *ptt_gpio = g;
+            }
+            p
+        };
+        for g in [0, 9] {
+            let e = validate_ports(&[with_gpio(g)]).unwrap_err();
+            assert!(e.contains("GPIO"), "{e}");
+        }
+        let p = with_gpio(4);
+        assert!(validate_ports(std::slice::from_ref(&p)).is_ok());
+        match p.port_config().unwrap() {
+            PortConfig::Soundcard(c) => {
+                assert_eq!(c.ptt.kind, PttKind::Cm108);
+                assert_eq!(c.ptt.gpio, 4);
+            }
+            other => panic!("{other:?}"),
+        }
+        let j = serde_json::to_string(&p).unwrap();
+        assert!(j.contains(r#""ptt":"cm108""#), "{j}");
+        assert!(j.contains(r#""ptt_gpio":4"#), "{j}");
+        // Ohne CM108 ist der GPIO-Wert egal.
+        let mut q = soundcard(2, "In2", "Out2", "COM5");
+        if let PortKind::Soundcard { ptt_gpio, .. } = &mut q.kind {
+            *ptt_gpio = 0;
+        }
+        assert!(validate_ports(&[q]).is_ok());
+        // Dasselbe HID-Gerät an zwei Ports ist doppelt belegt.
+        let mut b = with_gpio(3);
+        b.id = PortId(2);
+        if let PortKind::Soundcard {
+            input_device,
+            output_device,
+            ..
+        } = &mut b.kind
+        {
+            *input_device = "In2".into();
+            *output_device = "Out2".into();
+        }
+        let e = validate_ports(&[p, b]).unwrap_err();
+        assert!(e.contains("doppelt"), "{e}");
     }
 
     #[test]

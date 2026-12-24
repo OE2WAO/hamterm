@@ -1,4 +1,5 @@
-//! PTT (Sendetaste) über RTS, DTR oder CI-V (ICOM, z. B. IC-705 über USB).
+//! PTT (Sendetaste) über RTS, DTR, CI-V (ICOM, z. B. IC-705 über USB) oder
+//! die GPIO-Pins einer CM108-kompatiblen Soundkarte (siehe [`super::cm108`]).
 //!
 //! Sicherheit: PTT darf nie hängen bleiben. Jede Implementierung schaltet
 //! PTT im `Drop` aus (Fehler dort werden ignoriert); RTS/DTR sind beim
@@ -21,17 +22,33 @@ pub enum PttKind {
     Dtr,
     /// CI-V-Befehl an ein ICOM-Funkgerät.
     Civ,
+    /// GPIO-Pin einer CM108-kompatiblen USB-Soundkarte (HID).
+    Cm108,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PttConfig {
     pub kind: PttKind,
-    /// Serielle Schnittstelle, z. B. `COM5`, `/dev/ttyACM0`.
+    /// Serielle Schnittstelle, z. B. `COM5`, `/dev/ttyACM0`; bei CM108 die
+    /// Kennung des HID-Geräts ([`super::cm108::HidPttDevice::id`]).
     pub device: String,
     /// CI-V-Adresse des Funkgeräts (IC-705: `0xA4`).
     pub civ_address: u8,
     /// Baudrate für CI-V (Vorgabe 115200).
     pub civ_baud: u32,
+    /// GPIO-Pin bei CM108 (1 bis 8).
+    pub gpio: u8,
+}
+
+impl PttConfig {
+    /// Für Meldungen: die Schnittstelle, bei CM108 der GPIO-Pin (der
+    /// Gerätepfad wäre unter Windows unlesbar lang).
+    pub fn label(&self) -> String {
+        match self.kind {
+            PttKind::Cm108 => format!("CM108 GPIO {}", self.gpio),
+            _ => self.device.clone(),
+        }
+    }
 }
 
 impl Default for PttConfig {
@@ -41,6 +58,7 @@ impl Default for PttConfig {
             device: String::new(),
             civ_address: 0xA4,
             civ_baud: 115_200,
+            gpio: super::cm108::CM108_GPIO_DEFAULT,
         }
     }
 }
@@ -183,6 +201,12 @@ fn build_ptt<S: PttSerial + 'static>(cfg: &PttConfig, port: S) -> io::Result<Box
         PttKind::None => Box::new(NoPtt),
         PttKind::Rts => Box::new(LinePtt::new(port, Line::Rts)?),
         PttKind::Dtr => Box::new(LinePtt::new(port, Line::Dtr)?),
+        PttKind::Cm108 => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "CM108 braucht ein HID-Gerät",
+            ))
+        }
         PttKind::Civ => {
             let mut p = CivPtt {
                 port,
@@ -196,8 +220,10 @@ fn build_ptt<S: PttSerial + 'static>(cfg: &PttConfig, port: S) -> io::Result<Box
 
 /// Öffnet die PTT-Steuerung. PTT ist danach aus.
 pub fn open_ptt(cfg: &PttConfig) -> io::Result<Box<dyn Ptt>> {
-    if cfg.kind == PttKind::None {
-        return Ok(Box::new(NoPtt));
+    match cfg.kind {
+        PttKind::None => return Ok(Box::new(NoPtt)),
+        PttKind::Cm108 => return super::cm108::open_cm108(&cfg.device, cfg.gpio),
+        _ => {}
     }
     let baud = if cfg.kind == PttKind::Civ {
         cfg.civ_baud
@@ -337,6 +363,23 @@ mod tests {
     fn none_ptt_does_nothing() {
         let mut p = open_ptt(&cfg(PttKind::None)).unwrap();
         p.set(true).unwrap();
+    }
+
+    #[test]
+    fn label_names_gpio_for_cm108() {
+        let mut c = cfg(PttKind::Rts);
+        assert_eq!(c.label(), "X");
+        c.kind = PttKind::Cm108;
+        assert_eq!(c.label(), "CM108 GPIO 3");
+    }
+
+    #[test]
+    fn open_missing_cm108_errors() {
+        let c = PttConfig {
+            device: "GIBT-ES-NICHT".into(),
+            ..cfg(PttKind::Cm108)
+        };
+        assert!(open_ptt(&c).is_err());
     }
 
     #[test]

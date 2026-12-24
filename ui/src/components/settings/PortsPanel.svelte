@@ -19,6 +19,7 @@
   } from "../../lib/stores";
   import {
     audioDevices,
+    cm108Devices,
     retryPort,
     serialPorts,
     type AudioChannel,
@@ -29,6 +30,7 @@
     type ModemSettings,
     type PortKind,
     type PortKindType,
+    type HidPttDevice,
     type PortSettings,
     type PttKind,
     type SerialPortInfo,
@@ -85,7 +87,10 @@
   const TON_MIN = 100;
   const TON_MAX = 6000;
   const KANAELE: AudioChannel[] = ["mono", "left", "right"];
-  const PTT_ARTEN: PttKind[] = ["none", "rts", "dtr", "civ"];
+  const PTT_ARTEN: PttKind[] = ["none", "rts", "dtr", "civ", "cm108"];
+  /** GPIO-Pins eines CM108 (CM119: 8); Vorgabe 3 wie bei fast allen Interfaces. */
+  const GPIOS = [1, 2, 3, 4, 5, 6, 7, 8];
+  const GPIO_STANDARD = 3;
   const CIV_STANDARD = { address: 0xa4, baud: 115200 };
   const PROFILE: KissInit[] = ["none", "kenwood_tn", "kenwood", "custom"];
   /** Profile, bei denen hamterm das Datenband per „TN 2,x“ setzt. */
@@ -140,6 +145,8 @@
     pttDevice: string;
     civAddr: string;
     civBaud: number;
+    /** GPIO-Pin der PTT bei CM108. */
+    pttGpio: number;
     // Modem (Soundkarte und weiteres Modem)
     mdMode: ModemMode;
     /** Baud; bei „andere …“ aus dem Zahlfeld. */
@@ -197,6 +204,7 @@
     pttDevice: "",
     civAddr: hex2(CIV_STANDARD.address),
     civBaud: CIV_STANDARD.baud,
+    pttGpio: GPIO_STANDARD,
     mdMode: MODEM_DEFAULT.mode,
     mdBaud: MODEM_DEFAULT.baud,
     mdBaudOther: false,
@@ -258,6 +266,9 @@
   /** Gefundene Tongeräte; `null` = noch nicht eingelesen. */
   let ton = $state<{ inputs: string[]; outputs: string[] } | null>(null);
   let liestTonEin = $state(false);
+  /** Gefundene CM108-Geräte für die PTT; `null` = noch nicht eingelesen. */
+  let hid = $state<HidPttDevice[] | null>(null);
+  let liestHidEin = $state(false);
 
   let liste = $derived($settings?.ports ?? []);
 
@@ -609,6 +620,7 @@
         ptt_device: f.scPtt === "none" ? "" : f.pttDevice.trim(),
         civ_address: civAdresse(f.civAddr),
         civ_baud: f.civBaud,
+        ptt_gpio: f.pttGpio,
         tnc: tncAusFormular(),
       };
     if (f.kind === "soundcard_modem")
@@ -785,6 +797,7 @@
             pttDevice: k.ptt_device,
             civAddr: hex2(k.civ_address),
             civBaud: k.civ_baud,
+            pttGpio: k.ptt_gpio ?? GPIO_STANDARD,
           }
         : {}),
       ...(tnc
@@ -902,6 +915,33 @@
     }
   }
 
+  /**
+   * Liest die CM108-Geräte (neu) ein; Fehler ergeben eine leere Liste. Ist noch keins gewählt
+   * und genau eins vorhanden, wird es vorgewählt.
+   */
+  async function hidEinlesen(): Promise<void> {
+    liestHidEin = true;
+    try {
+      hid = await cm108Devices();
+    } catch {
+      hid = [];
+    } finally {
+      liestHidEin = false;
+    }
+    if (f.kind === "soundcard" && f.scPtt === "cm108" && !f.pttDevice.trim() && hid.length === 1) f.pttDevice = hid[0].id;
+  }
+
+  /** Neue PTT-Art; beim Wechsel zwischen serieller Schnittstelle und CM108 passt das Gerät nicht mehr. */
+  function pttWaehlen(k: PttKind): void {
+    if ((k === "cm108") !== (f.scPtt === "cm108")) f.pttDevice = "";
+    f.scPtt = k;
+    if (k === "cm108") {
+      if (hid === null) {
+        if (!liestHidEin) void hidEinlesen();
+      } else if (!f.pttDevice.trim() && hid.length === 1) f.pttDevice = hid[0].id;
+    }
+  }
+
   // Beim ersten Wechsel auf „KISS seriell“ bzw. „Soundkarte“ die Schnittstellen (und Tongeräte) einlesen.
   $effect(() => {
     if (f.kind !== "kiss_serial" && f.kind !== "soundcard") return;
@@ -909,6 +949,7 @@
     untrack(() => {
       if (geraete === null && !liestEin) void einlesen();
       if (karte && ton === null && !liestTonEin) void tonEinlesen();
+      if (karte && f.scPtt === "cm108" && hid === null && !liestHidEin) void hidEinlesen();
     });
   });
 
@@ -926,6 +967,12 @@
       f.pttDevice,
     ),
   );
+  /** CM108-Geräte der Auswahl; ein gespeichertes, nicht gefundenes bleibt wählbar. */
+  let hidGeraete = $derived.by(() => {
+    const l = (hid ?? []).map((g) => ({ id: g.id, name: g.name, fehlt: false }));
+    const a = f.pttDevice.trim();
+    return a && !l.some((g) => g.id === a) ? [...l, { id: a, name: "", fehlt: true }] : l;
+  });
 
   /**
    * Pegelanzeige nur bei eingeschaltetem, bereitem Soundkarten-Port; sonst der Hinweis.
@@ -1329,11 +1376,40 @@
       {@render modemFelder()}
       {@render sendepegel()}
       <label class="field"
-        ><span>{$t("po_sc_ptt")}</span><select id="p-sc-ptt" bind:value={f.scPtt}
+        ><span>{$t("po_sc_ptt")}</span><select
+          id="p-sc-ptt"
+          value={f.scPtt}
+          onchange={(e) => pttWaehlen(e.currentTarget.value as PttKind)}
           >{#each PTT_ARTEN as k (k)}<option value={k}>{$t("po_sc_ptt_" + k)}</option>{/each}</select
         ></label
       >
-      {#if f.scPtt !== "none"}
+      {#if f.scPtt === "cm108"}
+        <div class="field">
+          <span>{$t("po_sc_ptt_hid")}</span>
+          <div style="display:flex;gap:6px">
+            <select id="p-sc-ptt-hid" style="flex:1;min-width:0" bind:value={f.pttDevice}
+              ><option value="">{hid && hid.length === 0 ? $t("po_sc_cm108_none") : $t("po_device_choose")}</option
+              >{#each hidGeraete as g (g.id)}<option value={g.id}>{g.fehlt ? $t("po_sc_cm108_missing") : g.name}</option
+                >{/each}</select
+            ><button
+              type="button"
+              class="btn sm"
+              id="p-rescan-hid"
+              disabled={liestHidEin || liestTonEin}
+              onclick={() => {
+                void hidEinlesen();
+                void tonEinlesen();
+              }}>{$t("po_rescan")}</button
+            >
+          </div>
+        </div>
+        <label class="field"
+          ><span>{$t("po_sc_gpio")}</span><select id="p-sc-gpio" class="mono" bind:value={f.pttGpio}
+            >{#each GPIOS as g (g)}<option value={g}>{g}</option>{/each}</select
+          ></label
+        >
+        <p class="note full" id="p-hint-cm108" role="note">{$t("po_sc_cm108_hint")}</p>
+      {:else if f.scPtt !== "none"}
         <div class="field">
           <span>{$t("po_sc_ptt_device")}</span>
           <div style="display:flex;gap:6px">

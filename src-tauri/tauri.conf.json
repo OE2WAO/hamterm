@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "hamterm",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "identifier": "org.hamterm.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -36,7 +36,8 @@
         "desktopTemplate": "linux/hamterm.desktop",
         "files": {
           "/etc/xdg/menus/applications-merged/hamterm-hamradio.menu": "linux/hamterm-hamradio.menu",
-          "/usr/share/desktop-directories/hamterm-hamradio.directory": "linux/hamterm-hamradio.directory"
+          "/usr/share/desktop-directories/hamterm-hamradio.directory": "linux/hamterm-hamradio.directory",
+          "/usr/lib/udev/rules.d/60-hamterm-cm108.rules": "linux/60-hamterm-cm108.rules"
         }
       },
       "rpm": {
@@ -45,7 +46,8 @@
         "desktopTemplate": "linux/hamterm.desktop",
         "files": {
           "/etc/xdg/menus/applications-merged/hamterm-hamradio.menu": "linux/hamterm-hamradio.menu",
-          "/usr/share/desktop-directories/hamterm-hamradio.directory": "linux/hamterm-hamradio.directory"
+          "/usr/share/desktop-directories/hamterm-hamradio.directory": "linux/hamterm-hamradio.directory",
+          "/usr/lib/udev/rules.d/60-hamterm-cm108.rules": "linux/60-hamterm-cm108.rules"
         }
       }
     },

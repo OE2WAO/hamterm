@@ -95,6 +95,9 @@ hamterm hält intakte Frames hinter einer Lücke zurück und gibt sie erst lück
 - **Starkes Pegelgefälle zwischen den Tönen:** Ein Pegelunterschied von etwa ±6 dB zwischen den beiden Tönen („Twist“) zusammen mit starkem Rauschen verschlechtert die Dekodierung. Das ist eine Grenze des Verfahrens, wie beim ursprünglichen afskmodem.
 - **Empfang nach dem Senden:** Nach dem eigenen Senden ist der Empfang etwa 100 ms taub (Eingangslatenz).
 - **Raspberry Pi und 32-bit-PC:** Die Soundkarte ist dort noch nicht an echter Hardware geprüft, auch nicht, ob die Rechenleistung für mehrere Modems reicht.
+- **PTT über CM108 ungeprüft:** Die PTT-Art „CM108/CM119 (GPIO)“ ist nur mit nachgebildetem Gerät geprüft, noch an keinem echten Interface; unter macOS gibt es sie nicht.
+- **CM108 hält den Zustand:** Der Chip behält den zuletzt gesetzten GPIO-Pegel. Endet hamterm beim Senden unerwartet (Absturz, Prozess beendet), bleibt der Sender an, bis der USB-Stecker gezogen wird. hamterm schaltet die PTT beim Öffnen und Schließen des Ports aus; der Sendezeitbegrenzer (TOT) des Funkgeräts sollte trotzdem an sein.
+- **CM108 nach dem Umstecken:** Das Gerät wird über die USB-Buchse wiedererkannt. An einer anderen Buchse muss es unter PORTS neu gewählt werden. Zwei Ports können sich ein CM108 nicht teilen, auch nicht mit verschiedenen GPIO-Pins.
 
 ## Phase 6a: KISS nur nachgebildet geprüft
 

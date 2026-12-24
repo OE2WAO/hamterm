@@ -6,6 +6,7 @@ vi.mock("../../lib/api", () => ({
   saveSettings: vi.fn(() => Promise.resolve()),
   retryPort: vi.fn(() => Promise.resolve()),
   serialPorts: vi.fn(() => Promise.resolve([{ name: "COM5", description: "TH-D75" }])),
+  cm108Devices: vi.fn(() => Promise.resolve([{ id: "hid-a", name: "USB PnP Sound Device" }])),
   audioDevices: vi.fn(() =>
     Promise.resolve({ inputs: ["USB Audio In", "Mikrofon"], outputs: ["USB Audio Out", "Lautsprecher"] }),
   ),
@@ -976,10 +977,67 @@ describe("PortsPanel: Rufzeichen je Port", () => {
         ptt_device: "COM5",
         civ_address: 164,
         civ_baud: 115200,
+        ptt_gpio: 3,
         tnc: { ...TNC, txtail_ms: 50 },
       });
       expect(p.link.radio_baud).toBe(1200);
       expect(ziel.querySelector(".portcard[data-kind='soundcard'] [data-kind-tag]")?.textContent).toBe("Soundkarte");
+      unmount(c);
+    });
+
+    it("cm108 ptt picks the only hid device and saves the gpio pin", async () => {
+      const c = mount(PortsPanel, { target: ziel });
+      art(ziel, "soundcard");
+      await warten();
+      tippen(ziel, "p-name", "Funk");
+      waehlen(ziel, "p-sc-input", "USB Audio In");
+      waehlen(ziel, "p-sc-output", "USB Audio Out");
+      waehlen(ziel, "p-sc-ptt-device", "COM5");
+      expect(da(ziel, "p-sc-gpio")).toBeNull();
+      waehlen(ziel, "p-sc-ptt", "cm108");
+      await warten();
+      // Serielle Auswahl weg, HID-Gerät vorgewählt, GPIO 3 vorgegeben.
+      expect(da(ziel, "p-sc-ptt-device")).toBeNull();
+      expect((ziel.querySelector("#p-sc-ptt-hid") as HTMLSelectElement).value).toBe("hid-a");
+      expect((ziel.querySelector("#p-sc-gpio") as HTMLSelectElement).value).toBe("3");
+      expect(da(ziel, "p-hint-cm108")?.textContent).toContain("TOT");
+      waehlen(ziel, "p-sc-gpio", "4");
+      absenden(ziel);
+      await warten();
+      expect(saveSettings).toHaveBeenCalledTimes(1);
+      const p = vi.mocked(saveSettings).mock.calls[0][0].ports.find((x) => x.kind.type === "soundcard") as PortSettings;
+      expect(p.kind).toMatchObject({ ptt: "cm108", ptt_device: "hid-a", ptt_gpio: 4 });
+      unmount(c);
+    });
+
+    it("switching between cm108 and a serial ptt clears the device", async () => {
+      const c = mount(PortsPanel, { target: ziel });
+      art(ziel, "soundcard");
+      await warten();
+      tippen(ziel, "p-name", "Funk");
+      waehlen(ziel, "p-sc-input", "USB Audio In");
+      waehlen(ziel, "p-sc-output", "USB Audio Out");
+      waehlen(ziel, "p-sc-ptt", "cm108");
+      await warten();
+      waehlen(ziel, "p-sc-ptt", "rts");
+      await warten();
+      expect((ziel.querySelector("#p-sc-ptt-device") as HTMLSelectElement).value).toBe("");
+      absenden(ziel);
+      await warten();
+      expect(ziel.querySelector(".form-error")?.textContent).toContain("PTT");
+      expect(saveSettings).not.toHaveBeenCalled();
+      unmount(c);
+    });
+
+    it("saved cm108 device that is missing stays selectable and marked", async () => {
+      mitPorts(karte(1, { ptt: "cm108", ptt_device: "hid-weg", ptt_gpio: 2 }));
+      const c = mount(PortsPanel, { target: ziel });
+      (ziel.querySelector("[data-edit='1']") as HTMLButtonElement).click();
+      await warten();
+      const hid = ziel.querySelector("#p-sc-ptt-hid") as HTMLSelectElement;
+      expect(hid.value).toBe("hid-weg");
+      expect(hid.selectedOptions[0].textContent).toContain("nicht gefunden");
+      expect((ziel.querySelector("#p-sc-gpio") as HTMLSelectElement).value).toBe("2");
       unmount(c);
     });
 

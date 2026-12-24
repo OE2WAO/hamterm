@@ -1,0 +1,9 @@
+# hamterm: PTT über die GPIO-Pins CM108-kompatibler USB-Soundkarten (hidraw).
+# Zugriff für den angemeldeten Benutzer (uaccess) und für die Gruppe „audio“
+# (auch ohne grafische Anmeldung, z. B. auf dem Raspberry Pi über SSH).
+# C-Media CM108, CM108AH/B, CM109, CM119, CM119A/B
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", MODE="0660", GROUP="audio", TAG+="uaccess"
+# SSS1621, SSS1623
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0c76", ATTRS{idProduct}=="1605|1607|160b", MODE="0660", GROUP="audio", TAG+="uaccess"
+# AIOC (All-In-One-Cable)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="7388", MODE="0660", GROUP="audio", TAG+="uaccess"

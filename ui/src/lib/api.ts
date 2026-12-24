@@ -523,10 +523,12 @@ export type PortKind =
       /** Sendepegel 0–100 %. */
       tx_level: number;
       ptt: PttKind;
-      /** Serielle Schnittstelle der PTT (RTS/DTR/CI-V). */
+      /** Serielle Schnittstelle der PTT (RTS/DTR/CI-V), bei CM108 die Kennung des HID-Geräts. */
       ptt_device: string;
       civ_address: number;
       civ_baud: number;
+      /** GPIO-Pin der PTT bei CM108 (1–8); fehlt in alten Einstellungen. */
+      ptt_gpio?: number;
       tnc?: TncSettings;
     }
   | {
@@ -560,7 +562,7 @@ export interface ModemSettings {
 }
 
 export type AudioChannel = "mono" | "left" | "right";
-export type PttKind = "none" | "rts" | "dtr" | "civ";
+export type PttKind = "none" | "rts" | "dtr" | "civ" | "cm108";
 
 export type PortKindType = PortKind["type"];
 
@@ -578,6 +580,12 @@ export interface PortSettings {
 export interface SerialPortInfo {
   name: string;
   description: string | null;
+}
+
+/** CM108-kompatibles HID-Gerät für die PTT: `id` wird gespeichert, `name` angezeigt. */
+export interface HidPttDevice {
+  id: string;
+  name: string;
 }
 
 export interface UiSettings {
@@ -1030,6 +1038,9 @@ export const retryPort = (port: number): Promise<void> => invoke("retry_port", {
 
 /** Liste der seriellen Schnittstellen, nach Namen sortiert (bei Fehlern leer). */
 export const serialPorts = (): Promise<SerialPortInfo[]> => invoke("serial_ports");
+
+/** CM108-kompatible HID-Geräte für die PTT (bei Fehlern leer). */
+export const cm108Devices = (): Promise<HidPttDevice[]> => invoke("cm108_devices");
 
 /** Tongeräte für die Port-Art Soundkarte (Namen der Ein- und Ausgänge). */
 export const audioDevices = (): Promise<{ inputs: string[]; outputs: string[] }> => invoke("audio_devices");
