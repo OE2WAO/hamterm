@@ -676,9 +676,28 @@ mod tests {
     }
 
     /// Adresse, auf der niemand lauscht.
-    fn dead_addr() -> String {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        l.local_addr().unwrap().to_string()
+    /// Adresse, an der niemand annimmt. Der Port bleibt belegt, solange der
+    /// Wert lebt (gebunden, ohne `listen`: Verbindungen werden abgewiesen).
+    /// Vorher wurde er gleich wieder frei, und ein parallel laufender Test
+    /// konnte dort seinen Testserver starten (CI 24.12.2026: Verbindung statt
+    /// Wartezeit, fremde Anmeldung im Filtertest).
+    struct DeadAddr {
+        addr: String,
+        _sock: tokio::net::TcpSocket,
+    }
+
+    impl std::ops::Deref for DeadAddr {
+        type Target = str;
+        fn deref(&self) -> &str {
+            &self.addr
+        }
+    }
+
+    fn dead_addr() -> DeadAddr {
+        let sock = tokio::net::TcpSocket::new_v4().unwrap();
+        sock.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        let addr = sock.local_addr().unwrap().to_string();
+        DeadAddr { addr, _sock: sock }
     }
 
     fn cfg(servers: &[&str]) -> NetConfig {
@@ -811,7 +830,9 @@ mod tests {
         assert_eq!(
             skipped,
             vec![
-                NetEvent::Connecting { addr: dead.clone() },
+                NetEvent::Connecting {
+                    addr: dead.to_string()
+                },
                 NetEvent::Connecting { addr: addr.clone() }
             ]
         );
@@ -1117,7 +1138,8 @@ mod tests {
 
     #[tokio::test]
     async fn lines_while_down_are_dropped() {
-        let mut h = spawn_net(cfg(&[&dead_addr()]), fast());
+        let dead = dead_addr();
+        let mut h = spawn_net(cfg(&[&dead]), fast());
         h.cmd.send(NetCmd::Line("A>B:weg\r\n".into())).unwrap();
         until(&mut h, |e| matches!(e, NetEvent::Waiting { .. })).await;
         // Läuft weiter, ohne zu hängen.

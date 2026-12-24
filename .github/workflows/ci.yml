@@ -146,7 +146,12 @@ jobs:
           else
             suffixed=""
             for l in $libs; do suffixed="$suffixed $l:$ARCH"; done
-            apt-get install -y --no-install-recommends "gcc-$GNU" "g++-$GNU" $suffixed
+            # libc6 ist Multi-Arch: same – die Fremdarchitektur braucht genau
+            # die Version des Runners. Sonst scheitert die Installation, wenn
+            # ports.ubuntu.com schon eine neuere Sicherheitsversion hat als
+            # der amd64-Spiegel (24.12.2026: arm64 3.20, Runner 3.19).
+            hostv=$(dpkg-query -W -f='${Version}' libc6)
+            apt-get install -y --no-install-recommends "gcc-$GNU" "g++-$GNU" "libc6:$ARCH=$hostv" $suffixed
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Arbeitsordner für git freigeben
