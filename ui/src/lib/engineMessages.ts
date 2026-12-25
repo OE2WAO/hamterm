@@ -3274,6 +3274,13 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Port « {a} » : ARDOP n'a pas de largeur de bande {b}",
   ],
   [
+    "Port „{a}“: Bandbreite {b} Hz für VARA HF ungültig (500, 2300 oder 2750)",
+    "Port “{a}”: bandwidth {b} Hz is invalid for VARA HF (500, 2300 or 2750)",
+    "Porta “{a}”: larghezza di banda {b} Hz non valida per VARA HF (500, 2300 o 2750)",
+    "Puerto «{a}»: ancho de banda {b} Hz no válido para VARA HF (500, 2300 o 2750)",
+    "Port « {a} » : largeur de bande {b} Hz non valide pour VARA HF (500, 2300 ou 2750)",
+  ],
+  [
     "Port „{a}“: Verbindungsversuche {b} ungültig ({c} bis {d})",
     "Port “{a}”: {b} connection attempts are invalid ({c} to {d})",
     "Porta “{a}”: {b} tentativi di connessione non validi (da {c} a {d})",

@@ -63,8 +63,19 @@ impl T {
     }
 
     fn with(accept: AcceptMode, directory: bool, f: impl FnOnce(&mut Settings)) -> T {
+        T::with_port(ext_port(), accept, directory, f)
+    }
+
+    fn with_port(
+        port: PortSettings,
+        accept: AcceptMode,
+        directory: bool,
+        f: impl FnOnce(&mut Settings),
+    ) -> T {
         let dir = tempfile::tempdir().unwrap();
         let mut s = settings(accept, dir.path());
+        s.ports.retain(|p| p.id != P1);
+        s.ports.push(port.clone());
         f(&mut s);
         let (tx, events) = broadcast::channel(4096);
         let (jtx, journal) = std::sync::mpsc::channel();
@@ -74,7 +85,7 @@ impl T {
         e.ports.insert(
             P1,
             Port {
-                cfg: ext_port(),
+                cfg: port,
                 tx: PortTx::ExtModem(ctx),
                 generation: 1,
                 forwarder: tokio::spawn(async {}),
@@ -379,6 +390,37 @@ async fn incoming_unknown_caller_with_known_only_is_aborted() {
     assert!(t.connect("N1BOX", &[]).is_err());
     t.ev(ExtModemEvent::Disconnected);
     assert!(t.connect("N1BOX", &[]).is_ok());
+}
+
+/// Die Engine setzt nichts ARDOP-Eigenes voraus.
+#[tokio::test]
+async fn vara_port_connect_and_incoming() {
+    let port: PortSettings = serde_json::from_value(serde_json::json!({
+        "id": 1, "name": "KW",
+        "kind": {"type": "external_modem", "modem": "vara_hf", "port": 8300,
+                 "bandwidth": 2300, "ptt": "none", "listen": true}
+    }))
+    .unwrap();
+    let mut t = T::with_port(port, AcceptMode::All, false, |_| {});
+    let id = t.connect("N1BOX", &[]).unwrap();
+    assert_eq!(
+        t.cmds(),
+        vec![ExtModemCmd::Connect {
+            local: "OE2WAO".into(),
+            remote: "N1BOX".into()
+        }]
+    );
+    t.events();
+    t.connected("N1BOX", 1);
+    assert_eq!(states(&t.events(), id), vec![(LinkState::Connected, None)]);
+
+    t.ev(ExtModemEvent::Disconnected);
+    t.cmds();
+    t.events();
+    t.ev(ExtModemEvent::Target("N2XYZ".into()));
+    t.connected("N1ABC", 2);
+    assert_eq!(t.cmds(), vec![ExtModemCmd::Abort]);
+    assert!(opened(&t.events()).is_empty());
 }
 
 #[tokio::test]

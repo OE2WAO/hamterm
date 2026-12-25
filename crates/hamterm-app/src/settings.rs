@@ -10,7 +10,7 @@ use hamterm_transport::{
     AudioChannel, AxudpConfig, ExtModemConfig, ExtModemType, KissInit, KissSerialConfig,
     KissTcpConfig, ModemPortConfig, PortId, PttConfig, PttKind, SoundcardConfig, TncParams,
     ARDOP_ATTEMPTS_MAX, ARDOP_ATTEMPTS_MIN, ARDOP_BANDWIDTHS, ARDOP_DEFAULT_PORT, CM108_GPIO_MAX,
-    TNC_TIME_MAX_MS,
+    TNC_TIME_MAX_MS, VARA_HF_BANDWIDTHS,
 };
 use serde::{Deserialize, Serialize};
 
@@ -1141,17 +1141,31 @@ pub fn validate_ports(ports: &[PortSettings]) -> Result<(), String> {
                     shown(p)
                 ));
             }
-            if *modem == ExtModemType::Ardop && !ARDOP_BANDWIDTHS.contains(bandwidth) {
-                return Err(format!(
-                    "Port „{}“: Bandbreite {bandwidth} gibt es bei ARDOP nicht",
-                    shown(p)
-                ));
-            }
-            if !(ARDOP_ATTEMPTS_MIN..=ARDOP_ATTEMPTS_MAX).contains(attempts) {
-                return Err(format!(
-                    "Port „{}“: Verbindungsversuche {attempts} ungültig ({ARDOP_ATTEMPTS_MIN} bis {ARDOP_ATTEMPTS_MAX})",
-                    shown(p)
-                ));
+            match modem {
+                ExtModemType::Ardop => {
+                    if !ARDOP_BANDWIDTHS.contains(bandwidth) {
+                        return Err(format!(
+                            "Port „{}“: Bandbreite {bandwidth} gibt es bei ARDOP nicht",
+                            shown(p)
+                        ));
+                    }
+                    if !(ARDOP_ATTEMPTS_MIN..=ARDOP_ATTEMPTS_MAX).contains(attempts) {
+                        return Err(format!(
+                            "Port „{}“: Verbindungsversuche {attempts} ungültig ({ARDOP_ATTEMPTS_MIN} bis {ARDOP_ATTEMPTS_MAX})",
+                            shown(p)
+                        ));
+                    }
+                }
+                ExtModemType::VaraHf => {
+                    if !VARA_HF_BANDWIDTHS.contains(bandwidth) {
+                        return Err(format!(
+                            "Port „{}“: Bandbreite {bandwidth} Hz für VARA HF ungültig (500, 2300 oder 2750)",
+                            shown(p)
+                        ));
+                    }
+                }
+                // Die Bandbreite stellt man in VARA ein.
+                ExtModemType::VaraFm => {}
             }
             check_ptt(*ptt, ptt_device, *ptt_gpio, &shown(p))?;
         }
@@ -3909,7 +3923,7 @@ paclen = 128
                 format!("Port „ardop1“: Verbindungsversuche {n} ungültig (2 bis 15)")
             );
         }
-        // Die Bandbreiten gelten nur für ARDOP.
+        // Die ARDOP-Bandbreiten gelten nicht für VARA (eigene: `validate_vara`).
         assert_eq!(
             with(&|k| if let PortKind::ExternalModem {
                 modem, bandwidth, ..
@@ -3939,6 +3953,50 @@ paclen = 128
                 *ptt_gpio = 9;
             }),
             "Port „ardop1“: GPIO 9 ungültig (1 bis 8)"
+        );
+    }
+
+    #[test]
+    fn validate_vara() {
+        let vara = |id: u32, m: ExtModemType, bw: u32, n: u8| {
+            let mut p = ext_modem(id, 8300);
+            if let PortKind::ExternalModem {
+                modem,
+                bandwidth,
+                attempts,
+                ..
+            } = &mut p.kind
+            {
+                *modem = m;
+                *bandwidth = bw;
+                *attempts = n;
+            }
+            p
+        };
+        let hf = |bw| validate_ports(&[vara(1, ExtModemType::VaraHf, bw, 5)]);
+        for bw in [500, 2300, 2750] {
+            assert_eq!(hf(bw), Ok(()));
+        }
+        assert_eq!(
+            hf(1000).unwrap_err(),
+            "Port „ardop1“: Bandbreite 1000 Hz für VARA HF ungültig (500, 2300 oder 2750)"
+        );
+        // VARA kennt keine Versuchszahl, VARA FM auch keine Bandbreite.
+        assert_eq!(
+            validate_ports(&[vara(1, ExtModemType::VaraHf, 2300, 0)]),
+            Ok(())
+        );
+        assert_eq!(
+            validate_ports(&[vara(1, ExtModemType::VaraFm, 1000, 0)]),
+            Ok(())
+        );
+        assert_eq!(
+            validate_ports(&[
+                vara(1, ExtModemType::VaraHf, 2300, 5),
+                vara(2, ExtModemType::VaraFm, 2300, 5),
+            ])
+            .unwrap_err(),
+            "Ports „ardop1“ und „ardop2“ nutzen dasselbe Modem (127.0.0.1:8300)"
         );
     }
 
