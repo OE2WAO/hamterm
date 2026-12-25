@@ -6,8 +6,8 @@
   import { connect, listStations, previewSsid, queryLog, type LogEntry, type SessionId, type SsidPreview, type Station } from "../lib/api";
   import { buildSuggestions, recentOutgoing, suggestPort, type CallSuggestion } from "../lib/callSuggest";
   import { activateWhenOpen, dialog, lastError, replaceSession, sessions, settings } from "../lib/stores";
-  import { errText } from "../lib/engineText";
-  import { firstHop } from "../lib/path";
+  import { engineText, errText } from "../lib/engineText";
+  import { firstHop, hasDigis } from "../lib/path";
 
   let {
     onconnected,
@@ -75,8 +75,11 @@
   let portId = $derived(
     gibtPort(portWahl) ? portWahl : gibtPort(portVorschlag) ? portVorschlag : (ports[0]?.id ?? null),
   );
-  // Externes Modem: keine Digipeater, das Feld „via“ entfällt.
-  let modemPort = $derived(ports.find((p) => p.id === portId)?.kind?.type === "external_modem");
+  // Externes Modem: im Pfad nur Knoten, keine Digipeater (wie die Engine).
+  let modemPort = $derived(ports.find((p) => p.id === portId && p.kind?.type === "external_modem"));
+  let digiFehler = $derived(
+    modemPort && hasDigis(pfad) ? engineText(`Port ${modemPort.name} ist ein Modemport: keine Digipeater möglich`, $t) : "",
+  );
   let remoteNorm = $derived(remote.trim().toUpperCase());
   let zuletzt = $derived(
     [...new Set($sessions.map((s) => s.remote))].slice(-6).reverse(),
@@ -156,12 +159,8 @@
   // Gespeicherter Pfad des Kontakts zur Gegenstelle (aus den Vorschlägen; änderbar, gilt nur für diese Verbindung).
   $effect(() => {
     const p = pfade[remoteNorm];
-    if (!$dialog.open || pfadFest || modemPort) return;
+    if (!$dialog.open || pfadFest) return;
     pfad = p ?? "";
-  });
-
-  $effect(() => {
-    if (modemPort && pfad) pfad = "";
   });
 
   let vorschlaege = $derived<CallSuggestion[]>(
@@ -215,12 +214,12 @@
 
   async function absenden(e: Event): Promise<void> {
     e.preventDefault();
-    if (laeuft || portId === null || profilId === null || !remoteNorm) return;
+    if (laeuft || portId === null || profilId === null || !remoteNorm || digiFehler) return;
     laeuft = true;
     fehler = "";
     try {
       const ersetzt = $dialog.replace;
-      const id = await connect(portId, profilId, remoteNorm, modemPort ? "" : pfad.trim());
+      const id = await connect(portId, profilId, remoteNorm, pfad.trim());
       // Der Tab entsteht aus `SessionOpened`; aktiv wird er über die Kennung. Aus einem
       // getrennten Tab heraus übernimmt die neue Verbindung dessen Verlauf.
       if (ersetzt !== undefined && $sessions.some((s) => s.id === ersetzt)) replaceSession(ersetzt, id);
@@ -334,13 +333,12 @@
         </div>
       {/if}
       <div class="row">
-        {#if !modemPort}
-          <label class="field">
-            <span>{$t("nc_via")}</span>
-            <input id="nc-via" type="text" class="mono" style="text-transform:uppercase" spellcheck="false" placeholder={$t("nc_via_ph")} title={$t("nc_via_hint")}
-              bind:value={pfad} oninput={() => (pfadFest = true)} />
-          </label>
-        {/if}
+        <label class="field">
+          <span>{$t("nc_via")}</span>
+          <input id="nc-via" type="text" class="mono" style="text-transform:uppercase" spellcheck="false"
+            placeholder={$t(modemPort ? "nc_via_modem" : "nc_via_ph")} title={$t(modemPort ? "nc_via_modem" : "nc_via_hint")}
+            bind:value={pfad} oninput={() => (pfadFest = true)} />
+        </label>
         <label class="field">
           <span>{$t("nc_port")}</span>
           <select id="nc-port" value={portId} onchange={(e) => (portWahl = Number(e.currentTarget.value))}>
@@ -350,7 +348,8 @@
           </select>
         </label>
       </div>
-      {#if !modemPort}<small class="path-hint" data-nc-path-hint>{$t("nc_via_hint")}</small>{/if}
+      <small class="path-hint" data-nc-path-hint>{$t(modemPort ? "nc_via_modem" : "nc_via_hint")}</small>
+      {#if digiFehler}<div class="banner-err" role="alert" data-nc-digis>{digiFehler}</div>{/if}
       {#if ports.length === 0 || profilId === null}
         <div class="ssid-hint"><Icon name="info" small /><span>{aktive.length === 0 ? (alle.length ? $t("nc_all_off") : $t("nc_no_port")) : $t("nc_no_profile_port")}</span></div>
       {:else}
@@ -361,7 +360,7 @@
       {#if fehler}<div class="banner-err" role="alert">{fehler}</div>{/if}
       <div style="display:flex;gap:8px;justify-content:flex-end">
         <button type="button" class="btn ghost" onclick={schliessen}>{$t("cancel")}</button>
-        <button type="submit" class="btn primary" disabled={laeuft || portId === null || profilId === null || !remoteNorm}>
+        <button type="submit" class="btn primary" disabled={laeuft || portId === null || profilId === null || !remoteNorm || !!digiFehler}>
           <Icon name="plug" small /><span>{$t("connect")}</span>
         </button>
       </div>

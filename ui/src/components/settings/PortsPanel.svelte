@@ -587,6 +587,8 @@
       if (!ganz(f.persist) || f.persist < 0 || f.persist > 255) return { key: "po_err_tnc" };
     }
     if (!ganz(f.paclen) || f.paclen < 1 || f.paclen > 256) return { key: "po_err_paclen" };
+    // Externes Modem: Die übrigen AX.25-Werte gelten dort nicht und sind ausgeblendet.
+    if (f.kind === "external_modem") return null;
     if (!ganz(f.maxframe) || f.maxframe < 1 || f.maxframe > 7) return { key: "po_err_maxframe" };
     if (!ganz(f.n2) || f.n2 < 1) return { key: "po_err_n2" };
     if (
@@ -808,13 +810,18 @@
       enabled: alterEintrag ? portOn(alterEintrag) : true,
       kind: artAusFormular(),
       link: {
+        // Externes Modem: nur Paclen zählt, der Rest bleibt auf den Voreinstellungen.
+        ...(f.kind === "external_modem"
+          ? STANDARD
+          : {
+              maxframe: f.maxframe as number,
+              n2: f.n2 as number,
+              t1_init_ms: f.t1 as number,
+              t1_min_ms: f.t1min as number,
+              t1_max_ms: f.t1max as number,
+              t3_ms: f.t3 as number,
+            }),
         paclen: f.paclen as number,
-        maxframe: f.maxframe as number,
-        n2: f.n2 as number,
-        t1_init_ms: f.t1 as number,
-        t1_min_ms: f.t1min as number,
-        t1_max_ms: f.t1max as number,
-        t3_ms: f.t3 as number,
         // Bei der Soundkarte ausgeblendet: die Baud des Modems (das Backend setzt sie ebenso),
         // keinen alten Wert (z. B. 9600 eines früheren KISS-Ports) behalten.
         radio_baud: istTon(f.kind) ? (f.mdBaud as number) : f.radioBaud,
@@ -1756,24 +1763,26 @@
       <label class="field"
         ><span>{$t("po_paclen")}</span><input type="number" id="p-paclen" class="mono" bind:value={f.paclen} /></label
       >
-      <label class="field"
-        ><span>{$t("po_maxframe")}</span><input type="number" id="p-maxframe" class="mono" bind:value={f.maxframe} /></label
-      >
-      <label class="field"
-        ><span>{$t("po_n2")}</span><input type="number" id="p-n2" class="mono" bind:value={f.n2} /></label
-      >
-      <label class="field"
-        ><span>{$t("po_t1")}</span><input type="number" id="p-t1" class="mono" bind:value={f.t1} /></label
-      >
-      <label class="field"
-        ><span>{$t("po_t1min")}</span><input type="number" id="p-t1min" class="mono" bind:value={f.t1min} /></label
-      >
-      <label class="field"
-        ><span>{$t("po_t1max")}</span><input type="number" id="p-t1max" class="mono" bind:value={f.t1max} /></label
-      >
-      <label class="field"
-        ><span>{$t("po_t3")}</span><input type="number" id="p-t3" class="mono" bind:value={f.t3} /></label
-      >
+      {#if f.kind !== "external_modem"}
+        <label class="field"
+          ><span>{$t("po_maxframe")}</span><input type="number" id="p-maxframe" class="mono" bind:value={f.maxframe} /></label
+        >
+        <label class="field"
+          ><span>{$t("po_n2")}</span><input type="number" id="p-n2" class="mono" bind:value={f.n2} /></label
+        >
+        <label class="field"
+          ><span>{$t("po_t1")}</span><input type="number" id="p-t1" class="mono" bind:value={f.t1} /></label
+        >
+        <label class="field"
+          ><span>{$t("po_t1min")}</span><input type="number" id="p-t1min" class="mono" bind:value={f.t1min} /></label
+        >
+        <label class="field"
+          ><span>{$t("po_t1max")}</span><input type="number" id="p-t1max" class="mono" bind:value={f.t1max} /></label
+        >
+        <label class="field"
+          ><span>{$t("po_t3")}</span><input type="number" id="p-t3" class="mono" bind:value={f.t3} /></label
+        >
+      {/if}
     </div>
     <div class="actions" style="margin-top:12px">
       <button type="button" class="btn sm" onclick={standardwerte}>{$t("po_defaults")}</button>

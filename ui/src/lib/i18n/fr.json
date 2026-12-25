@@ -2011,5 +2011,7 @@
   "info_em_bytes": "{n} octets",
   "bc_port_invalid": "{name} (port modem)",
   "bc_port_modem": "« {name} » est un port modem : aucune balise n'y est possible. Choisissez un autre port.",
-  "aps_port_modem": "« {port} » est un port modem et ne peut ni recevoir ni envoyer d'APRS – décochez la case."
+  "aps_port_modem": "« {port} » est un port modem et ne peut ni recevoir ni envoyer d'APRS – décochez la case.",
+  "nc_via_modem": "nœuds seulement (C …), pas de digipeater",
+  "xfer_img_est_size": "env. {kb} Ko"
 }

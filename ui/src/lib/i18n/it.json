@@ -2011,5 +2011,7 @@
   "info_em_bytes": "{n} byte",
   "bc_port_invalid": "{name} (porta modem)",
   "bc_port_modem": "“{name}” è una porta modem: lì non è possibile alcun beacon. Scegliere un'altra porta.",
-  "aps_port_modem": "“{port}” è una porta modem e non può né ricevere né inviare APRS – togliere il segno di spunta."
+  "aps_port_modem": "“{port}” è una porta modem e non può né ricevere né inviare APRS – togliere il segno di spunta.",
+  "nc_via_modem": "solo nodi (C …), nessun digipeater",
+  "xfer_img_est_size": "circa {kb} KB"
 }

@@ -29,7 +29,7 @@ import Composer from "./Composer.svelte";
 import { open } from "@tauri-apps/plugin-dialog";
 import { fileInfo, pasteClipboardImage, prepareImage, savePastedImage, sendFile, type TransferInfo } from "../lib/api";
 import { setLang } from "../lib/i18n";
-import { applyEvent, resetTerminal, type Session } from "../lib/stores";
+import { applyEvent, resetTerminal, settings, type Session } from "../lib/stores";
 
 const sitzung = (state: Session["state"] = "Connected"): Session => ({
   id: 3,
@@ -589,6 +589,35 @@ describe("Bild aus der Zwischenablage", () => {
     await warten();
     expect(document.querySelector(".xfer-dialog")?.textContent).toContain("Bildformat nicht unterstützt");
     expect(fileInfo).not.toHaveBeenCalled();
+    unmount(app);
+  });
+});
+
+describe("TransferDialog: externes Modem", () => {
+  const est = (t: HTMLElement) => t.querySelector('[data-testid="xf-img-est"]')?.textContent?.trim() ?? "";
+  const mitModem = () =>
+    settings.set({
+      ports: [{ id: 1, name: "KW", kind: { type: "external_modem", modem: "ardop", host: "127.0.0.1", port: 8515 }, link: { radio_baud: 1200 } }],
+      ui: { lang: "de" },
+    } as never);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    setLang("de");
+    resetTerminal();
+    mitModem();
+    document.body.innerHTML = "";
+    vi.mocked(open).mockReset();
+    vi.mocked(fileInfo).mockReset();
+    vi.mocked(prepareImage).mockReset().mockResolvedValue({ path: "C:/tmp/foto-640.jpg", bytes: 12288, width: 640, height: 480 });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("ohne Messwerte nur die Größe, keine Dauer", async () => {
+    const { target, app } = einhaengen();
+    await datei(target, "foto.jpg", 500000, false);
+    await vi.advanceTimersByTimeAsync(300);
+    await warten();
+    expect(est(target)).toBe("ca. 12 KB");
     unmount(app);
   });
 });

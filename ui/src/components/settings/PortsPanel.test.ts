@@ -1786,6 +1786,37 @@ describe("PortsPanel: externes Modem", () => {
     unmount(c);
   });
 
+  // Fälle wie in `launch.rs` (`args_are_split_and_port_replaced`, `args_edge_cases`): [Argumente, Port, Anzeige].
+  it.each([
+    ['{port} "USB Audio" plughw:1,0', "8515", 'p 8515 "USB Audio" plughw:1,0'],
+    ["  ", "1", "p"],
+    ['a ""  b', "1", 'p a "" b'],
+    [String.raw`--p="tcp {port}"x C:\a\b.exe`, "7", String.raw`p "--p=tcp 7x" C:\a\b.exe`],
+    ['a "b c  d', "1", 'p a "b c  d"'],
+  ])("Befehlszeile wie expand_args: %s", async (args, port, anzeige) => {
+    const c = await neu();
+    tippen(ziel, "p-em-program", "p");
+    tippen(ziel, "p-em-args", args);
+    tippen(ziel, "p-em-port", port);
+    await tick();
+    expect(feld("p-em-cmdline").value).toBe(anzeige);
+    unmount(c);
+  });
+
+  it("Erweitert: beim Modemport nur Paclen", async () => {
+    const c = await neu();
+    const felder = ["p-maxframe", "p-n2", "p-t1", "p-t1min", "p-t1max", "p-t3"];
+    expect(felder.filter((i) => feld(i) !== null)).toEqual([]);
+    tippen(ziel, "p-paclen", "128");
+    absenden(ziel);
+    await warten();
+    expect(gespeichert()[0].link).toEqual({ ...LINK, paclen: 128 });
+    waehlen("p-kind", "axudp");
+    await warten();
+    expect(felder.filter((i) => feld(i) === null)).toEqual([]);
+    unmount(c);
+  });
+
   it("Laden eines gespeicherten Modemports füllt alle Felder", async () => {
     mitPorts(modem(1, {
       host: "192.168.0.5", port: 8600, bandwidth: 2000, attempts: 9, listen: true, ptt: "civ", ptt_device: "COM5",

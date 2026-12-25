@@ -2011,5 +2011,7 @@
   "info_em_bytes": "{n} bytes",
   "bc_port_invalid": "{name} (modem port)",
   "bc_port_modem": "“{name}” is a modem port: no beacon is possible there. Please choose another port.",
-  "aps_port_modem": "“{port}” is a modem port and can neither receive nor send APRS – please remove the check mark."
+  "aps_port_modem": "“{port}” is a modem port and can neither receive nor send APRS – please remove the check mark.",
+  "nc_via_modem": "nodes only (C …), no digipeaters",
+  "xfer_img_est_size": "approx. {kb} KB"
 }

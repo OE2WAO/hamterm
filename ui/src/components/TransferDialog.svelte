@@ -102,12 +102,17 @@
     const bytes = unveraendert ? datei?.size : bild?.bytes;
     if (bytes == null) return null;
     const live = $sessions.find((x) => x.id === session.id) ?? session;
-    const baud = $settings?.ports.find((p) => p.id === live.port)?.link.radio_baud;
+    const port = $settings?.ports.find((p) => p.id === live.port);
+    const baud = port?.link.radio_baud;
     const r = linkRate(live.stats, baud, live.via?.length ?? 0, wahl === "hamterm");
     const d = durationParts(bytes, r.rate);
     return {
       kb: Math.max(1, Math.round(bytes / 1024)),
-      dur: fill($t(d.unit === "s" ? "xfer_img_dur_s" : "xfer_img_dur_min"), { n: String(d.n) }),
+      // Externes Modem: Die Funk-Datenrate des Ports sagt nichts aus; ohne Messwerte keine Dauer.
+      dur:
+        !r.measured && port?.kind?.type === "external_modem"
+          ? ""
+          : fill($t(d.unit === "s" ? "xfer_img_dur_s" : "xfer_img_dur_min"), { n: String(d.n) }),
       measured: r.measured,
       baud: r.baud,
     };
@@ -266,6 +271,8 @@
         <small class="xf-img-est" data-testid="xf-img-est" aria-live="polite">
           {#if bereitet || !schaetzung}
             {$t("xfer_img_preparing")}
+          {:else if !schaetzung.dur}
+            {fill($t("xfer_img_est_size"), { kb: String(schaetzung.kb) })}
           {:else}
             {fill($t("xfer_img_est"), { kb: String(schaetzung.kb), dur: schaetzung.dur })}
             {#if !schaetzung.measured}{fill($t("xfer_img_est_guess"), { baud: String(schaetzung.baud) })}{/if}

@@ -578,35 +578,52 @@ describe("NewConnectionDialog: externes Modem", () => {
     vi.mocked(queryLog).mockResolvedValue([]);
   });
 
-  it("blendet „via“ aus, leert es und verbindet ohne Pfad", async () => {
-    dialog.set({ open: true, remote: "N1CALL", path: "V OE3XLR" });
+  const oeffne = async (path: string, port?: number) => {
+    dialog.set({ open: true, remote: "N1CALL", path, port });
     const target = document.body.appendChild(document.createElement("div"));
     const app = mount(NewConnectionDialog, { target });
     await warten();
-    const port = () => target.querySelector("#nc-port") as HTMLSelectElement;
-    expect((target.querySelector("#nc-via") as HTMLInputElement).value).toBe("V OE3XLR");
-    port().value = "2";
-    port().dispatchEvent(new Event("change", { bubbles: true }));
+    return { target, app };
+  };
+  const q = <T extends HTMLElement>(t: HTMLElement, s: string) => t.querySelector(s) as T;
+  const portWahl = async (t: HTMLElement, v: string) => {
+    const el = q<HTMLSelectElement>(t, "#nc-port");
+    el.value = v;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
     await warten();
-    expect(target.querySelector("#nc-via")).toBeNull();
-    expect(target.querySelector("[data-nc-path-hint]")).toBeNull();
+  };
+  const knopf = (t: HTMLElement) => q<HTMLButtonElement>(t, "button[type='submit']");
+
+  it("gespeicherter Knotenpfad bleibt auf dem Modemport und wird übergeben", async () => {
+    const { target, app } = await oeffne("OE3XNR");
+    expect(q<HTMLInputElement>(target, "#nc-via").placeholder).toBe("V DB0ABC, OE2XGR");
+    await portWahl(target, "2");
+    const via = q<HTMLInputElement>(target, "#nc-via");
+    expect(via.value).toBe("OE3XNR");
+    expect(via.placeholder).toBe("nur Knoten (C …), keine Digipeater");
+    expect(q(target, "[data-nc-path-hint]").textContent).toBe("nur Knoten (C …), keine Digipeater");
+    expect(previewSsid).toHaveBeenLastCalledWith("OE3XNR", 1);
     abschicken(target);
     await warten();
-    expect(connect).toHaveBeenCalledWith(2, 1, "N1CALL", "");
+    expect(connect).toHaveBeenCalledWith(2, 1, "N1CALL", "OE3XNR");
     unmount(app);
   });
 
-  it("zurück auf AX.25 ist das Feld wieder da und leer", async () => {
-    dialog.set({ open: true, remote: "N1CALL", path: "V OE3XLR", port: 2 });
-    const target = document.body.appendChild(document.createElement("div"));
-    const app = mount(NewConnectionDialog, { target });
+  it("Digipeater auf dem Modemport: Meldung wie die Engine, kein Verbinden", async () => {
+    const { target, app } = await oeffne("V OE3XLR, OE3XNR", 2);
+    expect(q(target, "[data-nc-digis]").textContent).toBe("Port KW ist ein Modemport: keine Digipeater möglich");
+    expect(knopf(target).disabled).toBe(true);
+    abschicken(target);
     await warten();
-    expect(target.querySelector("#nc-via")).toBeNull();
-    const port = target.querySelector("#nc-port") as HTMLSelectElement;
-    port.value = "4";
-    port.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(connect).not.toHaveBeenCalled();
+    setLang("en");
     await warten();
-    expect((target.querySelector("#nc-via") as HTMLInputElement).value).toBe("");
+    expect(q(target, "[data-nc-digis]").textContent).toBe("Port KW is a modem port: digipeaters are not possible");
+    setLang("de");
+    // Auf AX.25 ist derselbe Pfad erlaubt.
+    await portWahl(target, "4");
+    expect(q(target, "[data-nc-digis]")).toBeNull();
+    expect(knopf(target).disabled).toBe(false);
     unmount(app);
   });
 });

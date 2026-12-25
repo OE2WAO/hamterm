@@ -144,6 +144,7 @@ describe("Bake: kein Modemport", () => {
     await warten(200);
     expect([...ziel.querySelector<HTMLSelectElement>("#bc-port")!.options].map((o) => o.text)).toEqual(["Funk"]);
     expect(ziel.querySelector("[data-hint='bc-port-modem']")).toBeNull();
+    expect(ziel.querySelector<HTMLSelectElement>("#bc-from")!.disabled).toBe(false);
     unmount(app);
   });
 
@@ -155,6 +156,7 @@ describe("Bake: kein Modemport", () => {
     expect(sel.selectedOptions[0].disabled).toBe(true);
     expect(sel.selectedOptions[0].textContent).toContain("Modemport");
     expect(ziel.querySelector("[data-hint='bc-port-modem']")?.textContent).toContain("KW");
+    expect(ziel.querySelector<HTMLSelectElement>("#bc-from")!.disabled).toBe(true);
     expect(ziel.querySelector<HTMLButtonElement>("[data-action='beacon-once']")!.disabled).toBe(true);
     expect(ziel.querySelector<HTMLButtonElement>("[data-action='beacon-repeat']")!.disabled).toBe(true);
     unmount(app);

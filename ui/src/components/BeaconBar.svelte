@@ -114,6 +114,7 @@
       <label
         ><span>{$t("bc_from")}</span><select
           id="bc-from"
+          disabled={!!modemPort}
           value={von?.key}
           onchange={(e) => {
             const a = absender.find((x) => x.key === e.currentTarget.value);

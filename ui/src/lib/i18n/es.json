@@ -2011,5 +2011,7 @@
   "info_em_bytes": "{n} bytes",
   "bc_port_invalid": "{name} (puerto de módem)",
   "bc_port_modem": "«{name}» es un puerto de módem: allí no se puede enviar ninguna baliza. Elija otro puerto.",
-  "aps_port_modem": "«{port}» es un puerto de módem y no puede recibir ni enviar APRS: quite la marca."
+  "aps_port_modem": "«{port}» es un puerto de módem y no puede recibir ni enviar APRS: quite la marca.",
+  "nc_via_modem": "solo nodos (C …), sin digipeaters",
+  "xfer_img_est_size": "aprox. {kb} KB"
 }
