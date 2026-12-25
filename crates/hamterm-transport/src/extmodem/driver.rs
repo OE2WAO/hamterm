@@ -353,10 +353,15 @@ impl Driver {
             // Die Enkel haben dieselbe Frist, auch wenn das Kind schon weg ist.
             #[cfg(unix)]
             if let Some(pgid) = group {
-                while Instant::now() < deadline && signal_group(pgid, "0") {
+                let mut alive = signal_group(pgid, "0");
+                while alive && Instant::now() < deadline {
                     tokio::time::sleep(Duration::from_millis(50)).await;
+                    alive = signal_group(pgid, "0");
                 }
-                signal_group(pgid, "KILL");
+                // Nie an eine leere Gruppe: Die Nummer kann neu vergeben sein.
+                if alive || !ended {
+                    signal_group(pgid, "KILL");
+                }
             }
             if !ended {
                 let _ = child.kill().await;

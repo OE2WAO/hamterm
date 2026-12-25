@@ -84,7 +84,8 @@ struct GroupGuard(Option<u32>);
 #[cfg(unix)]
 impl Drop for GroupGuard {
     fn drop(&mut self) {
-        if let Some(pgid) = self.0 {
+        // Nie an eine leere Gruppe: Die Nummer kann neu vergeben sein.
+        if let Some(pgid) = self.0.filter(|&pgid| signal_group(pgid, "0")) {
             signal_group(pgid, "KILL");
         }
     }
@@ -361,8 +362,18 @@ mod tests {
         ensure_running(&cfg(port, "sh", &args), Duration::from_millis(500))
             .await
             .unwrap_err();
-        let pid = std::fs::read_to_string(&marker).unwrap().trim().to_string();
+        // Auf langsamen Rechnern steht die Nummer erst später in der Datei.
+        let pid = timeout(Duration::from_secs(3), async {
+            loop {
+                match std::fs::read_to_string(&marker) {
+                    Ok(s) if s.ends_with('\n') => break s.trim().to_string(),
+                    _ => tokio::time::sleep(Duration::from_millis(20)).await,
+                }
+            }
+        })
+        .await;
         let _ = std::fs::remove_file(&marker);
+        let pid = pid.expect("Enkel hat seine Nummer nicht geschrieben");
         timeout(Duration::from_secs(3), async {
             while std::process::Command::new("kill")
                 .args(["-0", &pid])

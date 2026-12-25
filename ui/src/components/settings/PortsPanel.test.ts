@@ -1867,6 +1867,26 @@ describe("PortsPanel: externes Modem", () => {
     unmount(c);
   });
 
+  it("Platzhalter und Beschreibung für Programm und Argumente je Modemtyp", async () => {
+    const c = await neu();
+    const stand = () => [feld("p-em-program").placeholder, feld("p-em-args").placeholder];
+    const texte = () => ["p-em-program", "p-em-args"].map((id) => feld(id).parentElement!.querySelector("small")!.textContent);
+    expect(stand()).toEqual(["ardopcf", "{port} 0 0"]);
+    expect(texte().join(" ")).toContain("ardopcf");
+    for (const [m, programm] of [
+      ["vara_hf", "VARA.exe"],
+      ["vara_fm", "VARAFM.exe"],
+    ]) {
+      await typ(m);
+      expect(stand()).toEqual([programm, ""]);
+      expect(texte().join(" ")).not.toContain("ardopcf");
+      expect(texte().join(" ")).toContain("wine");
+    }
+    await typ("ardop");
+    expect(stand()).toEqual(["ardopcf", "{port} 0 0"]);
+    unmount(c);
+  });
+
   it("Befehlszeile zeigt Programm und Argumente mit eingesetztem Port", async () => {
     const c = await neu();
     expect(feld("p-em-cmdline")).toBeNull();

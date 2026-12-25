@@ -82,6 +82,12 @@
     vara_hf: EM_VARA_HF,
     vara_fm: EM_VARA_HF,
   };
+  // Platzhalter für Programm und Argumente; VARA startet ohne Argumente.
+  const EM_PROGRAMM: Record<ExtModemType, { programm: string; argumente: string }> = {
+    ardop: { programm: "ardopcf", argumente: "{port} 0 0" },
+    vara_hf: { programm: "VARA.exe", argumente: "" },
+    vara_fm: { programm: "VARAFM.exe", argumente: "" },
+  };
   const EM_VERSUCHE_MIN = 2;
   const EM_VERSUCHE_MAX = 15;
   const EM_VERSUCHE = 5;
@@ -1655,22 +1661,22 @@
           type="text"
           id="p-em-program"
           class="mono"
-          placeholder="ardopcf"
+          placeholder={EM_PROGRAMM[f.emModem].programm}
           autocomplete="off"
           spellcheck="false"
           bind:value={f.emProgram}
-        /><small>{$t("po_em_program_d")}</small></label
+        /><small>{$t(f.emModem === "ardop" ? "po_em_program_d" : "po_em_program_d_vara")}</small></label
       >
       <label class="field full"
         ><span>{$t("po_em_args")}</span><input
           type="text"
           id="p-em-args"
           class="mono"
-          placeholder={"{port} 0 0"}
+          placeholder={EM_PROGRAMM[f.emModem].argumente}
           autocomplete="off"
           spellcheck="false"
           bind:value={f.emArgs}
-        /><small>{$t("po_em_args_d")}</small></label
+        /><small>{$t(f.emModem === "ardop" ? "po_em_args_d" : "po_em_args_d_vara")}</small></label
       >
       {#if befehlszeile}
         <label class="field full"

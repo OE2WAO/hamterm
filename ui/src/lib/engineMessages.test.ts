@@ -118,6 +118,10 @@ describe("Meldungen externer Modems", () => {
     "Port „KW“: Modemprogramm aus der Sicherung nicht übernommen – bitte unter PORTS prüfen und neu eintragen",
     "Trennen wartet, bis das Modem die Daten gesendet hat (bis 120 s ohne Fortschritt; erneut Trennen = sofort)",
     "Modem sendet seit 120 s nichts mehr – Verbindung wird getrennt",
+    "VARA lehnt „BW2300“ ab",
+    "VARA nimmt nur ein Rufzeichen an: N0CALL-7 nicht angemeldet",
+    "VARA findet die Soundkarte nicht",
+    "Zeile vom Modem zu lang – verworfen",
   ];
 
   it.each(["en", "it", "es", "fr"] as const)("alle übersetzt (%s)", (l) => {
@@ -128,6 +132,21 @@ describe("Meldungen externer Modems", () => {
       return u === m || /\b(Modemprogramm|Verbindung|verworfen|Rufzeichen|Auftrag|Zustand|fehlgeschlagen)\b/.test(u);
     });
     expect(offen).toEqual([]);
+    setLang("de");
+  });
+
+  it.each(["en", "it", "es", "fr"] as const)("VARA-Meldungen auch innerhalb von „Modem …“ übersetzt (%s)", (l) => {
+    setLang(l);
+    const innen = meldungen.filter((m) => m.startsWith("VARA ") || m.startsWith("Zeile "));
+    expect(innen).toHaveLength(4);
+    for (const m of innen) {
+      const allein = engineText(m, get(t));
+      expect(allein).not.toBe(m);
+      for (const rahmen of ["Modem: ", "Modem meldet Fehler: "]) {
+        const u = engineText(rahmen + m, get(t));
+        expect(u.endsWith(allein), u).toBe(true);
+      }
+    }
     setLang("de");
   });
 });
