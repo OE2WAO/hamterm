@@ -1,0 +1,62 @@
+//! Externe Modems (ARDOP, VARA), die als eigenes TNC-Programm über TCP
+//! laufen. Hier nur die gemeinsamen Typen; die Protokolle sind ohne I/O.
+
+pub mod ardop;
+
+/// Befehlsport von ARDOP (Datenport = Befehlsport + 1).
+pub const ARDOP_DEFAULT_PORT: u16 = 8515;
+/// Bandbreiten von ARDOP in Hz.
+pub const ARDOP_BANDWIDTHS: [u32; 4] = [200, 500, 1000, 2000];
+/// Kleinste Zahl der Verbindungsversuche.
+pub const ARDOP_ATTEMPTS_MIN: u8 = 2;
+/// Größte Zahl der Verbindungsversuche.
+pub const ARDOP_ATTEMPTS_MAX: u8 = 15;
+
+/// Art des externen Modems.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+pub enum ExtModemType {
+    Ardop,
+    VaraHf,
+    VaraFm,
+}
+
+/// Auftrag an das Modem.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExtModemCmd {
+    Connect {
+        local: String,
+        remote: String,
+    },
+    Disconnect,
+    Abort,
+    Data(Vec<u8>),
+    /// Eingehende Rufe annehmen.
+    Listen(bool),
+}
+
+/// Meldung des Modems.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExtModemEvent {
+    Connected {
+        remote: String,
+        bandwidth: Option<u32>,
+    },
+    /// Gerufenes eigenes Rufzeichen eines eingehenden Rufs.
+    Target(String),
+    Disconnected,
+    Data(Vec<u8>),
+    /// Noch nicht gesendete Bytes im Modem.
+    Buffer(usize),
+    Ptt(bool),
+    Busy(bool),
+    Pending,
+    CancelPending,
+    NewState(String),
+    Fault(String),
+    /// IDF-Rahmen (Kennungsaussendung).
+    Id(Vec<u8>),
+    /// Unbekannte Zeile bzw. Hinweis für die Debug-Ansicht.
+    Info(String),
+}
