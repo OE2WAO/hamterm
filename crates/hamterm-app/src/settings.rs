@@ -1186,12 +1186,13 @@ pub fn validate_ports(ports: &[PortSettings]) -> Result<(), String> {
             ));
         }
         for q in &ports[..i] {
-            if let Some((host, port)) = same_modem(q, p) {
-                return Err(format!(
-                    "Ports „{}“ und „{}“ nutzen dasselbe Modem ({host}:{port})",
-                    shown(q),
-                    shown(p)
-                ));
+            if let Some((host, port, same)) = same_modem(q, p) {
+                let (a, b) = (shown(q), shown(p));
+                return Err(if same {
+                    format!("Ports „{a}“ und „{b}“ nutzen dasselbe Modem ({host}:{port})")
+                } else {
+                    format!("Ports „{a}“ und „{b}“: Datenport überschneidet sich ({host}:{port})")
+                });
             }
             if let Some(why) = clash(q, p) {
                 return Err(format!("Ports „{}“ und „{}“: {why}", shown(q), shown(p)));
@@ -1235,8 +1236,10 @@ fn check_ptt(ptt: PttKind, device: &str, gpio: u8, name: &str) -> Result<(), Str
     Ok(())
 }
 
-/// Adresse, wenn zwei eingeschaltete Modemports dasselbe Modem bedienen.
-fn same_modem<'a>(q: &PortSettings, p: &'a PortSettings) -> Option<(&'a str, u16)> {
+/// Adresse (von `p`), wenn zwei eingeschaltete Modemports sich in die Quere
+/// kommen: gleicher Befehlsport (`true`) oder Befehlsport des einen gleich
+/// Datenport (Befehlsport + 1) des anderen.
+fn same_modem<'a>(q: &PortSettings, p: &'a PortSettings) -> Option<(&'a str, u16, bool)> {
     if !q.enabled || !p.enabled || q.id == p.id {
         return None;
     }
@@ -1248,7 +1251,7 @@ fn same_modem<'a>(q: &PortSettings, p: &'a PortSettings) -> Option<(&'a str, u16
             PortKind::ExternalModem {
                 host: h2, port: p2, ..
             },
-        ) if same_host(h1, h2) && p1 == p2 => Some((h2.trim(), *p2)),
+        ) if same_host(h1, h2) && p1.abs_diff(*p2) <= 1 => Some((h2.trim(), *p2, p1 == p2)),
         _ => None,
     }
 }
@@ -3922,6 +3925,22 @@ paclen = 128
         b.enabled = false;
         assert_eq!(validate_ports(&[a.clone(), b]), Ok(()));
         assert_eq!(validate_ports(&[a, ext_modem(2, 8525)]), Ok(()));
+    }
+
+    #[test]
+    fn ext_modem_overlapping_data_port_clashes() {
+        for (first, second) in [(8515, 8516), (8516, 8515)] {
+            assert_eq!(
+                validate_ports(&[ext_modem(1, first), ext_modem(2, second)]).unwrap_err(),
+                format!(
+                    "Ports „ardop1“ und „ardop2“: Datenport überschneidet sich (127.0.0.1:{second})"
+                )
+            );
+        }
+        assert_eq!(
+            validate_ports(&[ext_modem(1, 8515), ext_modem(2, 8517)]),
+            Ok(())
+        );
     }
 
     #[test]

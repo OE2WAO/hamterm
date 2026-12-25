@@ -137,6 +137,7 @@ pub async fn spawn_ext_modem_with(
         queue: VecDeque::new(),
         ptt: None,
         lost_session: false,
+        session: 0,
         child: None,
         started: false,
         was_up: false,
@@ -164,6 +165,8 @@ struct Driver {
     ptt: Option<Box<dyn Ptt>>,
     /// Eine Verbindung ging verloren: vor der nächsten Init-Folge `ABORT`.
     lost_session: bool,
+    /// Nummer der letzten Verbindung; zählt über Neuverbindungen weiter.
+    session: u64,
     /// Selbst gestartetes Modemprogramm.
     child: Option<Child>,
     /// hamterm hat das Programm schon einmal gestartet.
@@ -188,8 +191,8 @@ struct Link {
     peer: String,
     /// `Connect` hat `MYCALL` überschrieben.
     mycall_changed: bool,
-    /// Verworfene Daten ohne Verbindung sind schon gemeldet.
-    data_dropped: bool,
+    /// Zuletzt gemeldete beendete Verbindung, deren Daten verworfen wurden.
+    stale_reported: Option<u64>,
     /// Das Modem sendet (laut `PTT`) und hamterm hat getastet bzw. meldet es.
     transmitting: bool,
     /// Ende der Höchstsendezeit.
@@ -287,6 +290,14 @@ impl Driver {
             let text = format!("Port {} ohne Datenport", self.cfg.port);
             return self.fail(text).await;
         };
+        let surplus = ardop::dropped_aux_calls(&self.cfg.calls);
+        if !surplus.is_empty() {
+            let text = format!(
+                "Weitere Rufzeichen nicht beim Modem angemeldet: {}",
+                surplus.join(", ")
+            );
+            self.event(ExtModemEvent::Info(text));
+        }
         let mut delay = self.timing.reconnect_min;
         let mut last_ptt_error = None;
         loop {
@@ -585,11 +596,11 @@ impl Driver {
 
     fn command(&mut self, link: &mut Link, cmd: ExtModemCmd) {
         match &cmd {
-            ExtModemCmd::Data(bytes) => {
-                if !link.connected {
-                    if !std::mem::replace(&mut link.data_dropped, true) {
+            ExtModemCmd::Data { session, bytes } => {
+                if !link.connected || *session != self.session {
+                    if link.stale_reported.replace(*session) != Some(*session) {
                         self.event(ExtModemEvent::Info(
-                            "Daten ohne Verbindung verworfen".into(),
+                            "Daten einer beendeten Verbindung verworfen".into(),
                         ));
                     }
                     return;
@@ -631,18 +642,25 @@ impl Driver {
     }
 
     /// `Err`: Die PTT lässt sich nicht schalten; die Verbindung endet.
-    fn modem_event(&mut self, link: &mut Link, event: ExtModemEvent) -> Result<(), String> {
-        match &event {
-            ExtModemEvent::Connected { remote, .. } => {
+    fn modem_event(&mut self, link: &mut Link, mut event: ExtModemEvent) -> Result<(), String> {
+        match &mut event {
+            ExtModemEvent::Connected {
+                remote, session, ..
+            } => {
                 // Andere Gegenstelle ohne `DISCONNECTED`: Die alte Sitzung
                 // ist zu Ende; nichts von ihr darf an die neue gehen.
-                if link.connected && !link.peer.eq_ignore_ascii_case(remote) {
+                let same = link.connected && link.peer.eq_ignore_ascii_case(remote);
+                if link.connected && !same {
                     self.event(ExtModemEvent::Disconnected);
                     self.disconnected(link);
                 }
+                // Eine wiederholte Meldung ist keine neue Verbindung.
+                if !same {
+                    self.session += 1;
+                }
+                *session = self.session;
                 link.peer = remote.clone();
                 link.connected = true;
-                link.data_dropped = false;
             }
             ExtModemEvent::Disconnected => self.disconnected(link),
             ExtModemEvent::Ptt(on) => self.ptt_request(link, *on)?,
@@ -660,15 +678,6 @@ impl Driver {
         }
         if was_connected || link.mycall_changed {
             self.restore_mycall(link);
-        }
-        if was_connected {
-            // Schon wartende Daten gehören noch zur alten Verbindung.
-            for _ in 0..self.cmds.len() {
-                let Ok(cmd) = self.cmds.try_recv() else { break };
-                if !matches!(cmd, ExtModemCmd::Data(_)) {
-                    self.command(link, cmd);
-                }
-            }
         }
     }
 
@@ -908,7 +917,8 @@ mod tests {
             next(&mut h).await,
             modem(ExtModemEvent::Connected {
                 remote: "N0BOX".into(),
-                bandwidth: Some(500)
+                bandwidth: Some(500),
+                session: 1
             })
         );
         c.data.write_all(b"\0\x05ARQhi").await.unwrap();
@@ -916,9 +926,12 @@ mod tests {
             next(&mut h).await,
             modem(ExtModemEvent::Data(b"hi".to_vec()))
         );
-        h.tx.send(ExtModemCmd::Data(b"hallo".to_vec()))
-            .await
-            .unwrap();
+        h.tx.send(ExtModemCmd::Data {
+            session: 1,
+            bytes: b"hallo".to_vec(),
+        })
+        .await
+        .unwrap();
         let mut buf = [0u8; 7];
         timeout(WAIT, c.data.read_exact(&mut buf))
             .await
@@ -1074,7 +1087,12 @@ mod tests {
         let tx = h.tx.clone();
         tokio::spawn(async move {
             for _ in 0..BLOCKS {
-                tx.send(ExtModemCmd::Data(vec![7; BLOCK])).await.unwrap();
+                tx.send(ExtModemCmd::Data {
+                    session: 1,
+                    bytes: vec![7; BLOCK],
+                })
+                .await
+                .unwrap();
             }
         });
         let mut buf = vec![0u8; BLOCKS * (BLOCK + 2)];
@@ -1110,9 +1128,16 @@ mod tests {
         });
         for _ in 0..3 {
             let tx = h.tx.clone();
-            tokio::spawn(
-                async move { while tx.send(ExtModemCmd::Data(vec![7; 16])).await.is_ok() {} },
-            );
+            tokio::spawn(async move {
+                while tx
+                    .send(ExtModemCmd::Data {
+                        session: 1,
+                        bytes: vec![7; 16],
+                    })
+                    .await
+                    .is_ok()
+                {}
+            });
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
         c.ctrl.write_all(b"PTT FALSE\r").await.unwrap();
@@ -1132,10 +1157,16 @@ mod tests {
     /// Datenport nie liest.
     async fn flood(h: &ExtModemHandle, blocks: usize) {
         for _ in 0..blocks {
-            timeout(WAIT, h.tx.send(ExtModemCmd::Data(vec![7; 60_000])))
-                .await
-                .expect("Aufträge werden nicht mehr angenommen")
-                .unwrap();
+            timeout(
+                WAIT,
+                h.tx.send(ExtModemCmd::Data {
+                    session: 1,
+                    bytes: vec![7; 60_000],
+                }),
+            )
+            .await
+            .expect("Aufträge werden nicht mehr angenommen")
+            .unwrap();
         }
     }
 
@@ -1210,7 +1241,12 @@ mod tests {
         assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
         c.send("CONNECTED N0OTHR 500\r").await;
         next(&mut h).await;
-        h.tx.send(ExtModemCmd::Data(b"neu".to_vec())).await.unwrap();
+        h.tx.send(ExtModemCmd::Data {
+            session: 2,
+            bytes: b"neu".to_vec(),
+        })
+        .await
+        .unwrap();
         let mut old = 0;
         loop {
             let len = timeout(WAIT, c.data.read_u16())
@@ -1264,10 +1300,16 @@ mod tests {
             next(&mut h).await,
             modem(ExtModemEvent::Connected {
                 remote: "N0OTHR".into(),
-                bandwidth: Some(500)
+                bandwidth: Some(500),
+                session: 2
             })
         );
-        h.tx.send(ExtModemCmd::Data(b"neu".to_vec())).await.unwrap();
+        h.tx.send(ExtModemCmd::Data {
+            session: 2,
+            bytes: b"neu".to_vec(),
+        })
+        .await
+        .unwrap();
         assert!(
             old_frames(&mut c).await < BLOCKS,
             "alle alten Daten gingen noch hinaus"
@@ -1282,28 +1324,100 @@ mod tests {
         flood(&h, BLOCKS).await;
         // `connected` prüft, dass als Nächstes wieder `Connected` kommt.
         connected(&mut c, &mut h).await;
-        h.tx.send(ExtModemCmd::Data(b"neu".to_vec())).await.unwrap();
+        h.tx.send(ExtModemCmd::Data {
+            session: 1,
+            bytes: b"neu".to_vec(),
+        })
+        .await
+        .unwrap();
         assert_eq!(old_frames(&mut c).await, BLOCKS);
         h.tx.send(ExtModemCmd::Listen(true)).await.unwrap();
         assert_eq!(c.line().await, "LISTEN TRUE", "kein PURGEBUFFER");
     }
 
     #[tokio::test]
+    async fn late_data_of_an_old_session_is_discarded() {
+        let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
+        connected(&mut c, &mut h).await;
+        c.send("DISCONNECTED\r").await;
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
+        c.send("CONNECTED N0OTHR 500\r").await;
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Connected {
+                remote: "N0OTHR".into(),
+                bandwidth: Some(500),
+                session: 2
+            })
+        );
+        for (session, bytes) in [(1, b"alt"), (1, b"alt"), (2, b"neu")] {
+            h.tx.send(ExtModemCmd::Data {
+                session,
+                bytes: bytes.to_vec(),
+            })
+            .await
+            .unwrap();
+        }
+        let mut buf = [0u8; 5];
+        timeout(WAIT, c.data.read_exact(&mut buf))
+            .await
+            .expect("keine Daten")
+            .unwrap();
+        assert_eq!(&buf, b"\0\x03neu");
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Info(
+                "Daten einer beendeten Verbindung verworfen".into()
+            ))
+        );
+        assert!(timeout(Duration::from_millis(100), h.rx.recv())
+            .await
+            .is_err());
+    }
+
+    #[tokio::test]
+    async fn surplus_calls_are_reported() {
+        let tnc = Tnc::bind().await;
+        let mut config = cfg(tnc.port);
+        config.calls = (0..13).map(|n| format!("N0CALL-{n}")).collect();
+        let ptt = FakePtt::default();
+        let mut h = spawn_ext_modem_with(config, fast(), ptt.opener()).await;
+        let _c = tnc.accept().await;
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Info(
+                "Weitere Rufzeichen nicht beim Modem angemeldet: N0CALL-11, N0CALL-12".into()
+            ))
+        );
+        assert_eq!(next(&mut h).await, PortEvent::Up);
+    }
+
+    #[tokio::test]
     async fn data_without_connection_is_discarded() {
         let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
         for _ in 0..3 {
-            h.tx.send(ExtModemCmd::Data(b"alt".to_vec())).await.unwrap();
+            h.tx.send(ExtModemCmd::Data {
+                session: 0,
+                bytes: b"alt".to_vec(),
+            })
+            .await
+            .unwrap();
         }
         h.tx.send(ExtModemCmd::Listen(true)).await.unwrap();
         assert_eq!(c.line().await, "LISTEN TRUE");
         assert_eq!(
             next(&mut h).await,
             modem(ExtModemEvent::Info(
-                "Daten ohne Verbindung verworfen".into()
+                "Daten einer beendeten Verbindung verworfen".into()
             ))
         );
         connected(&mut c, &mut h).await;
-        h.tx.send(ExtModemCmd::Data(b"neu".to_vec())).await.unwrap();
+        h.tx.send(ExtModemCmd::Data {
+            session: 1,
+            bytes: b"neu".to_vec(),
+        })
+        .await
+        .unwrap();
         let mut buf = [0u8; 5];
         timeout(WAIT, c.data.read_exact(&mut buf))
             .await

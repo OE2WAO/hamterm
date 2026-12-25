@@ -37,7 +37,12 @@ pub enum ExtModemCmd {
     },
     Disconnect,
     Abort,
-    Data(Vec<u8>),
+    /// Daten für die Verbindung `session` (aus
+    /// [`ExtModemEvent::Connected`]); für eine andere werden sie verworfen.
+    Data {
+        session: u64,
+        bytes: Vec<u8>,
+    },
     /// Eingehende Rufe annehmen.
     Listen(bool),
 }
@@ -48,6 +53,8 @@ pub enum ExtModemEvent {
     Connected {
         remote: String,
         bandwidth: Option<u32>,
+        /// Nummer der Verbindung, vom Treiber vergeben.
+        session: u64,
     },
     /// Gerufenes eigenes Rufzeichen eines eingehenden Rufs.
     Target(String),

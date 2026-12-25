@@ -49,8 +49,17 @@ fn check_call(call: &str) -> Result<(), String> {
     }
 }
 
+/// Höchstens so viele weitere Rufzeichen (`MYAUX`) nimmt ARDOP an.
+const MYAUX_MAX: usize = 10;
+
+/// Rufzeichen aus `calls`, die nicht mehr ins `MYAUX` passen.
+pub fn dropped_aux_calls(calls: &[String]) -> &[String] {
+    calls.get(1 + MYAUX_MAX..).unwrap_or_default()
+}
+
 /// Befehle nach dem Aufbau der TCP-Verbindung. `calls`: eigene Rufzeichen,
-/// das erste wird `MYCALL`, die weiteren `MYAUX`.
+/// das erste wird `MYCALL`, die weiteren `MYAUX` (höchstens 10, siehe
+/// [`dropped_aux_calls`]).
 pub fn init_lines(calls: &[String], bandwidth: u32, listen: bool) -> Result<Vec<String>, String> {
     let Some((first, others)) = calls.split_first() else {
         return Err("Kein eigenes Rufzeichen für das Modem".into());
@@ -63,7 +72,8 @@ pub fn init_lines(calls: &[String], bandwidth: u32, listen: bool) -> Result<Vec<
     ];
     lines.push(format!("MYCALL {first}"));
     if !others.is_empty() {
-        lines.push(format!("MYAUX {}", others.join(",")));
+        let aux = &others[..others.len().min(MYAUX_MAX)];
+        lines.push(format!("MYAUX {}", aux.join(",")));
     }
     lines.push(format!("ARQBW {bandwidth}MAX"));
     lines.push(listen_line(listen));
@@ -86,7 +96,7 @@ pub fn cmd_lines(cmd: &ExtModemCmd, attempts: u8) -> Result<Vec<String>, String>
         ExtModemCmd::Disconnect => vec!["DISCONNECT".to_string()],
         ExtModemCmd::Abort => vec!["ABORT".to_string()],
         ExtModemCmd::Listen(listen) => vec![listen_line(*listen)],
-        ExtModemCmd::Data(_) => Vec::new(),
+        ExtModemCmd::Data { .. } => Vec::new(),
     };
     Ok(lines)
 }
@@ -119,6 +129,8 @@ pub fn parse_line(line: &str) -> Option<ExtModemEvent> {
         ("CONNECTED", Some(remote)) => Some(ExtModemEvent::Connected {
             remote: remote.to_string(),
             bandwidth: rest.split_whitespace().nth(1).and_then(|w| w.parse().ok()),
+            // Vergibt der Treiber.
+            session: 0,
         }),
         ("TARGET", Some(call)) => Some(ExtModemEvent::Target(call.to_string())),
         ("DISCONNECTED", None) => Some(ExtModemEvent::Disconnected),
@@ -259,6 +271,18 @@ mod tests {
     }
 
     #[test]
+    fn aux_calls_are_capped() {
+        let calls: Vec<String> = (0..13).map(|n| format!("N0CALL-{n}")).collect();
+        let lines = init_lines(&calls, 500, false).unwrap();
+        let aux = lines.iter().find(|l| l.starts_with("MYAUX ")).unwrap();
+        assert_eq!(aux.split(',').count(), 10);
+        assert!(aux.ends_with("N0CALL-10"), "{aux}");
+        assert_eq!(dropped_aux_calls(&calls), ["N0CALL-11", "N0CALL-12"]);
+        assert!(dropped_aux_calls(&calls[..11]).is_empty());
+        assert!(dropped_aux_calls(&[]).is_empty());
+    }
+
+    #[test]
     fn connect_lines() {
         let connect = ExtModemCmd::Connect {
             local: "N0CALL-1".into(),
@@ -283,9 +307,15 @@ mod tests {
             cmd_lines(&ExtModemCmd::Listen(false), 5).unwrap(),
             ["LISTEN FALSE"]
         );
-        assert!(cmd_lines(&ExtModemCmd::Data(b"x".to_vec()), 5)
-            .unwrap()
-            .is_empty());
+        assert!(cmd_lines(
+            &ExtModemCmd::Data {
+                session: 1,
+                bytes: b"x".to_vec()
+            },
+            5
+        )
+        .unwrap()
+        .is_empty());
     }
 
     #[test]
@@ -394,7 +424,8 @@ mod tests {
             [
                 ExtModemEvent::Connected {
                     remote: "N0BOX".into(),
-                    bandwidth: Some(500)
+                    bandwidth: Some(500),
+                    session: 0
                 },
                 ExtModemEvent::Disconnected,
                 ExtModemEvent::Target("N0CALL-7".into()),
@@ -436,7 +467,8 @@ mod tests {
             parse_line("CONNECTED N0BOX"),
             Some(ExtModemEvent::Connected {
                 remote: "N0BOX".into(),
-                bandwidth: None
+                bandwidth: None,
+                session: 0
             })
         );
     }
