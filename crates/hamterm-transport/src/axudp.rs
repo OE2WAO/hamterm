@@ -57,6 +57,7 @@ pub enum PortError {
     /// Soundkarte: Das Modem passt nicht zum Tongerät (z. B. Abtastrate zu
     /// niedrig für FSK); fertiger Text. Das Modem bleibt taub, bis der Kanal
     /// mit passenden Einstellungen neu startet: Status Fehler statt bereit.
+    /// Externes Modem: dauerhafter Fehler (Einstellungen), der Port endet.
     Modem(String),
 }
 
@@ -112,6 +113,8 @@ pub enum PortEvent {
     /// Zusammenfassen der Warteschlange, kurz vor PTT an. Der Monitor zeigt
     /// gesendete Frames dieses Ports erst damit.
     Sent(Vec<u8>),
+    /// Externes Modem: Meldung des Modems.
+    ExtModem(crate::extmodem::ExtModemEvent),
 }
 
 pub struct PortHandle {

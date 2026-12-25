@@ -596,6 +596,8 @@ impl Runner {
                 rescued,
             }),
             PortEvent::Sent(raw) => self.engine.on_sent(id, raw),
+            // Noch nicht mit den Sitzungen verbunden.
+            PortEvent::ExtModem(e) => self.engine.debug(id, format!("Modem: {e:?}")),
             PortEvent::Device(device) => self.engine.emit(Event::PortDevice { id, device }),
             // Soundkarte: Pegel/DCD und PTT-Anzeige, nicht ins Debug-Protokoll.
             PortEvent::Audio { level_dbfs, dcd } => {

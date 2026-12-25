@@ -1,7 +1,11 @@
 //! Externe Modems (ARDOP, VARA), die als eigenes TNC-Programm über TCP
-//! laufen. Hier nur die gemeinsamen Typen; die Protokolle sind ohne I/O.
+//! laufen. Hier die gemeinsamen Typen; die Protokolle ([`ardop`]) sind ohne I/O, die
+//! Verbindung führt [`driver`].
 
 pub mod ardop;
+pub mod driver;
+
+pub use driver::*;
 
 /// Befehlsport von ARDOP (Datenport = Befehlsport + 1).
 pub const ARDOP_DEFAULT_PORT: u16 = 8515;
