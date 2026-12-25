@@ -358,12 +358,20 @@ impl Driver {
                             Err(End) => return,
                             Ok(Err(reason)) => reason,
                             Ok(Ok((ctrl, data))) => {
-                                delay = self.timing.reconnect_min;
                                 self.was_up = true;
-                                match self.session(ctrl, data).await {
+                                let since = Instant::now();
+                                let reason = match self.session(ctrl, data).await {
                                     Session::End => return,
                                     Session::Lost(reason) => reason,
+                                };
+                                // Nur eine Verbindung, die eine Weile hielt,
+                                // setzt den Abstand zurück: Ein Programm, das
+                                // gleich wieder abstürzt, startet sonst im
+                                // Sekundentakt neu.
+                                if since.elapsed() >= self.timing.reconnect_max {
+                                    delay = self.timing.reconnect_min;
                                 }
+                                reason
                             }
                         },
                     }
@@ -1043,6 +1051,24 @@ mod tests {
         c.send("DISCONNECTED\r").await;
         assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
         assert_eq!(c.lines(2).await, ["PURGEBUFFER", "MYCALL N0CALL"]);
+    }
+
+    /// Bricht die Verbindung gleich nach dem Aufbau immer wieder ab, wächst
+    /// der Abstand trotzdem bis zum Höchstwert.
+    #[tokio::test]
+    async fn short_sessions_keep_the_backoff() {
+        let (tnc, c, mut h, _ptt) = up(fast()).await;
+        drop(c);
+        let mut last = Instant::now();
+        let mut gaps = Vec::new();
+        for _ in 0..4 {
+            let c = tnc.accept().await;
+            gaps.push(last.elapsed());
+            last = Instant::now();
+            drop(c);
+        }
+        while h.rx.try_recv().is_ok() {}
+        assert!(gaps[3] >= Duration::from_millis(150), "{gaps:?}");
     }
 
     #[tokio::test]
