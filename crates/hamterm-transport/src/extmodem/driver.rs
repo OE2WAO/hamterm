@@ -1,4 +1,4 @@
-//! Treiber für ein externes Modem (ARDOP): Befehls- und Datenport über TCP,
+//! Treiber für ein externes Modem (ARDOP, VARA HF/FM): Befehls- und Datenport über TCP,
 //! dazu die PTT von hamterm und auf Wunsch der Start des Modemprogramms (es
 //! läuft, solange der Port läuft).
 //!
@@ -29,8 +29,8 @@ use tokio::process::Child;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
-use super::ardop::{self, DataReader, LineReader};
 use super::launch::ensure_running;
+use super::proto::{CtrlReader, DataIn, Proto};
 use super::{ExtModemCmd, ExtModemEvent, ExtModemType};
 use crate::axudp::{PortError, PortEvent, PortId};
 use crate::kiss_tcp::{CONNECT_TIMEOUT, RECONNECT_MAX, RECONNECT_MIN};
@@ -154,6 +154,7 @@ pub async fn spawn_ext_modem_with(
     let (ev, rx) = mpsc::channel(64);
     let id = cfg.id;
     let driver = Driver {
+        proto: Proto::of(cfg.modem),
         cfg,
         timing,
         cmds,
@@ -181,6 +182,7 @@ enum Session {
 
 struct Driver {
     cfg: ExtModemConfig,
+    proto: Proto,
     timing: ExtModemTiming,
     cmds: mpsc::UnboundedReceiver<ExtModemCmd>,
     ev: mpsc::Sender<PortEvent>,
@@ -200,8 +202,10 @@ struct Driver {
 }
 
 /// Zustand einer Verbindung zum Modem.
-#[derive(Default)]
 struct Link {
+    proto: Proto,
+    /// Leser des Befehlsports; vermerkt jede geschriebene Befehlszeile.
+    reader: CtrlReader,
     /// Noch zu schreibende Bytes für den Befehlsport.
     ctrl_out: Vec<u8>,
     /// Noch zu schreibende Rahmen für den Datenport.
@@ -228,11 +232,42 @@ struct Link {
 }
 
 impl Link {
-    fn lines(&mut self, lines: &[String]) {
+    fn new(proto: Proto, reader: CtrlReader) -> Self {
+        Self {
+            proto,
+            reader,
+            ctrl_out: Vec::new(),
+            data_out: VecDeque::new(),
+            data_written: 0,
+            data_len: 0,
+            connected: false,
+            peer: String::new(),
+            mycall_changed: false,
+            stale_reported: None,
+            transmitting: false,
+            ptt_deadline: None,
+            ptt_blocked: false,
+            disc_ptt_deadline: None,
+        }
+    }
+
+    /// Stellt Befehlszeilen (ohne `\r`) zum Schreiben an.
+    fn lines<S: AsRef<str>>(&mut self, lines: &[S]) {
         for line in lines {
+            let line = line.as_ref();
+            self.reader.sent(line);
             self.ctrl_out.extend_from_slice(line.as_bytes());
             self.ctrl_out.push(b'\r');
         }
+    }
+
+    /// Deutet Bytes vom Befehlsport; was der Leser selbst senden will, wird
+    /// gleich angestellt.
+    fn read_ctrl(&mut self, bytes: &[u8]) -> Vec<ExtModemEvent> {
+        let events = self.reader.push(bytes);
+        let outbox = self.reader.take_outbox();
+        self.lines(&outbox);
+        events
     }
 
     /// Verwirft wartende Daten; ein angefangener Rahmen geht noch zu Ende.
@@ -248,7 +283,7 @@ impl Link {
     /// Gegenstelle gehen, auch nicht aus dem Sendepuffer des Modems.
     fn end_data(&mut self) {
         self.discard_data();
-        self.lines(&["PURGEBUFFER".to_string()]);
+        self.lines(self.proto.end_lines());
     }
 
     fn data_sent(&mut self, n: usize) {
@@ -267,8 +302,7 @@ impl Link {
 
 /// Liest den Befehlsport, bis das Modem nicht mehr sendet (`sending`) bzw.
 /// die Verbindung als getrennt meldet.
-async fn modem_quiet(ctrl: &mut TcpStream, sending: bool) {
-    let mut lines = LineReader::default();
+async fn modem_quiet(ctrl: &mut TcpStream, lines: &mut CtrlReader, sending: bool) {
     let mut buf = [0u8; 1024];
     while let Ok(n @ 1..) = ctrl.read(&mut buf).await {
         let quiet = lines.push(&buf[..n]).iter().any(|e| match e {
@@ -314,9 +348,6 @@ impl Driver {
     }
 
     async fn serve(&mut self, ptt_open: PttOpener) {
-        if self.cfg.modem != ExtModemType::Ardop {
-            return self.fail("Modemtyp wird nicht unterstützt".into()).await;
-        }
         if let Err(e) = self.init_lines() {
             return self.fail(e).await;
         }
@@ -324,7 +355,7 @@ impl Driver {
             let text = format!("Port {} ohne Datenport", self.cfg.port);
             return self.fail(text).await;
         };
-        let surplus = ardop::dropped_aux_calls(&self.cfg.calls);
+        let surplus = self.proto.dropped_calls(&self.cfg.calls);
         if !surplus.is_empty() {
             let text = format!(
                 "Weitere Rufzeichen nicht beim Modem angemeldet: {}",
@@ -397,7 +428,7 @@ impl Driver {
     }
 
     fn init_lines(&self) -> Result<Vec<String>, String> {
-        ardop::init_lines(&self.cfg.calls, self.cfg.bandwidth, self.cfg.listen)
+        self.proto.init_lines(&self.cfg)
     }
 
     /// Öffnet die PTT, falls nötig, und schaltet sie aus. Sie bleibt über
@@ -513,17 +544,20 @@ impl Driver {
 
     /// Betreibt eine aufgebaute Verbindung. Bei Rückkehr ist die PTT aus.
     async fn session(&mut self, mut ctrl: TcpStream, mut data: TcpStream) -> Session {
-        let mut link = Link::default();
+        let (reader, data_in) = self.proto.readers(&self.cfg.calls);
+        let mut link = Link::new(self.proto, reader);
         // Das Modem führt die verlorene Verbindung womöglich noch.
         if std::mem::take(&mut self.lost_session) {
-            link.lines(&["ABORT".to_string(), "PURGEBUFFER".to_string()]);
+            link.lines(self.proto.abort_lines());
         }
         match self.init_lines() {
             Ok(lines) => link.lines(&lines),
             Err(e) => return Session::Lost(e),
         }
         self.queue.push_back(PortEvent::Up);
-        let end = self.exchange(&mut link, &mut ctrl, &mut data).await;
+        let end = self
+            .exchange(&mut link, data_in, &mut ctrl, &mut data)
+            .await;
         // PTT aus – vor allem anderen.
         let off = self.ptt_set(false).await;
         if link.transmitting {
@@ -535,7 +569,7 @@ impl Driver {
         if !lost || link.connected {
             let total = Instant::now() + CLOSE_TOTAL;
             let step = |limit: Duration| (Instant::now() + limit).min(total);
-            link.lines(&["ABORT".to_string()]);
+            link.lines(&["ABORT"]);
             if link.connected {
                 link.end_data();
             }
@@ -548,7 +582,7 @@ impl Driver {
                     true => QUIET_WAIT_SENDING,
                     false => QUIET_WAIT,
                 };
-                let quiet = modem_quiet(&mut ctrl, link.transmitting);
+                let quiet = modem_quiet(&mut ctrl, &mut link.reader, link.transmitting);
                 let _ = tokio::time::timeout_at(step(wait), quiet).await;
             }
             let _ = tokio::time::timeout_at(step(CLOSE_TIMEOUT), ctrl.shutdown()).await;
@@ -566,13 +600,12 @@ impl Driver {
     async fn exchange(
         &mut self,
         link: &mut Link,
+        mut frames: DataIn,
         ctrl: &mut TcpStream,
         data: &mut TcpStream,
     ) -> Session {
         let (mut ctrl_r, mut ctrl_w) = ctrl.split();
         let (mut data_r, mut data_w) = data.split();
-        let mut lines = LineReader::default();
-        let mut frames = DataReader::default();
         let mut ctrl_buf = vec![0u8; 1024];
         let mut data_buf = vec![0u8; 4096];
         let ev = self.ev.clone();
@@ -613,7 +646,7 @@ impl Driver {
                 }
                 n = ctrl_r.read(&mut ctrl_buf), if self.queue.len() < CTRL_QUEUE_MAX => match n {
                     Ok(0) => return Session::Lost("Befehlsport vom Modem beendet".into()),
-                    Ok(n) => lines.push(&ctrl_buf[..n]),
+                    Ok(n) => link.read_ctrl(&ctrl_buf[..n]),
                     Err(e) => return Session::Lost(format!("Lesefehler: {e}")),
                 },
                 n = data_r.read(&mut data_buf), if self.queue.len() < QUEUE_MAX => match n {
@@ -661,7 +694,7 @@ impl Driver {
                     }
                     return;
                 }
-                for frame in ardop::encode_data(bytes) {
+                for frame in self.proto.encode_data(bytes) {
                     link.data_len += frame.len();
                     link.data_out.push_back(frame);
                 }
@@ -671,11 +704,13 @@ impl Driver {
             ExtModemCmd::Listen(listen) => self.cfg.listen = *listen,
             _ => {}
         }
-        match ardop::cmd_lines(&cmd, self.cfg.attempts) {
+        match self.proto.cmd_lines(&cmd, self.cfg.attempts) {
             Ok(lines) => {
                 link.lines(&lines);
                 match cmd {
-                    ExtModemCmd::Connect { .. } => link.mycall_changed = true,
+                    ExtModemCmd::Connect { .. } => {
+                        link.mycall_changed = self.proto.sets_mycall_per_call()
+                    }
                     ExtModemCmd::Abort => {
                         link.discard_data();
                         self.restore_mycall(link);
@@ -692,6 +727,9 @@ impl Driver {
     /// Hauptrufzeichen.
     fn restore_mycall(&self, link: &mut Link) {
         link.mycall_changed = false;
+        if !self.proto.sets_mycall_per_call() {
+            return;
+        }
         if let Some(call) = self.cfg.calls.first() {
             link.lines(&[format!("MYCALL {call}")]);
         }
@@ -827,6 +865,7 @@ impl Driver {
 
 #[cfg(test)]
 mod tests {
+    use super::super::ardop;
     use super::*;
     use crate::soundcard::PttKind;
     use std::sync::Mutex;
@@ -1626,18 +1665,153 @@ mod tests {
         assert_eq!(h.rx.recv().await, None);
     }
 
-    #[tokio::test]
-    async fn unsupported_modem_type_is_reported() {
-        for modem in [ExtModemType::VaraHf, ExtModemType::VaraFm] {
-            let mut config = cfg(1);
-            config.modem = modem;
-            let mut h = spawn_ext_modem(config).await;
-            assert_eq!(
-                next(&mut h).await,
-                PortEvent::Error(PortError::Modem("Modemtyp wird nicht unterstützt".into()))
-            );
-            assert_eq!(h.rx.recv().await, None);
+    fn cfg_vara(port: u16, hf: bool) -> ExtModemConfig {
+        ExtModemConfig {
+            modem: match hf {
+                true => ExtModemType::VaraHf,
+                false => ExtModemType::VaraFm,
+            },
+            ..cfg(port)
         }
+    }
+
+    /// Wie [`up`] für VARA HF.
+    async fn up_vara() -> (Tnc, Conn, ExtModemHandle, FakePtt) {
+        let tnc = Tnc::bind().await;
+        let ptt = FakePtt::default();
+        let mut h = spawn_ext_modem_with(cfg_vara(tnc.port, true), fast(), ptt.opener()).await;
+        let mut c = tnc.accept().await;
+        c.lines(3).await;
+        up_event(&mut h).await;
+        ptt.clear();
+        (tnc, c, h, ptt)
+    }
+
+    #[tokio::test]
+    async fn vara_init_then_up() {
+        for (hf, expected) in [
+            (true, &["MYCALL N0CALL N0CALL-7", "BW500", "LISTEN OFF"][..]),
+            (false, &["MYCALL N0CALL N0CALL-7", "LISTEN OFF"][..]),
+        ] {
+            let tnc = Tnc::bind().await;
+            let ptt = FakePtt::default();
+            let mut h = spawn_ext_modem_with(cfg_vara(tnc.port, hf), fast(), ptt.opener()).await;
+            let mut c = tnc.accept().await;
+            assert_eq!(c.lines(expected.len()).await, expected);
+            up_event(&mut h).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn vara_connect_data_roundtrip() {
+        let (_tnc, mut c, mut h, _ptt) = up_vara().await;
+        let connect = ExtModemCmd::Connect {
+            local: "N0CALL-7".into(),
+            remote: "N0BOX".into(),
+        };
+        h.tx.send(connect).unwrap();
+        assert_eq!(c.line().await, "CONNECT N0CALL-7 N0BOX");
+        c.send("CONNECTED N0CALL-7 N0BOX 2300\r").await;
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Connected {
+                remote: "N0BOX".into(),
+                bandwidth: Some(2300),
+                session: 1
+            })
+        );
+        c.data.write_all(b"hi").await.unwrap();
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Data(b"hi".to_vec()))
+        );
+        h.tx.send(ExtModemCmd::Data {
+            session: 1,
+            bytes: b"hallo".to_vec(),
+        })
+        .unwrap();
+        let mut buf = [0u8; 5];
+        timeout(WAIT, c.data.read_exact(&mut buf))
+            .await
+            .expect("keine Daten")
+            .unwrap();
+        assert_eq!(&buf, b"hallo");
+        c.send("DISCONNECTED\r").await;
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
+        // Kein `PURGEBUFFER`, kein `MYCALL`.
+        let mut byte = [0u8];
+        assert!(
+            timeout(Duration::from_millis(300), c.ctrl.read(&mut byte))
+                .await
+                .is_err(),
+            "unerwartete Befehlszeile"
+        );
+    }
+
+    #[tokio::test]
+    async fn vara_incoming_reports_target() {
+        let (_tnc, mut c, mut h, _ptt) = up_vara().await;
+        c.send("CONNECTED N1ABC N0CALL-7\r").await;
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Target("N0CALL-7".into()))
+        );
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Connected {
+                remote: "N1ABC".into(),
+                bandwidth: None,
+                session: 1
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn vara_ptt_follows_modem() {
+        let (_tnc, mut c, mut h, ptt) = up_vara().await;
+        c.send("PTT ON\r").await;
+        assert_eq!(next(&mut h).await, PortEvent::Transmit(true));
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Ptt(true)));
+        c.send("PTT OFF\r").await;
+        assert_eq!(next(&mut h).await, PortEvent::Transmit(false));
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Ptt(false)));
+        assert_eq!(ptt.log(), [true, false]);
+    }
+
+    #[tokio::test]
+    async fn vara_abort_and_close() {
+        let (_tnc, mut c, mut h, ptt) = up_vara().await;
+        c.send("CONNECTED N0CALL N0BOX 2300\rPTT ON\r").await;
+        for _ in 0..3 {
+            next(&mut h).await;
+        }
+        assert_eq!(ptt.log(), [true]);
+        drop(h.tx);
+        let mut rest = Vec::new();
+        timeout(WAIT, c.ctrl.read_to_end(&mut rest))
+            .await
+            .expect("Befehlsport bleibt offen")
+            .unwrap();
+        assert_eq!(rest, b"ABORT\r");
+        while timeout(WAIT, h.rx.recv())
+            .await
+            .expect("Task endet nicht")
+            .is_some()
+        {}
+        assert_eq!(ptt.log().last(), Some(&false));
+    }
+
+    #[tokio::test]
+    async fn vara_mycall_fallback() {
+        let (_tnc, mut c, mut h, _ptt) = up_vara().await;
+        c.send("WRONG\r").await;
+        assert_eq!(c.line().await, "MYCALL N0CALL");
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Info(
+                "VARA nimmt nur ein Rufzeichen an: N0CALL-7 nicht angemeldet".into()
+            ))
+        );
     }
 
     /// Aufträge gehen nie verloren, auch viele auf einmal, ohne dass der

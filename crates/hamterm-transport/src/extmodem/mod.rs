@@ -5,6 +5,7 @@
 pub mod ardop;
 pub mod driver;
 pub mod launch;
+mod proto;
 pub mod vara;
 
 pub use driver::*;

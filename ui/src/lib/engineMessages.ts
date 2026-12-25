@@ -3099,13 +3099,6 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "{a} blocs de données non confirmés abandonnés",
   ],
   [
-    "Modemtyp wird nicht unterstützt",
-    "Modem type is not supported",
-    "Tipo di modem non supportato",
-    "Tipo de módem no compatible",
-    "Type de modem non pris en charge",
-  ],
-  [
     "PTT nach Verbindungsende abgeschaltet",
     "PTT switched off after the connection ended",
     "PTT disattivato dopo la fine della connessione",

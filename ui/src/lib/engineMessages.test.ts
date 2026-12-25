@@ -87,7 +87,6 @@ describe("Meldungen externer Modems", () => {
     "Modem nicht offen – Auftrag verworfen",
     "Modem nicht verbunden: 5 Byte verworfen",
     "3 unbestätigte Datenblöcke verworfen",
-    "Modemtyp wird nicht unterstützt",
     "Modem: PTT nach Verbindungsende abgeschaltet",
     "Verbindungswunsch von N1CALL abgewiesen: Port nimmt keine Rufe an",
     "Port 65535 ohne Datenport",
