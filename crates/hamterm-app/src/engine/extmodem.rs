@@ -388,7 +388,12 @@ impl Engine {
             self.report_rejected(port, local.to_string(), remote.to_string(), Vec::new());
             return;
         }
-        if !self.settings.call_allowed_on_port(&local.call, port) {
+        // Mit SSID: genau die beim Modem angemeldeten Rufzeichen.
+        if !self
+            .settings
+            .ext_modem_calls(port)
+            .contains(&local.to_string())
+        {
             self.debug(
                 port,
                 format!(

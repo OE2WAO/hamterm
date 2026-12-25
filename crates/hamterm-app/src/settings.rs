@@ -934,7 +934,11 @@ impl Settings {
                     .map(move |p| (c.call.trim(), p))
             })
         };
-        let main = assigned().map(|(call, _)| call.to_string());
+        // Das Rufzeichen ohne SSID nur, wenn SSID 0 im Vorrat ist (wie bei
+        // AX.25); es steht dann vorn und ist `MYCALL`.
+        let main = assigned()
+            .filter(|(_, p)| p.ssids.contains(&0))
+            .map(|(call, _)| call.to_string());
         let pool = assigned().flat_map(|(call, p)| {
             let mut ssids = p.ssids.clone();
             ssids.sort_unstable();
@@ -4002,7 +4006,7 @@ paclen = 128
         let s = ext_modem_settings();
         assert_eq!(
             s.ext_modem_calls(PortId(7)),
-            ["OE2WAO", "N0CALL", "OE2WAO-2", "N0CALL-5", "N0CALL-6"]
+            ["OE2WAO", "OE2WAO-2", "N0CALL-5", "N0CALL-6"]
         );
         assert!(s.ext_modem_calls(PortId(99)).is_empty());
     }

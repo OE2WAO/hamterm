@@ -399,6 +399,23 @@ async fn incoming_uses_called_own_call() {
     assert_eq!(opened(&t.events())[0].1, "OE2WAO");
 }
 
+/// Ein Ruf an eine SSID außerhalb des Vorrats (auch SSID 0) wird nicht
+/// angenommen, obwohl das Rufzeichen selbst auf dem Port freigegeben ist.
+#[tokio::test]
+async fn incoming_to_ssid_outside_the_pool_is_aborted() {
+    let mut t = T::with(AcceptMode::All, false, |s| {
+        s.calls[0].profiles[0].ssids = vec![7];
+    });
+    t.ev(ExtModemEvent::Target("OE2WAO".into()));
+    t.connected("N5CAL", 3);
+    assert_eq!(t.cmds(), vec![ExtModemCmd::Abort]);
+    assert!(opened(&t.events()).is_empty());
+    t.ev(ExtModemEvent::Disconnected);
+    // Ohne TARGET gilt das erste angemeldete Rufzeichen.
+    t.connected("N6CAL", 4);
+    assert_eq!(opened(&t.events())[0].1, "OE2WAO-7");
+}
+
 #[tokio::test]
 async fn invalid_caller_is_aborted() {
     let mut t = T::new(AcceptMode::All, false);
