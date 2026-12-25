@@ -1,7 +1,8 @@
 //! ARDOP-TNC über TCP (ardopcf): Befehlszeilen mit `\r`, Datenport mit
 //! 2 Byte Länge (big-endian) je Rahmen.
 
-use super::{ExtModemCmd, ExtModemEvent, ARDOP_ATTEMPTS_MAX, ARDOP_ATTEMPTS_MIN};
+pub use super::valid_call;
+use super::{check_call, ExtModemCmd, ExtModemEvent, ARDOP_ATTEMPTS_MAX, ARDOP_ATTEMPTS_MIN};
 
 /// Längste Meldungszeile; was darüber liegt, wird verworfen.
 const LINE_MAX: usize = 4096;
@@ -23,30 +24,6 @@ const ECHOED: [&str; 11] = [
 
 fn listen_line(listen: bool) -> String {
     format!("LISTEN {}", if listen { "TRUE" } else { "FALSE" })
-}
-
-/// Rufzeichen, das gefahrlos in eine Befehlszeile darf: 1–6 Buchstaben oder
-/// Ziffern, wahlweise `-` und SSID 0–15.
-pub fn valid_call(s: &str) -> bool {
-    let (base, ssid) = match s.split_once('-') {
-        Some((base, ssid)) => (base, Some(ssid)),
-        None => (s, None),
-    };
-    (1..=6).contains(&base.len())
-        && base.bytes().all(|b| b.is_ascii_alphanumeric())
-        && ssid.is_none_or(|n| {
-            (1..=2).contains(&n.len())
-                && n.bytes().all(|b| b.is_ascii_digit())
-                && n.parse::<u8>().is_ok_and(|n| n <= 15)
-        })
-}
-
-fn check_call(call: &str) -> Result<(), String> {
-    if valid_call(call) {
-        Ok(())
-    } else {
-        Err(format!("Rufzeichen „{call}“ für das Modem ungültig"))
-    }
 }
 
 /// Höchstens so viele weitere Rufzeichen (`MYAUX`) nimmt ARDOP an.

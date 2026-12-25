@@ -1,10 +1,11 @@
 //! Externe Modems (ARDOP, VARA), die als eigenes TNC-Programm über TCP
-//! laufen. Hier die gemeinsamen Typen; die Protokolle ([`ardop`]) sind ohne I/O, die
+//! laufen. Hier die gemeinsamen Typen; die Protokolle ([`ardop`], [`vara`]) sind ohne I/O, die
 //! Verbindung führt [`driver`].
 
 pub mod ardop;
 pub mod driver;
 pub mod launch;
+pub mod vara;
 
 pub use driver::*;
 pub use launch::expand_args;
@@ -17,6 +18,39 @@ pub const ARDOP_BANDWIDTHS: [u32; 4] = [200, 500, 1000, 2000];
 pub const ARDOP_ATTEMPTS_MIN: u8 = 2;
 /// Größte Zahl der Verbindungsversuche.
 pub const ARDOP_ATTEMPTS_MAX: u8 = 15;
+
+/// Befehlsport von VARA (Datenport = Befehlsport + 1).
+pub const VARA_DEFAULT_PORT: u16 = 8300;
+/// Bandbreiten von VARA HF in Hz; bei VARA FM stellt man sie in VARA ein.
+pub const VARA_HF_BANDWIDTHS: [u32; 3] = [500, 2300, 2750];
+/// Vorgabe der Bandbreite von VARA HF.
+pub const VARA_HF_DEFAULT_BANDWIDTH: u32 = 2300;
+/// Höchstens so viele eigene Rufzeichen nimmt VARA an.
+pub const VARA_CALLS_MAX: usize = 5;
+
+/// Rufzeichen, das gefahrlos in eine Befehlszeile darf: 1–6 Buchstaben oder
+/// Ziffern, wahlweise `-` und SSID 0–15.
+pub fn valid_call(s: &str) -> bool {
+    let (base, ssid) = match s.split_once('-') {
+        Some((base, ssid)) => (base, Some(ssid)),
+        None => (s, None),
+    };
+    (1..=6).contains(&base.len())
+        && base.bytes().all(|b| b.is_ascii_alphanumeric())
+        && ssid.is_none_or(|n| {
+            (1..=2).contains(&n.len())
+                && n.bytes().all(|b| b.is_ascii_digit())
+                && n.parse::<u8>().is_ok_and(|n| n <= 15)
+        })
+}
+
+fn check_call(call: &str) -> Result<(), String> {
+    if valid_call(call) {
+        Ok(())
+    } else {
+        Err(format!("Rufzeichen „{call}“ für das Modem ungültig"))
+    }
+}
 
 /// Art des externen Modems.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
