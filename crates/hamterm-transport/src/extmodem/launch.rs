@@ -147,7 +147,7 @@ mod tests {
     use crate::axudp::PortId;
     use crate::extmodem::ExtModemType;
     use crate::soundcard::{PttConfig, PttKind};
-    use tokio::net::TcpListener;
+    use tokio::net::{TcpListener, TcpSocket};
     use tokio::time::timeout;
 
     fn cfg(port: u16, program: &str, args: &str) -> ExtModemConfig {
@@ -170,9 +170,13 @@ mod tests {
         }
     }
 
-    async fn free_port() -> u16 {
-        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        l.local_addr().unwrap().port()
+    /// Port, an dem niemand lauscht. Solange der Socket lebt, bekommt ihn auch
+    /// kein paralleler Test.
+    fn free_port() -> (TcpSocket, u16) {
+        let socket = TcpSocket::new_v4().unwrap();
+        socket.bind(([127, 0, 0, 1], 0).into()).unwrap();
+        let port = socket.local_addr().unwrap().port();
+        (socket, port)
     }
 
     /// Hilfsprogramm, das läuft, aber nie lauscht.
@@ -206,7 +210,8 @@ mod tests {
 
     #[tokio::test]
     async fn no_program_starts_nothing() {
-        let c = cfg(free_port().await, "  ", "");
+        let (_held, port) = free_port();
+        let c = cfg(port, "  ", "");
         assert!(ensure_running(&c, Duration::from_millis(300))
             .await
             .unwrap()
@@ -225,7 +230,8 @@ mod tests {
 
     #[tokio::test]
     async fn unknown_program_is_not_found() {
-        let c = cfg(free_port().await, "gibt-es-nicht-hamterm", "");
+        let (_held, port) = free_port();
+        let c = cfg(port, "gibt-es-nicht-hamterm", "");
         let e = ensure_running(&c, Duration::from_millis(300))
             .await
             .unwrap_err();
@@ -243,7 +249,8 @@ mod tests {
         } else {
             ("sh", "-c \"exit 1\"")
         };
-        let c = cfg(free_port().await, p, a);
+        let (_held, port) = free_port();
+        let c = cfg(port, p, a);
         let e = timeout(
             Duration::from_secs(5),
             ensure_running(&c, Duration::from_secs(30)),
@@ -259,7 +266,8 @@ mod tests {
 
     #[tokio::test]
     async fn quotes_around_the_program_are_removed() {
-        let c = cfg(free_port().await, " \"gibt-es-nicht-hamterm\" ", "");
+        let (_held, port) = free_port();
+        let c = cfg(port, " \"gibt-es-nicht-hamterm\" ", "");
         let e = ensure_running(&c, Duration::from_millis(300))
             .await
             .unwrap_err();
@@ -281,7 +289,7 @@ mod tests {
 
     #[tokio::test]
     async fn silent_program_is_an_error() {
-        let port = free_port().await;
+        let (_held, port) = free_port();
         let (p, a) = idle_program();
         let e = ensure_running(&cfg(port, p, a), Duration::from_millis(300))
             .await
@@ -294,7 +302,7 @@ mod tests {
 
     #[tokio::test]
     async fn silent_program_is_killed_and_reaped() {
-        let port = free_port().await;
+        let (_held, port) = free_port();
         let (p, a) = idle_program();
         let mut child = spawn(p, &expand_args(a, port)).unwrap();
         assert!(child.id().is_some());

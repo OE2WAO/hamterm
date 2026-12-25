@@ -734,7 +734,7 @@ mod tests {
     use super::*;
     use crate::soundcard::PttKind;
     use std::sync::Mutex;
-    use tokio::net::TcpListener;
+    use tokio::net::{TcpListener, TcpSocket};
     use tokio::time::timeout;
 
     const WAIT: Duration = Duration::from_secs(5);
@@ -790,18 +790,27 @@ mod tests {
             panic!("kein freies Portpaar");
         }
 
+        /// Schon wieder geschlossene Verbindungen (Probe des Programmstarts,
+        /// gescheiterter Verbindungsversuch) zählen nicht.
         async fn accept(&self) -> Conn {
-            let ctrl = timeout(WAIT, self.ctrl.accept())
-                .await
-                .expect("kein Befehlsport-Aufbau")
-                .unwrap()
-                .0;
-            let data = timeout(WAIT, self.data.accept())
-                .await
-                .expect("kein Datenport-Aufbau")
-                .unwrap()
-                .0;
+            let ctrl = accept_live(&self.ctrl, "kein Befehlsport-Aufbau").await;
+            let data = accept_live(&self.data, "kein Datenport-Aufbau").await;
             Conn { ctrl, data }
+        }
+    }
+
+    async fn accept_live(listener: &TcpListener, missing: &str) -> TcpStream {
+        loop {
+            let stream = timeout(WAIT, listener.accept())
+                .await
+                .expect(missing)
+                .unwrap()
+                .0;
+            let mut byte = [0u8];
+            match timeout(Duration::from_millis(20), stream.peek(&mut byte)).await {
+                Ok(Ok(0)) | Ok(Err(_)) => {}
+                _ => return stream,
+            }
         }
     }
 
@@ -861,7 +870,8 @@ mod tests {
         ExtModemTiming {
             reconnect_min: Duration::from_millis(50),
             reconnect_max: Duration::from_millis(200),
-            connect_timeout: Duration::from_millis(500),
+            // Über der ersten SYN-Wiederholung von Windows (1 s).
+            connect_timeout: Duration::from_secs(3),
             max_tx: WAIT * 2,
             program_wait: WAIT,
         }
@@ -885,7 +895,7 @@ mod tests {
         let mut h = spawn_ext_modem_with(cfg(tnc.port), timing, ptt.opener()).await;
         let mut c = tnc.accept().await;
         c.lines(7).await;
-        assert_eq!(next(&mut h).await, PortEvent::Up);
+        up_event(&mut h).await;
         ptt.clear();
         (tnc, c, h, ptt)
     }
@@ -899,7 +909,7 @@ mod tests {
         let mut h = spawn_ext_modem_with(config, fast(), ptt.opener()).await;
         let mut c = tnc.accept().await;
         assert_eq!(c.lines(expected.len()).await, expected);
-        assert_eq!(next(&mut h).await, PortEvent::Up);
+        up_event(&mut h).await;
         assert_eq!(ptt.log(), [false], "PTT nach dem Öffnen aus");
     }
 
@@ -985,7 +995,7 @@ mod tests {
         };
         let mut h = spawn_ext_modem_with(config, timing, ptt.opener()).await;
         let mut c = tnc.accept().await;
-        assert_eq!(next(&mut h).await, PortEvent::Up);
+        up_event(&mut h).await;
         c.send("PTT TRUE\r").await;
         assert_eq!(next(&mut h).await, PortEvent::Transmit(true));
         assert_eq!(next(&mut h).await, modem(ExtModemEvent::Ptt(true)));
@@ -1027,7 +1037,7 @@ mod tests {
             assert_eq!(ptt.log().last(), Some(&false));
             let mut again = tnc.accept().await;
             assert_eq!(again.lines(3).await, ["ABORT", "PURGEBUFFER", "INITIALIZE"]);
-            assert_eq!(next(&mut h).await, PortEvent::Up);
+            up_event(&mut h).await;
             drop(kept);
         }
     }
@@ -1389,7 +1399,7 @@ mod tests {
                 "Weitere Rufzeichen nicht beim Modem angemeldet: N0CALL-11, N0CALL-12".into()
             ))
         );
-        assert_eq!(next(&mut h).await, PortEvent::Up);
+        up_event(&mut h).await;
     }
 
     #[tokio::test]
@@ -1454,11 +1464,9 @@ mod tests {
 
     #[tokio::test]
     async fn connect_while_down_is_reported() {
-        let tnc = Tnc::bind().await;
-        let port = tnc.port;
-        drop(tnc);
+        let reserved = Reserved::new();
         let ptt = FakePtt::default();
-        let mut h = spawn_ext_modem_with(cfg(port), fast(), ptt.opener()).await;
+        let mut h = spawn_ext_modem_with(cfg(reserved.port), fast(), ptt.opener()).await;
         let e = next(&mut h).await;
         assert!(matches!(e, PortEvent::Down { .. }), "{e:?}");
         let connect = ExtModemCmd::Connect {
@@ -1521,33 +1529,77 @@ mod tests {
         }
     }
 
-    /// Befehlsport, an dem (noch) niemand lauscht, samt freiem Datenport.
-    async fn free_pair() -> u16 {
-        Tnc::bind().await.port
+    /// Gebundenes Portpaar, an dem (noch) niemand lauscht: Verbindungen werden
+    /// abgelehnt, und kein paralleler Test kann die Ports bekommen.
+    struct Reserved {
+        ctrl: TcpSocket,
+        data: TcpSocket,
+        port: u16,
     }
 
-    /// Belegt ein freigegebenes Paar wieder. Ein paralleler Test kann einen
-    /// der Ports kurz halten, daher mit Wiederholung; der Datenport zuerst,
-    /// damit der Treiber nie nur den Befehlsport findet.
-    async fn bind_at(port: u16) -> Tnc {
-        timeout(WAIT, async {
-            loop {
-                if let Ok(data) = TcpListener::bind(("127.0.0.1", port + 1)).await {
-                    if let Ok(ctrl) = TcpListener::bind(("127.0.0.1", port)).await {
-                        return Tnc { ctrl, data, port };
-                    }
+    fn bound(port: u16) -> io::Result<TcpSocket> {
+        let socket = TcpSocket::new_v4()?;
+        // Unter Windows erlaubte das eine Doppelbelegung.
+        #[cfg(unix)]
+        socket.set_reuseaddr(true)?;
+        socket.bind(([127, 0, 0, 1], port).into())?;
+        Ok(socket)
+    }
+
+    impl Reserved {
+        fn new() -> Self {
+            for _ in 0..100 {
+                let ctrl = bound(0).unwrap();
+                let port = ctrl.local_addr().unwrap().port();
+                let Some(next) = port.checked_add(1) else {
+                    continue;
+                };
+                if let Ok(data) = bound(next) {
+                    return Self { ctrl, data, port };
                 }
-                tokio::time::sleep(Duration::from_millis(50)).await;
             }
-        })
-        .await
-        .expect("Portpaar bleibt belegt")
+            panic!("kein freies Portpaar");
+        }
+
+        /// Belegt das Paar eines verworfenen [`Tnc`] wieder.
+        async fn again(port: u16) -> Self {
+            timeout(WAIT, async {
+                loop {
+                    if let (Ok(ctrl), Ok(data)) = (bound(port), bound(port + 1)) {
+                        return Self { ctrl, data, port };
+                    }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+            })
+            .await
+            .expect("Portpaar bleibt belegt")
+        }
+
+        /// Der Datenport zuerst, damit der Treiber nie nur den Befehlsport
+        /// findet.
+        fn listen(self) -> Tnc {
+            let data = self.data.listen(16).unwrap();
+            let ctrl = self.ctrl.listen(16).unwrap();
+            Tnc {
+                ctrl,
+                data,
+                port: self.port,
+            }
+        }
     }
 
-    /// Wie `accept`, nach der Probe des Programmstarts.
-    async fn accept_started(tnc: &Tnc) -> Conn {
-        drop(timeout(WAIT, tnc.ctrl.accept()).await.expect("keine Probe"));
-        tnc.accept().await
+    /// Wartet auf `Up`. Ein gescheiterter Versuch davor (`Down`) ist kein
+    /// Fehler: Windows lehnt gelegentlich ab (10055), der Treiber verbindet neu.
+    async fn up_event(h: &mut ExtModemHandle) {
+        loop {
+            match next(h).await {
+                PortEvent::Down { .. } => {}
+                other => {
+                    assert_eq!(other, PortEvent::Up);
+                    return;
+                }
+            }
+        }
     }
 
     fn with_program(port: u16, program: &str, args: String) -> ExtModemConfig {
@@ -1560,7 +1612,8 @@ mod tests {
 
     #[tokio::test]
     async fn missing_program_is_a_port_error() {
-        let config = with_program(free_pair().await, "gibt-es-nicht-hamterm", String::new());
+        let reserved = Reserved::new();
+        let config = with_program(reserved.port, "gibt-es-nicht-hamterm", String::new());
         let ptt = FakePtt::default();
         let mut h = spawn_ext_modem_with(config, fast(), ptt.opener()).await;
         assert_eq!(
@@ -1603,7 +1656,8 @@ mod tests {
 
     #[tokio::test]
     async fn exited_program_is_started_again() {
-        let port = free_pair().await;
+        let reserved = Reserved::new();
+        let port = reserved.port;
         let log = marker(port, "starts");
         // Endet sofort; den Port stellt der Test selbst.
         let line = format!("echo x>>{}", log.display());
@@ -1612,16 +1666,17 @@ mod tests {
         let ptt = FakePtt::default();
         let mut h = spawn_ext_modem_with(config, fast(), ptt.opener()).await;
         starts(&log, 1).await;
-        let tnc = bind_at(port).await;
-        let conn = accept_started(&tnc).await;
-        assert_eq!(next(&mut h).await, PortEvent::Up);
+        let tnc = reserved.listen();
+        let conn = tnc.accept().await;
+        up_event(&mut h).await;
 
         drop(tnc);
         drop(conn);
+        let reserved = Reserved::again(port).await;
         assert!(matches!(next(&mut h).await, PortEvent::Down { .. }));
         starts(&log, 2).await;
-        let tnc = bind_at(port).await;
-        let _conn = accept_started(&tnc).await;
+        let tnc = reserved.listen();
+        let _conn = tnc.accept().await;
         loop {
             match next(&mut h).await {
                 PortEvent::ExtModem(ExtModemEvent::Info(t)) => {
@@ -1632,7 +1687,7 @@ mod tests {
                 other => panic!("unerwartet: {other:?}"),
             }
         }
-        assert_eq!(next(&mut h).await, PortEvent::Up);
+        up_event(&mut h).await;
         let _ = std::fs::remove_file(&log);
     }
 
@@ -1683,29 +1738,30 @@ mod tests {
 
     /// Port mit selbst gestartetem Programm, verbunden mit dem Test-TNC.
     async fn up_with_script(
-        port: u16,
+        reserved: Reserved,
         path: &std::path::Path,
         started: &std::path::Path,
     ) -> (Tnc, Conn, ExtModemHandle) {
         let (program, args) = run_script(path);
-        let config = with_program(port, program, args);
+        let config = with_program(reserved.port, program, args);
         let ptt = FakePtt::default();
         let mut h = spawn_ext_modem_with(config, fast(), ptt.opener()).await;
         starts(started, 1).await;
-        let tnc = bind_at(port).await;
-        let mut c = accept_started(&tnc).await;
+        let tnc = reserved.listen();
+        let mut c = tnc.accept().await;
         c.lines(7).await;
-        assert_eq!(next(&mut h).await, PortEvent::Up);
+        up_event(&mut h).await;
         (tnc, c, h)
     }
 
     #[tokio::test]
     async fn closing_the_port_ends_the_started_program() {
-        let port = free_pair().await;
+        let reserved = Reserved::new();
+        let port = reserved.port;
         let started = marker(port, "started");
         let done = marker(port, "done");
         let path = long_script(port, &started, &done);
-        let (_tnc, _conn, h) = up_with_script(port, &path, &started).await;
+        let (_tnc, _conn, h) = up_with_script(reserved, &path, &started).await;
         drop(h);
         // Länger, als das Programm liefe.
         tokio::time::sleep(Duration::from_secs(7)).await;
@@ -1718,7 +1774,8 @@ mod tests {
 
     #[tokio::test]
     async fn program_gets_time_to_end_itself_after_abort() {
-        let port = free_pair().await;
+        let reserved = Reserved::new();
+        let port = reserved.port;
         let started = marker(port, "started");
         let go = marker(port, "go");
         let done = marker(port, "done");
@@ -1737,7 +1794,7 @@ mod tests {
                 format!("echo x>\"{d}\""),
             ],
         );
-        let (_tnc, mut c, h) = up_with_script(port, &path, &started).await;
+        let (_tnc, mut c, h) = up_with_script(reserved, &path, &started).await;
         drop(h);
         assert_eq!(c.lines(1).await, ["ABORT"]);
         tokio::time::sleep(Duration::from_millis(200)).await;
@@ -1752,11 +1809,12 @@ mod tests {
 
     #[tokio::test]
     async fn close_waits_until_the_modem_stops_sending() {
-        let port = free_pair().await;
+        let reserved = Reserved::new();
+        let port = reserved.port;
         let started = marker(port, "started");
         let done = marker(port, "done");
         let path = long_script(port, &started, &done);
-        let (_tnc, mut c, mut h) = up_with_script(port, &path, &started).await;
+        let (_tnc, mut c, mut h) = up_with_script(reserved, &path, &started).await;
         c.send("CONNECTED OE1XAB 500\rPTT TRUE\r").await;
         while next(&mut h).await != modem(ExtModemEvent::Ptt(true)) {}
         drop(h);
@@ -1780,7 +1838,8 @@ mod tests {
 
     #[tokio::test]
     async fn failed_restart_is_retried() {
-        let port = free_pair().await;
+        let reserved = Reserved::new();
+        let port = reserved.port;
         let log = marker(port, "starts");
         let line = format!("echo x>>\"{}\"", log.display());
         let lines = [line];
@@ -1790,14 +1849,15 @@ mod tests {
         let ptt = FakePtt::default();
         let mut h = spawn_ext_modem_with(config, fast(), ptt.opener()).await;
         starts(&log, 1).await;
-        let tnc = bind_at(port).await;
-        let conn = accept_started(&tnc).await;
-        assert_eq!(next(&mut h).await, PortEvent::Up);
+        let tnc = reserved.listen();
+        let conn = tnc.accept().await;
+        up_event(&mut h).await;
 
         // Ohne Skript scheitert der Neustart.
         std::fs::remove_file(&path).unwrap();
         drop(tnc);
         drop(conn);
+        let reserved = Reserved::again(port).await;
         let mut failed = 0;
         while failed < 2 {
             match next(&mut h).await {
@@ -1809,8 +1869,8 @@ mod tests {
         }
         script(port, &lines, &lines);
         starts(&log, 2).await;
-        let tnc = bind_at(port).await;
-        let _conn = accept_started(&tnc).await;
+        let tnc = reserved.listen();
+        let _conn = tnc.accept().await;
         loop {
             match next(&mut h).await {
                 PortEvent::Up => break,
