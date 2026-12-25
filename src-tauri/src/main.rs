@@ -3,6 +3,7 @@
 mod callmove;
 mod commands;
 mod mail;
+mod modem_confirm;
 mod winlink;
 
 use commands::{AppState, VaultCredentials};

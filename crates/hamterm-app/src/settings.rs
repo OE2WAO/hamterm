@@ -1002,6 +1002,34 @@ impl Settings {
         })
     }
 
+    /// Modemprogramme, die mit `new` neu eingetragen oder geändert sind
+    /// (Portname, Programm, Argumente). Sie startet hamterm erst nach einer
+    /// Bestätigung außerhalb der Oberfläche.
+    pub fn new_modem_programs(&self, new: &Settings) -> Vec<(String, String, String)> {
+        let program_of = |p: &PortSettings| match &p.kind {
+            PortKind::ExternalModem { program, args, .. } => {
+                Some((program.trim().to_string(), args.trim().to_string()))
+            }
+            _ => None,
+        };
+        new.ports
+            .iter()
+            .filter_map(|p| {
+                let (program, args) = program_of(p)?;
+                if program.is_empty() {
+                    return None;
+                }
+                let old = self
+                    .ports
+                    .iter()
+                    .find(|q| q.id == p.id)
+                    .and_then(program_of);
+                (old.as_ref() != Some(&(program.clone(), args.clone())))
+                    .then(|| (p.name.clone(), program, args))
+            })
+            .collect()
+    }
+
     /// Bleibt der Transport von Port `id` beim Wechsel von `self` (alt) zu
     /// `new` gleich? Sonst muss die Engine ihn neu starten. Bei Ports eines
     /// Soundkanals (Grundport und weitere Modems) zählt der ganze Kanal:
@@ -4009,6 +4037,40 @@ paclen = 128
             ["OE2WAO", "OE2WAO-2", "N0CALL-5", "N0CALL-6"]
         );
         assert!(s.ext_modem_calls(PortId(99)).is_empty());
+    }
+
+    #[test]
+    fn new_modem_programs_lists_only_changes() {
+        let set = |s: &mut Settings, prog: &str, a: &str| {
+            if let PortKind::ExternalModem { program, args, .. } = &mut s.ports[0].kind {
+                *program = prog.into();
+                *args = a.into();
+            }
+        };
+        let old = ext_modem_settings();
+        let mut new = old.clone();
+        assert!(old.new_modem_programs(&new).is_empty());
+        set(&mut new, " ardopcf ", "{port}");
+        let entry = vec![(
+            "ardop7".to_string(),
+            "ardopcf".to_string(),
+            "{port}".to_string(),
+        )];
+        assert_eq!(old.new_modem_programs(&new), entry);
+        // Unverändert (bis auf Leerraum): keine Rückfrage.
+        let mut same = new.clone();
+        set(&mut same, "ardopcf", " {port} ");
+        assert!(new.new_modem_programs(&same).is_empty());
+        // Andere Argumente zählen, ein geleertes Programm nicht.
+        let mut other = new.clone();
+        set(&mut other, "ardopcf", "{port} -x");
+        assert_eq!(new.new_modem_programs(&other).len(), 1);
+        set(&mut other, "", "");
+        assert!(new.new_modem_programs(&other).is_empty());
+        // Neuer Port mit Programm.
+        let mut added = old.clone();
+        added.ports.clear();
+        assert_eq!(added.new_modem_programs(&new), entry);
     }
 
     #[test]

@@ -2952,6 +2952,13 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Le port {a} est un port modem : aucun digipeater possible",
   ],
   [
+    "Modemprogramm nicht bestätigt – Einstellungen nicht gespeichert",
+    "Modem program not confirmed – settings not saved",
+    "Programma modem non confermato – impostazioni non salvate",
+    "Programa del módem no confirmado: configuración no guardada",
+    "Programme du modem non confirmé – paramètres non enregistrés",
+  ],
+  [
     "Port {a} ist ein Modemport: keine Bake möglich",
     "Port {a} is a modem port: no beacon possible",
     "La porta {a} è una porta modem: nessun beacon possibile",

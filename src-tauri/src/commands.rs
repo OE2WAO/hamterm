@@ -516,6 +516,14 @@ pub async fn save_settings(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let old_settings = state.settings.lock().map_err(|e| e.to_string())?.clone();
+        // Neu eingetragene Modemprogramme startet hamterm nur nach einer
+        // Rückfrage außerhalb der Oberfläche.
+        let programs = old_settings.new_modem_programs(&settings);
+        if !programs.is_empty()
+            && !crate::modem_confirm::confirm(&app, &settings.ui.lang, &programs)
+        {
+            return Err(crate::modem_confirm::MSG_NOT_CONFIRMED.to_string());
+        }
         // Rufzeichen, deren Mail-Einstellungen sich geändert haben.
         let changed = crate::mail::changed_mail_calls(&old_settings, &settings);
         // Box-Anmeldung aus Optionen → Mail gilt dem dort gewählten Rufzeichen; unbekannt ist ein Fehler.
