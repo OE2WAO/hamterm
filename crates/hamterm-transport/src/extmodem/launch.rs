@@ -52,8 +52,42 @@ pub(crate) async fn ensure_running(
         return Ok(None);
     }
     let mut child = spawn(program, &expand_args(&cfg.args, cfg.port))?;
+    // Scheitert der Start oder wird er abgebrochen, endet auch die Gruppe.
+    #[cfg(unix)]
+    let mut guard = GroupGuard(child.id());
     await_port(&mut child, program, &cfg.host, cfg.port, wait).await?;
+    #[cfg(unix)]
+    {
+        guard.0 = None;
+    }
     Ok(Some(child))
+}
+
+/// Schickt `signal` an die Prozessgruppe `pgid`. `false`: nicht zugestellt,
+/// etwa weil die Gruppe leer ist.
+#[cfg(unix)]
+pub(crate) fn signal_group(pgid: u32, signal: &str) -> bool {
+    std::process::Command::new("kill")
+        .args([&format!("-{signal}"), "--", &format!("-{pgid}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Beendet beim Verwerfen die Prozessgruppe: `kill_on_drop` trifft nur das
+/// Kind selbst, etwa `wine`, nicht aber VARA darunter.
+#[cfg(unix)]
+struct GroupGuard(Option<u32>);
+
+#[cfg(unix)]
+impl Drop for GroupGuard {
+    fn drop(&mut self) {
+        if let Some(pgid) = self.0 {
+            signal_group(pgid, "KILL");
+        }
+    }
 }
 
 async fn answers(host: &str, port: u16, limit: Duration) -> bool {
@@ -82,6 +116,9 @@ fn spawn(program: &str, args: &[String]) -> io::Result<Child> {
     if let Some(dir) = working_dir(program) {
         cmd.current_dir(dir);
     }
+    // Eigene Gruppe, damit beim Beenden auch die Enkel erreicht werden.
+    #[cfg(unix)]
+    cmd.process_group(0);
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -311,5 +348,33 @@ mod tests {
             .unwrap_err();
         // Nach `wait` hat tokio keine Prozessnummer mehr: beendet und abgeholt.
         assert!(child.id().is_none());
+    }
+
+    /// Antwortet das Programm nicht, endet auch, was es selbst gestartet hat.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn start_timeout_reaches_grandchildren() {
+        let (_held, port) = free_port();
+        let marker =
+            std::env::temp_dir().join(format!("hamterm-group-{}-{port}", std::process::id()));
+        let args = format!("-c \"sleep 300 & echo $! > '{}'; wait\"", marker.display());
+        ensure_running(&cfg(port, "sh", &args), Duration::from_millis(500))
+            .await
+            .unwrap_err();
+        let pid = std::fs::read_to_string(&marker).unwrap().trim().to_string();
+        let _ = std::fs::remove_file(&marker);
+        timeout(Duration::from_secs(3), async {
+            while std::process::Command::new("kill")
+                .args(["-0", &pid])
+                .stderr(Stdio::null())
+                .status()
+                .unwrap()
+                .success()
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("Enkel läuft noch");
     }
 }

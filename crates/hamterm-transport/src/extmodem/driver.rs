@@ -30,6 +30,8 @@ use tokio::sync::mpsc;
 use tokio::time::Instant;
 
 use super::launch::ensure_running;
+#[cfg(unix)]
+use super::launch::signal_group;
 use super::proto::{CtrlReader, DataIn, Proto};
 use super::{ExtModemCmd, ExtModemEvent, ExtModemType};
 use crate::axudp::{PortError, PortEvent, PortId};
@@ -336,20 +338,27 @@ impl Driver {
         self.serve(ptt_open).await;
         // Erst nach den letzten Befehlen beenden und abholen.
         if let Some(mut child) = self.child.take() {
-            // Unter Unix zuerst höflich: Das Programm gibt seine PTT frei.
+            let deadline = Instant::now() + PROGRAM_GRACE;
+            // Unter Unix zuerst höflich: Das Programm gibt seine PTT frei. Das
+            // Signal geht an die ganze Gruppe (`wine` samt VARA).
             #[cfg(unix)]
-            if let Some(pid) = child.id() {
-                let _ = std::process::Command::new("kill")
-                    .args(["-TERM", &pid.to_string()])
-                    .stdin(std::process::Stdio::null())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .status();
+            let group = child.id();
+            #[cfg(unix)]
+            if let Some(pgid) = group {
+                signal_group(pgid, "TERM");
             }
-            if tokio::time::timeout(PROGRAM_GRACE, child.wait())
+            let ended = tokio::time::timeout_at(deadline, child.wait())
                 .await
-                .is_err()
-            {
+                .is_ok();
+            // Die Enkel haben dieselbe Frist, auch wenn das Kind schon weg ist.
+            #[cfg(unix)]
+            if let Some(pgid) = group {
+                while Instant::now() < deadline && signal_group(pgid, "0") {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                signal_group(pgid, "KILL");
+            }
+            if !ended {
                 let _ = child.kill().await;
             }
         }
@@ -2307,6 +2316,49 @@ mod tests {
             let _ = std::fs::remove_file(f);
         }
         assert!(got, "kein SIGTERM");
+    }
+
+    /// Unter Unix endet mit dem Programm auch, was es selbst gestartet hat.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn group_end_reaches_grandchildren() {
+        let reserved = Reserved::new();
+        let port = reserved.port;
+        let pidfile = marker(port, "grandchild");
+        let args = format!("-c \"sleep 300 & echo $! > '{}'; wait\"", pidfile.display());
+        let config = with_program(port, "sh", args);
+        let ptt = FakePtt::default();
+        let mut h = spawn_ext_modem_with(config, fast(), ptt.opener()).await;
+        let pid = timeout(WAIT, async {
+            loop {
+                let text = std::fs::read_to_string(&pidfile).unwrap_or_default();
+                if text.ends_with('\n') {
+                    return text.trim().to_string();
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("Programm nicht gestartet");
+        let tnc = reserved.listen();
+        let _conn = tnc.accept().await;
+        up_event(&mut h).await;
+        drop(h);
+        let gone = timeout(Duration::from_secs(3), async {
+            while std::process::Command::new("kill")
+                .args(["-0", &pid])
+                .stderr(std::process::Stdio::null())
+                .status()
+                .unwrap()
+                .success()
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .is_ok();
+        let _ = std::fs::remove_file(&pidfile);
+        assert!(gone, "Enkel läuft noch");
     }
 
     #[tokio::test]
