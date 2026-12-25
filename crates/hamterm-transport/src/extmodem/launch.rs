@@ -1,6 +1,7 @@
 //! Startet auf Wunsch das Modemprogramm (ardopcf, VARA) vor dem Verbinden.
 
 use std::io;
+use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -46,12 +47,12 @@ pub(crate) async fn ensure_running(
     cfg: &ExtModemConfig,
     wait: Duration,
 ) -> io::Result<Option<Child>> {
-    let program = cfg.program.trim();
+    let program = unquoted(cfg.program.trim());
     if program.is_empty() || answers(&cfg.host, cfg.port, PROBE_TIMEOUT).await {
         return Ok(None);
     }
     let mut child = spawn(program, &expand_args(&cfg.args, cfg.port))?;
-    await_port(&mut child, &cfg.host, cfg.port, wait).await?;
+    await_port(&mut child, program, &cfg.host, cfg.port, wait).await?;
     Ok(Some(child))
 }
 
@@ -62,6 +63,14 @@ async fn answers(host: &str, port: u16, limit: Duration) -> bool {
     )
 }
 
+/// Windows liefert „Als Pfad kopieren“ mit Anführungszeichen.
+fn unquoted(program: &str) -> &str {
+    program
+        .strip_prefix('"')
+        .and_then(|p| p.strip_suffix('"'))
+        .map_or(program, str::trim)
+}
+
 /// Startet ohne Konsolenfenster und ohne Ein- und Ausgabe.
 fn spawn(program: &str, args: &[String]) -> io::Result<Child> {
     let mut cmd = Command::new(program);
@@ -70,6 +79,9 @@ fn spawn(program: &str, args: &[String]) -> io::Result<Child> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true);
+    if let Some(dir) = working_dir(program) {
+        cmd.current_dir(dir);
+    }
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -84,10 +96,23 @@ fn spawn(program: &str, args: &[String]) -> io::Result<Child> {
     })
 }
 
+/// Ordner des Programms: Dort erwarten VARA und ardopcf ihre Dateien. Nur bei
+/// vollem Pfad, weil ein relativer sonst nicht mehr gefunden würde.
+fn working_dir(program: &str) -> Option<&Path> {
+    let path = Path::new(program);
+    path.is_absolute().then(|| path.parent()).flatten()
+}
+
 /// Wartet, bis der Port antwortet; sonst wird das Kind beendet und abgeholt.
-/// Ein früh beendetes Kind zählt nicht: Startskripte enden, bevor das Modem
-/// lauscht.
-async fn await_port(child: &mut Child, host: &str, port: u16, wait: Duration) -> io::Result<()> {
+/// Endet das Kind mit einem Fehler, wird nicht weiter gewartet. Ein Ende ohne
+/// Fehler zählt nicht: Startskripte enden, bevor das Modem lauscht.
+async fn await_port(
+    child: &mut Child,
+    program: &str,
+    host: &str,
+    port: u16,
+    wait: Duration,
+) -> io::Result<()> {
     let deadline = Instant::now() + wait;
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
@@ -96,6 +121,15 @@ async fn await_port(child: &mut Child, host: &str, port: u16, wait: Duration) ->
         }
         if answers(host, port, left.min(PROBE_TIMEOUT)).await {
             return Ok(());
+        }
+        if let Ok(Some(status)) = child.try_wait() {
+            if !status.success() {
+                // Ohne Code: durch ein Signal beendet (Unix).
+                let code = status.code().unwrap_or(-1);
+                return Err(io::Error::other(format!(
+                    "Modemprogramm „{program}“ beendet sich sofort (Code {code})"
+                )));
+            }
         }
         tokio::time::sleep_until(deadline.min(Instant::now() + PROBE_PAUSE)).await;
     }
@@ -114,6 +148,7 @@ mod tests {
     use crate::extmodem::ExtModemType;
     use crate::soundcard::{PttConfig, PttKind};
     use tokio::net::TcpListener;
+    use tokio::time::timeout;
 
     fn cfg(port: u16, program: &str, args: &str) -> ExtModemConfig {
         ExtModemConfig {
@@ -202,6 +237,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn failing_program_is_reported_early() {
+        let (p, a) = if cfg!(windows) {
+            ("cmd", "/c exit 1")
+        } else {
+            ("sh", "-c \"exit 1\"")
+        };
+        let c = cfg(free_port().await, p, a);
+        let e = timeout(
+            Duration::from_secs(5),
+            ensure_running(&c, Duration::from_secs(30)),
+        )
+        .await
+        .expect("nicht früh gemeldet")
+        .unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            format!("Modemprogramm „{p}“ beendet sich sofort (Code 1)")
+        );
+    }
+
+    #[tokio::test]
+    async fn quotes_around_the_program_are_removed() {
+        let c = cfg(free_port().await, " \"gibt-es-nicht-hamterm\" ", "");
+        let e = ensure_running(&c, Duration::from_millis(300))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "Modemprogramm „gibt-es-nicht-hamterm“ nicht gefunden"
+        );
+    }
+
+    #[test]
+    fn program_runs_in_its_own_folder() {
+        let dir = std::env::temp_dir().join("a b");
+        let program = dir.join("ardopcf");
+        assert_eq!(working_dir(program.to_str().unwrap()), Some(dir.as_path()));
+        // Ohne Ordner (Suchpfad) und relativ bleibt das Verzeichnis, wie es ist.
+        assert_eq!(working_dir("ardopcf"), None);
+        assert_eq!(working_dir("bin/ardopcf"), None);
+    }
+
+    #[tokio::test]
     async fn silent_program_is_an_error() {
         let port = free_port().await;
         let (p, a) = idle_program();
@@ -220,7 +298,7 @@ mod tests {
         let (p, a) = idle_program();
         let mut child = spawn(p, &expand_args(a, port)).unwrap();
         assert!(child.id().is_some());
-        await_port(&mut child, "127.0.0.1", port, Duration::from_millis(300))
+        await_port(&mut child, p, "127.0.0.1", port, Duration::from_millis(300))
             .await
             .unwrap_err();
         // Nach `wait` hat tokio keine Prozessnummer mehr: beendet und abgeholt.

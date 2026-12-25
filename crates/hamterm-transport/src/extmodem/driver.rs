@@ -36,6 +36,10 @@ pub const EXT_MODEM_MAX_TX: Duration = Duration::from_secs(30);
 const PROGRAM_WAIT: Duration = Duration::from_secs(15);
 /// Frist für die letzten Befehle beim Schließen.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
+/// So lange darf ein selbst gestartetes Modem nach `ABORT` das Senden beenden
+/// und sich danach selbst beenden, bevor hamterm es hart beendet. Tastet es
+/// selbst, bliebe der Sender sonst womöglich an.
+const PROGRAM_GRACE: Duration = Duration::from_secs(1);
 /// So viele Ereignisse dürfen warten, bevor nicht weiter gelesen wird.
 const QUEUE_MAX: usize = 64;
 /// Bis hierher wird trotz voller Ereignis-Schlange noch der Befehlsport
@@ -135,6 +139,7 @@ pub async fn spawn_ext_modem_with(
         lost_session: false,
         child: None,
         started: false,
+        was_up: false,
     };
     tokio::spawn(driver.run(ptt_open));
     ExtModemHandle { id, tx, rx }
@@ -163,6 +168,8 @@ struct Driver {
     child: Option<Child>,
     /// hamterm hat das Programm schon einmal gestartet.
     started: bool,
+    /// Das Modem war schon verbunden.
+    was_up: bool,
 }
 
 /// Zustand einer Verbindung zum Modem.
@@ -227,6 +234,23 @@ impl Link {
     }
 }
 
+/// Liest den Befehlsport, bis das Modem nicht mehr sendet (`sending`) bzw.
+/// die Verbindung als getrennt meldet.
+async fn modem_quiet(ctrl: &mut TcpStream, sending: bool) {
+    let mut lines = LineReader::default();
+    let mut buf = [0u8; 1024];
+    while let Ok(n @ 1..) = ctrl.read(&mut buf).await {
+        let quiet = lines.push(&buf[..n]).iter().any(|e| match e {
+            ExtModemEvent::Ptt(false) => sending,
+            ExtModemEvent::Disconnected => !sending,
+            _ => false,
+        });
+        if quiet {
+            return;
+        }
+    }
+}
+
 async fn sleep_to(deadline: Option<Instant>) {
     match deadline {
         Some(t) => tokio::time::sleep_until(t).await,
@@ -239,7 +263,12 @@ impl Driver {
         self.serve(ptt_open).await;
         // Erst nach den letzten Befehlen beenden und abholen.
         if let Some(mut child) = self.child.take() {
-            let _ = child.kill().await;
+            if tokio::time::timeout(PROGRAM_GRACE, child.wait())
+                .await
+                .is_err()
+            {
+                let _ = child.kill().await;
+            }
         }
     }
 
@@ -272,19 +301,24 @@ impl Driver {
                     last_ptt_error = None;
                     match self.start_program().await {
                         Err(End) => return,
-                        Ok(Err(text)) => return self.fail(text).await,
-                        Ok(Ok(())) => {}
-                    }
-                    match self.connect(data_port).await {
-                        Err(End) => return,
-                        Ok(Err(reason)) => reason,
-                        Ok(Ok((ctrl, data))) => {
-                            delay = self.timing.reconnect_min;
-                            match self.session(ctrl, data).await {
-                                Session::End => return,
-                                Session::Lost(reason) => reason,
-                            }
+                        // Beim ersten Mal liegt es an den Einstellungen.
+                        Ok(Err(text)) if !self.started && !self.was_up => {
+                            return self.fail(text).await
                         }
+                        // Später wie ein Verbindungsfehler: neu versuchen.
+                        Ok(Err(text)) => text,
+                        Ok(Ok(())) => match self.connect(data_port).await {
+                            Err(End) => return,
+                            Ok(Err(reason)) => reason,
+                            Ok(Ok((ctrl, data))) => {
+                                delay = self.timing.reconnect_min;
+                                self.was_up = true;
+                                match self.session(ctrl, data).await {
+                                    Session::End => return,
+                                    Session::Lost(reason) => reason,
+                                }
+                            }
+                        },
                     }
                 }
             };
@@ -448,11 +482,13 @@ impl Driver {
             if link.connected {
                 link.end_data();
             }
-            let _ = tokio::time::timeout(CLOSE_TIMEOUT, async {
-                ctrl.write_all(&link.ctrl_out).await?;
-                ctrl.shutdown().await
-            })
-            .await;
+            let _ = tokio::time::timeout(CLOSE_TIMEOUT, ctrl.write_all(&link.ctrl_out)).await;
+            // Ein eigenes Programm wird gleich beendet: erst ausreden lassen.
+            if !lost && self.child.is_some() && (link.connected || link.transmitting) {
+                let quiet = modem_quiet(&mut ctrl, link.transmitting);
+                let _ = tokio::time::timeout(PROGRAM_GRACE, quiet).await;
+            }
+            let _ = tokio::time::timeout(CLOSE_TIMEOUT, ctrl.shutdown()).await;
         }
         if lost && link.connected {
             self.event(ExtModemEvent::Disconnected);
@@ -1310,12 +1346,22 @@ mod tests {
         Tnc::bind().await.port
     }
 
+    /// Belegt ein freigegebenes Paar wieder. Ein paralleler Test kann einen
+    /// der Ports kurz halten, daher mit Wiederholung; der Datenport zuerst,
+    /// damit der Treiber nie nur den Befehlsport findet.
     async fn bind_at(port: u16) -> Tnc {
-        Tnc {
-            ctrl: TcpListener::bind(("127.0.0.1", port)).await.unwrap(),
-            data: TcpListener::bind(("127.0.0.1", port + 1)).await.unwrap(),
-            port,
-        }
+        timeout(WAIT, async {
+            loop {
+                if let Ok(data) = TcpListener::bind(("127.0.0.1", port + 1)).await {
+                    if let Ok(ctrl) = TcpListener::bind(("127.0.0.1", port)).await {
+                        return Tnc { ctrl, data, port };
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("Portpaar bleibt belegt")
     }
 
     /// Wie `accept`, nach der Probe des Programmstarts.
@@ -1410,29 +1456,189 @@ mod tests {
         let _ = std::fs::remove_file(&log);
     }
 
+    /// Skript je Betriebssystem. So stehen die Pfade in Anführungszeichen,
+    /// auch wenn der Temp-Ordner Leerzeichen hat.
+    fn script(port: u16, windows: &[String], unix: &[String]) -> std::path::PathBuf {
+        let ext = if cfg!(windows) { "cmd" } else { "sh" };
+        let path = marker(port, ext);
+        let lines = if cfg!(windows) {
+            format!("@echo off\r\n{}\r\n", windows.join("\r\n"))
+        } else {
+            format!("{}\n", unix.join("\n"))
+        };
+        std::fs::write(&path, lines).unwrap();
+        path
+    }
+
+    /// Programm und Argumenttext zum Ausführen des Skripts.
+    fn run_script(path: &std::path::Path) -> (&'static str, String) {
+        if cfg!(windows) {
+            ("cmd", format!("/c \"{}\"", path.display()))
+        } else {
+            ("sh", format!("\"{}\"", path.display()))
+        }
+    }
+
+    /// Läuft 5 s und schreibt dann `done`.
+    fn long_script(
+        port: u16,
+        started: &std::path::Path,
+        done: &std::path::Path,
+    ) -> std::path::PathBuf {
+        let (s, d) = (started.display(), done.display());
+        script(
+            port,
+            &[
+                format!("echo x>\"{s}\""),
+                "ping -n 6 127.0.0.1 >nul".into(),
+                format!("echo x>\"{d}\""),
+            ],
+            &[
+                format!("echo x>\"{s}\""),
+                "sleep 5".into(),
+                format!("echo x>\"{d}\""),
+            ],
+        )
+    }
+
+    /// Port mit selbst gestartetem Programm, verbunden mit dem Test-TNC.
+    async fn up_with_script(
+        port: u16,
+        path: &std::path::Path,
+        started: &std::path::Path,
+    ) -> (Tnc, Conn, ExtModemHandle) {
+        let (program, args) = run_script(path);
+        let config = with_program(port, program, args);
+        let ptt = FakePtt::default();
+        let mut h = spawn_ext_modem_with(config, fast(), ptt.opener()).await;
+        starts(started, 1).await;
+        let tnc = bind_at(port).await;
+        let mut c = accept_started(&tnc).await;
+        c.lines(7).await;
+        assert_eq!(next(&mut h).await, PortEvent::Up);
+        (tnc, c, h)
+    }
+
     #[tokio::test]
     async fn closing_the_port_ends_the_started_program() {
         let port = free_pair().await;
         let started = marker(port, "started");
         let done = marker(port, "done");
-        let (s, d) = (started.display(), done.display());
-        let (program, args) = shell(
-            format!("echo x>{s}& ping -n 3 127.0.0.1 >nul & echo x>{d}"),
-            format!("echo x>{s}; sleep 2; echo x>{d}"),
+        let path = long_script(port, &started, &done);
+        let (_tnc, _conn, h) = up_with_script(port, &path, &started).await;
+        drop(h);
+        // Länger, als das Programm liefe.
+        tokio::time::sleep(Duration::from_secs(7)).await;
+        let finished = done.exists();
+        for f in [&started, &done, &path] {
+            let _ = std::fs::remove_file(f);
+        }
+        assert!(!finished, "Programm wurde nicht beendet");
+    }
+
+    #[tokio::test]
+    async fn program_gets_time_to_end_itself_after_abort() {
+        let port = free_pair().await;
+        let started = marker(port, "started");
+        let go = marker(port, "go");
+        let done = marker(port, "done");
+        let (s, g, d) = (started.display(), go.display(), done.display());
+        let path = script(
+            port,
+            &[
+                format!("echo x>\"{s}\""),
+                ":wait".into(),
+                format!("if not exist \"{g}\" goto wait"),
+                format!("echo x>\"{d}\""),
+            ],
+            &[
+                format!("echo x>\"{s}\""),
+                format!("while [ ! -e \"{g}\" ]; do sleep 0.05; done"),
+                format!("echo x>\"{d}\""),
+            ],
         );
+        let (_tnc, mut c, h) = up_with_script(port, &path, &started).await;
+        drop(h);
+        assert_eq!(c.lines(1).await, ["ABORT"]);
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        std::fs::write(&go, "x").unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let finished = done.exists();
+        for f in [&started, &go, &done, &path] {
+            let _ = std::fs::remove_file(f);
+        }
+        assert!(finished, "Programm wurde sofort beendet");
+    }
+
+    #[tokio::test]
+    async fn close_waits_until_the_modem_stops_sending() {
+        let port = free_pair().await;
+        let started = marker(port, "started");
+        let done = marker(port, "done");
+        let path = long_script(port, &started, &done);
+        let (_tnc, mut c, mut h) = up_with_script(port, &path, &started).await;
+        c.send("CONNECTED OE1XAB 500\rPTT TRUE\r").await;
+        while next(&mut h).await != modem(ExtModemEvent::Ptt(true)) {}
+        drop(h);
+        assert_eq!(c.lines(2).await, ["ABORT", "PURGEBUFFER"]);
+        // `DISCONNECTED` allein genügt nicht, solange das Modem sendet.
+        c.send("DISCONNECTED\r").await;
+        let mut buf = [0u8; 64];
+        assert!(timeout(Duration::from_millis(300), c.ctrl.read(&mut buf))
+            .await
+            .is_err());
+        c.send("PTT FALSE\r").await;
+        let n = timeout(Duration::from_millis(500), c.ctrl.read(&mut buf))
+            .await
+            .expect("wartet trotz PTT FALSE")
+            .unwrap();
+        assert_eq!(n, 0);
+        for f in [&started, &done, &path] {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+
+    #[tokio::test]
+    async fn failed_restart_is_retried() {
+        let port = free_pair().await;
+        let log = marker(port, "starts");
+        let line = format!("echo x>>\"{}\"", log.display());
+        let lines = [line];
+        let path = script(port, &lines, &lines);
+        let (program, args) = run_script(&path);
         let config = with_program(port, program, args);
         let ptt = FakePtt::default();
         let mut h = spawn_ext_modem_with(config, fast(), ptt.opener()).await;
-        starts(&started, 1).await;
+        starts(&log, 1).await;
+        let tnc = bind_at(port).await;
+        let conn = accept_started(&tnc).await;
+        assert_eq!(next(&mut h).await, PortEvent::Up);
+
+        // Ohne Skript scheitert der Neustart.
+        std::fs::remove_file(&path).unwrap();
+        drop(tnc);
+        drop(conn);
+        let mut failed = 0;
+        while failed < 2 {
+            match next(&mut h).await {
+                PortEvent::Down { reason } => {
+                    failed += usize::from(reason.contains("beendet sich sofort"));
+                }
+                other => panic!("unerwartet: {other:?}"),
+            }
+        }
+        script(port, &lines, &lines);
+        starts(&log, 2).await;
         let tnc = bind_at(port).await;
         let _conn = accept_started(&tnc).await;
-        assert_eq!(next(&mut h).await, PortEvent::Up);
-        drop(h);
-        // Länger, als das Programm liefe.
-        tokio::time::sleep(Duration::from_secs(3)).await;
-        let finished = done.exists();
-        let _ = std::fs::remove_file(&started);
-        let _ = std::fs::remove_file(&done);
-        assert!(!finished, "Programm wurde nicht beendet");
+        loop {
+            match next(&mut h).await {
+                PortEvent::Up => break,
+                PortEvent::Down { .. } | PortEvent::ExtModem(ExtModemEvent::Info(_)) => {}
+                other => panic!("unerwartet: {other:?}"),
+            }
+        }
+        let _ = std::fs::remove_file(&log);
+        let _ = std::fs::remove_file(&path);
     }
 }
