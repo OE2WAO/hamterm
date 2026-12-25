@@ -166,7 +166,7 @@ impl Elevation {
             .iter()
             .filter_map(|(v, w)| v.map(|v| (f64::from(v) * w, *w)))
             .fold((0.0, 0.0), |(s, g), (v, w)| (s + v, g + w));
-        (weight > 1e-9).then(|| sum / weight)
+        (weight > 1e-9).then_some(sum / weight)
     }
 }
 
