@@ -14,7 +14,7 @@ use super::{
     WorkDir, DB_FILE, GROUP_KEYS_BIN, SECRETS_JSON, SECRETS_VAULT, SETTINGS_FILE, STATION_KEY_FILE,
 };
 use super::{is_known_file, is_station_key_file};
-use crate::settings::Settings;
+use crate::settings::{PortKind, Settings};
 use crate::store::SCHEMA_VERSION;
 use crate::vault::StationSecrets;
 
@@ -110,6 +110,11 @@ pub fn restore(
     } else {
         Vec::new()
     };
+    let settings = settings.map(|mut s| {
+        let local = Settings::load(t.settings_dir());
+        notes.extend(drop_foreign_programs(&mut s, &local));
+        s
+    });
 
     // 2. Sicherung vorher; schlägt sie fehl, wird nicht eingespielt. Die
     // Quelle kann selbst eine Sicherung vor dem Einspielen sein: nie aufräumen.
@@ -190,6 +195,36 @@ pub fn restore(
             .map_err(|e| fail(Part::Settings, e, true))?;
     }
     Ok(RestoreReport { safety, notes })
+}
+
+/// Eine Sicherung kann von fremder Hand stammen und darf kein Programm
+/// eintragen, das hamterm startet: Modemprogramm und Argumente bleiben nur,
+/// wenn sie beim selben Port schon hier so eingestellt sind. Liefert je
+/// geleertem Port einen Hinweis.
+fn drop_foreign_programs(restored: &mut Settings, local: &Settings) -> Vec<String> {
+    let mut notes = Vec::new();
+    for p in &mut restored.ports {
+        let known = local.ports.iter().find(|q| q.id == p.id);
+        let PortKind::ExternalModem { program, args, .. } = &mut p.kind else {
+            continue;
+        };
+        if program.is_empty() && args.is_empty() {
+            continue;
+        }
+        let same = matches!(
+            known.map(|q| &q.kind),
+            Some(PortKind::ExternalModem { program: a, args: b, .. }) if a == program && b == args
+        );
+        if !same {
+            program.clear();
+            args.clear();
+            notes.push(format!(
+                "Port „{}“: Modemprogramm aus der Sicherung nicht übernommen – bitte unter PORTS prüfen und neu eintragen",
+                p.name
+            ));
+        }
+    }
+    notes
 }
 
 /// Liest, entschlüsselt und entpackt; nur bekannte Dateien bleiben übrig.

@@ -10,7 +10,7 @@ use zeroize::Zeroizing;
 
 use super::format::{self, Contents, FormatError, Manifest, FORMAT};
 use super::*;
-use crate::settings::Settings;
+use crate::settings::{PortKind, Settings};
 use crate::store::{NewLogEntry, Station, StationKind, Store, SCHEMA_VERSION};
 use crate::vault::{KeyProtector, SecretKind, UnprotectError, Vault};
 
@@ -1497,7 +1497,7 @@ fn create_releases_vault_before_building() {
 
 #[test]
 fn roundtrip_with_kiss_ports() {
-    use crate::settings::{PortKind, PortSettings};
+    use crate::settings::PortSettings;
     use hamterm_transport::{KissInit, PortId};
     let mut a = Mock::filled("OE2WAO", &["OE2XZR"]);
     let mut s = Settings::load(&a.settings_dir);
@@ -1548,7 +1548,6 @@ fn roundtrip_with_kiss_ports() {
 
 #[test]
 fn old_backup_with_axudp_port_restores() {
-    use crate::settings::PortKind;
     // settings.toml aus 0.6.0 (Port mit `[ports.axudp]`) unverändert im Backup.
     let mut a = Mock::filled("OE2WAO", &["OE2XZR"]);
     fs::write(
@@ -1576,7 +1575,6 @@ fn old_backup_with_axudp_port_restores() {
 
 #[test]
 fn restore_reports_dropped_unreadable_port() {
-    use crate::settings::PortKind;
     let mut a = Mock::filled("OE2WAO", &["OE2XZR"]);
     fs::write(
         a.settings_dir.join("settings.toml"),
@@ -1775,4 +1773,73 @@ fn restore_v4_backup_database_into_v5() {
     let safety = b.safety_dir();
     restore(&mut b, &file, None, &[Part::Stations], &safety).unwrap();
     assert_eq!(b.calls(), vec!["OE2XZR".to_string()]);
+}
+
+/// Modemport mit Programmaufruf in den Einstellungen von `m` speichern.
+fn save_modem_program(m: &Mock, program: &str, args: &str) {
+    let port = serde_json::from_value(serde_json::json!({
+        "id": 3,
+        "name": "ARDOP",
+        "kind": {
+            "type": "external_modem",
+            "modem": "ardop",
+            "ptt": "none",
+            "program": program,
+            "args": args,
+        },
+    }))
+    .unwrap();
+    let mut s = Settings::default();
+    s.set_single_call("OE2WAO", 0);
+    s.ports.push(port);
+    s.save(&m.settings_dir).unwrap();
+}
+
+/// Spielt die Einstellungen aus `source` in `target` ein; liefert Programm,
+/// Argumente und Hinweise.
+fn restore_modem(source: &mut Mock, target: &mut Mock) -> (String, String, Vec<String>) {
+    let (_d, file) = out_file();
+    create(source, &[Part::Settings], None, &file).unwrap();
+    let dir = target.safety_dir();
+    let r = restore(target, &file, None, &[Part::Settings], &dir).unwrap();
+    let applied = target.applied.last().unwrap();
+    let port = applied.ports.iter().find(|p| p.id.0 == 3).unwrap();
+    let PortKind::ExternalModem { program, args, .. } = &port.kind else {
+        panic!("kein Modemport")
+    };
+    (program.clone(), args.clone(), r.notes)
+}
+
+const PROGRAM_NOTE: &str = "Port „ARDOP“: Modemprogramm aus der Sicherung nicht übernommen – bitte unter PORTS prüfen und neu eintragen";
+
+#[test]
+fn restore_drops_foreign_modem_program() {
+    let mut a = Mock::filled("OE2WAO", &["OE2XZR"]);
+    save_modem_program(&a, "evil.exe", "-x");
+    // Kein solcher Port am Ziel, anderes Programm, nur andere Argumente.
+    for local in [None, Some(("ardopcf", "-x")), Some(("evil.exe", "-y"))] {
+        let mut b = Mock::filled("OE2WAO", &["OE2XZR"]);
+        if let Some((program, args)) = local {
+            save_modem_program(&b, program, args);
+        }
+        let (program, args, notes) = restore_modem(&mut a, &mut b);
+        assert_eq!((program.as_str(), args.as_str()), ("", ""), "{local:?}");
+        assert_eq!(notes, [PROGRAM_NOTE], "{local:?}");
+    }
+}
+
+#[test]
+fn restore_keeps_local_modem_program() {
+    let mut a = Mock::filled("OE2WAO", &["OE2XZR"]);
+    save_modem_program(&a, "ardopcf", "{port}");
+    let mut b = Mock::filled("OE2WAO", &["OE2XZR"]);
+    save_modem_program(&b, "ardopcf", "{port}");
+    let (program, args, notes) = restore_modem(&mut a, &mut b);
+    assert_eq!((program.as_str(), args.as_str()), ("ardopcf", "{port}"));
+    assert!(notes.is_empty(), "{notes:?}");
+    // Sicherung ohne Programm: nichts zu melden.
+    save_modem_program(&a, "", "");
+    let (program, _, notes) = restore_modem(&mut a, &mut b);
+    assert_eq!(program, "");
+    assert!(notes.is_empty(), "{notes:?}");
 }
