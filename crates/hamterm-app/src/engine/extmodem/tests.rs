@@ -823,3 +823,153 @@ fn mail_sync_over_modem_via_node() {
     );
     assert!(seen.contains(&"Knoten: C OE0BOX-8".to_string()), "{seen:?}");
 }
+
+// ---- Fix-Runde 1 ----
+
+/// Modem weg im Aufbau: Sitzung endet `Timeout`, kein Auftrag an den toten
+/// Treiber, keine Sperre für den nächsten Aufbau.
+#[tokio::test]
+async fn port_lost_while_connecting_ends_without_abort_or_hold() {
+    let mut t = T::new(AcceptMode::All, false);
+    let id = t.connect("N1BOX", &[]).unwrap();
+    t.cmds();
+    t.events();
+    t.e.ext_port_lost(P1);
+    let ev = t.events();
+    assert_eq!(
+        states(&ev, id),
+        vec![(LinkState::Disconnected, Some(DisconnectReason::Timeout))]
+    );
+    assert!(debug_texts(&ev).contains(&"Verbindung zum Modem verloren".to_string()));
+    assert!(t.cmds().is_empty());
+    assert!(t.connect("N1BOX", &[]).is_ok());
+}
+
+/// Eigener Aufbau abgelehnt (`DISCONNECTED`): Das ABORT darauf geht noch
+/// hinaus, sperrt den Port aber nicht.
+#[tokio::test]
+async fn refused_attempt_does_not_hold_the_port() {
+    let mut t = T::new(AcceptMode::All, false);
+    let id = t.connect("N1BOX", &[]).unwrap();
+    t.cmds();
+    t.events();
+    t.ev(ExtModemEvent::Disconnected);
+    assert_eq!(
+        states(&t.events(), id),
+        vec![(LinkState::Disconnected, Some(DisconnectReason::Refused))]
+    );
+    assert_eq!(t.cmds(), vec![ExtModemCmd::Abort]);
+    assert!(t.connect("N1BOX", &[]).is_ok());
+}
+
+/// Wiederholtes `CONNECTED` derselben Verbindung beendet nichts.
+#[tokio::test]
+async fn repeated_connected_is_ignored() {
+    let mut t = T::new(AcceptMode::All, false);
+    let id = t.outgoing("N1BOX");
+    t.connected("N1BOX", 1);
+    let ev = t.events();
+    assert!(states(&ev, id).is_empty(), "{ev:?}");
+    assert!(opened(&ev).is_empty());
+    assert!(t.cmds().is_empty());
+    assert_eq!(t.e.modem_session(P1), Some(id));
+    // Eingehend ebenso: keine zweite Begrüßung.
+    let mut t = T::new(AcceptMode::All, false);
+    t.connected("N5CAL", 3);
+    let id = opened(&t.events())[0].0;
+    t.cmds();
+    t.connected("N5CAL", 3);
+    let ev = t.events();
+    assert!(
+        opened(&ev).is_empty() && states(&ev, id).is_empty(),
+        "{ev:?}"
+    );
+    assert!(t.cmds().is_empty());
+}
+
+/// Sanftes Trennen wartet, solange der Puffer des Modems sinkt; ohne
+/// Fortschritt nach 120 s wird getrennt.
+#[tokio::test(start_paused = true)]
+async fn graceful_disconnect_waits_while_buffer_decreases() {
+    let mut t = T::new(AcceptMode::All, false);
+    let id = t.outgoing("N1BOX");
+    t.e.send_user(id, &"x".repeat(999)).unwrap();
+    t.ev(ExtModemEvent::Buffer(1000));
+    t.cmds();
+    t.e.disconnect(id).unwrap();
+    assert!(t.cmds().is_empty(), "wartet auf die Daten");
+    for left in [800, 600, 400, 200] {
+        tokio::time::advance(Duration::from_secs(100)).await;
+        t.e.tick();
+        t.ev(ExtModemEvent::Buffer(left));
+        assert!(t.cmds().is_empty(), "noch {left} Byte");
+    }
+    t.ev(ExtModemEvent::Buffer(0));
+    assert_eq!(t.cmds(), vec![ExtModemCmd::Disconnect]);
+    t.ev(ExtModemEvent::Disconnected);
+    t.events();
+
+    // Ohne Fortschritt: nach 120 s getrennt.
+    let id = t.outgoing("N1BOX");
+    t.e.send_user(id, "abc\n").unwrap();
+    t.ev(ExtModemEvent::Buffer(4));
+    t.cmds();
+    t.e.disconnect(id).unwrap();
+    tokio::time::advance(Duration::from_secs(119)).await;
+    t.e.tick();
+    assert!(t.cmds().is_empty());
+    tokio::time::advance(Duration::from_secs(2)).await;
+    t.e.tick();
+    assert_eq!(t.cmds(), vec![ExtModemCmd::Disconnect]);
+    assert!(debug_texts(&t.events())
+        .contains(&"Modem sendet seit 120 s nichts mehr – Verbindung wird getrennt".to_string()));
+}
+
+/// YAPP über eine langsame Strecke: Der Puffer sinkt nur alle 60 s um
+/// gut einen Block, die ganze Übertragung dauert weit über 120 s und
+/// gelingt trotzdem (Zustellung nach Fortschritt, nicht erst bei `BUFFER 0`).
+#[tokio::test(start_paused = true)]
+async fn slow_yapp_send_survives_long_transfer() {
+    let mut t = T::new(AcceptMode::All, false);
+    t.connected("N5CAL", 1);
+    t.cmds();
+    let src = t.dir.path().join("a.bin");
+    std::fs::write(&src, vec![0x55u8; 10_000]).unwrap();
+    let id = modem_sid(&t);
+    t.e.send_file(id, &src, TxCompression::None, TransferProtocol::Yapp)
+        .unwrap();
+    let mut handed = data_of(&t.cmds()).len();
+    let mut aired = 0usize;
+    // RR → HD, RF → Daten.
+    t.ev(ExtModemEvent::Data(vec![0x06, 0x01]));
+    handed += data_of(&t.cmds()).len();
+    t.ev(ExtModemEvent::Data(vec![0x06, 0x02]));
+    let t0 = tokio::time::Instant::now();
+    let mut ef = false;
+    for _ in 0..500 {
+        let cmds = t.cmds();
+        ef |= cmds
+            .iter()
+            .any(|c| matches!(c, ExtModemCmd::Data { bytes, .. } if bytes == &[3, 1]));
+        handed += data_of(&cmds).len();
+        if ef && aired >= handed {
+            break;
+        }
+        tokio::time::advance(Duration::from_secs(60)).await;
+        t.e.tick();
+        aired = (aired + 300).min(handed);
+        t.ev(ExtModemEvent::Buffer(handed - aired));
+    }
+    assert!(ef, "EF nicht gesendet");
+    assert!(
+        t0.elapsed() > Duration::from_secs(600),
+        "{:?}",
+        t0.elapsed()
+    );
+    // AF → ET, AT → fertig.
+    t.ev(ExtModemEvent::Data(vec![0x06, 0x03]));
+    t.ev(ExtModemEvent::Data(vec![0x06, 0x04]));
+    let states = transfer_states(&t.events());
+    assert!(!states.contains(&TransferState::Failed), "{states:?}");
+    assert_eq!(states.last(), Some(&TransferState::Done));
+}

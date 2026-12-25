@@ -1322,7 +1322,9 @@ mod tests {
             e,
             Event::SessionState { id, state: hamterm_ax25::LinkState::Connected, .. } if *id == sid
         )));
-        // Modem nicht erreichbar: die Sitzung endet.
+        // Modem nicht erreichbar, Reihenfolge wie vom Treiber (PTT aus,
+        // dann `Down`, kein `Disconnected`): die Sitzung endet.
+        t.r.port_msg(msg(&t, 5, PortEvent::Transmit(false)));
         t.r.port_msg(msg(
             &t,
             5,

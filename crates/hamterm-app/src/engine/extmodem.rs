@@ -20,7 +20,7 @@ use hamterm_transport::{ExtModemCmd, ExtModemEvent, PortId};
 use tokio::sync::mpsc;
 
 use super::session_link::SessionLink;
-use super::state::{Engine, PortTx, MAX_LIVE_SESSIONS, MSG_RESTORING};
+use super::state::{Engine, PortTx, MAX_LIVE_SESSIONS, MODEM_DISCONNECT_MS, MSG_RESTORING};
 use super::{Event, ExtModemPortState, SessionId};
 use crate::incoming::{self, Decision};
 
@@ -186,6 +186,11 @@ impl Engine {
                     s.buffer = 0;
                 });
                 self.ext_forward(port, &ExtModemEvent::Disconnected);
+                // Ein ABORT als Antwort darauf (ModemLink im Aufbau) sperrt
+                // nicht: Das Modem hat eben getrennt gemeldet.
+                if let Some(e) = self.ext.get_mut(&port) {
+                    e.hold_until = None;
+                }
             }
             ExtModemEvent::Data(d) => {
                 if self.modem_session(port).is_some() {
@@ -214,18 +219,25 @@ impl Engine {
         }
     }
 
-    /// Meldung an die laufende Modemsitzung des Ports.
+    /// Meldung an die laufende Modemsitzung des Ports. Sinkt der Puffer
+    /// des Modems, verlängert das ein wartendes sanftes Trennen.
     fn ext_forward(&mut self, port: PortId, ev: &ExtModemEvent) {
         let Some(id) = self.modem_session(port) else {
             return;
         };
         let now = self.now_ms();
-        let out = self
-            .sessions
-            .get_mut(&id)
-            .and_then(|s| s.link.as_modem_mut())
-            .map(|m| m.on_event(ev, now))
-            .unwrap_or_default();
+        let Some(s) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let Some(m) = s.link.as_modem_mut() else {
+            return;
+        };
+        let before = m.tx_buffer();
+        let out = m.on_event(ev, now);
+        let progress = matches!(ev, ExtModemEvent::Buffer(n) if *n < before);
+        if progress && s.disc_deadline.is_some() {
+            s.disc_deadline = Some(now + MODEM_DISCONNECT_MS);
+        }
         self.handle_outputs(id, out);
     }
 
@@ -246,7 +258,16 @@ impl Engine {
             };
             let state = s.link.state();
             let own = s.link.remote().clone();
-            if state == LinkState::Connecting && parsed.as_ref() == Some(&own) {
+            let same = parsed.as_ref() == Some(&own);
+            // Wiederholte Meldung derselben Verbindung: nichts Neues.
+            let bound = match &s.link {
+                SessionLink::Modem(m) => m.session(),
+                SessionLink::Ax25(_) => 0,
+            };
+            if same && state != LinkState::Connecting && bound == session {
+                return;
+            }
+            if state == LinkState::Connecting && same {
                 let ev = ExtModemEvent::Connected {
                     remote,
                     bandwidth,

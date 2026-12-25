@@ -503,9 +503,9 @@ impl Driver {
             }
             let _ = tokio::time::timeout(CLOSE_TIMEOUT, ctrl.shutdown()).await;
         }
-        if lost && link.connected {
-            self.event(ExtModemEvent::Disconnected);
-        }
+        // Kein `Disconnected` nach Verlust: Das Modem hat nicht getrennt. Die
+        // Engine beendet die Sitzung auf das folgende `Down` hin (Verbindung
+        // zum Modem verloren).
         if off.is_err() {
             // Neu öffnen; das `Drop` versucht noch einmal auszuschalten.
             self.ptt = None;
@@ -1031,7 +1031,7 @@ mod tests {
                 None
             };
             assert_eq!(next(&mut h).await, PortEvent::Transmit(false));
-            assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
+            // Verlust mitten in der Verbindung: kein `Disconnected`, nur `Down`.
             let e = next(&mut h).await;
             assert!(matches!(e, PortEvent::Down { .. }), "{e:?}");
             assert_eq!(ptt.log().last(), Some(&false));
@@ -1209,7 +1209,6 @@ mod tests {
         let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
         connected(&mut c, &mut h).await;
         flood(&h, 500).await;
-        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
         let e = next(&mut h).await;
         assert!(
             matches!(&e, PortEvent::Down { reason } if reason == "Modem nimmt keine Daten an"),

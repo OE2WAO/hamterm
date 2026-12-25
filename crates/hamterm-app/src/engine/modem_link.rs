@@ -28,8 +28,11 @@ pub(super) struct ModemLink {
     deadline: Option<u64>,
     /// Nächste zu vergebende `SendId`.
     next_id: u64,
-    /// Noch nicht zugestellte `send`-Aufrufe, der älteste zuerst.
-    pending: Vec<SendId>,
+    /// Noch nicht zugestellte `send`-Aufrufe, der älteste zuerst, je mit
+    /// dem Stand von `sent_total` nach seinen Bytes.
+    pending: std::collections::VecDeque<(SendId, u64)>,
+    /// Bytes, die diese Verbindung dem Modem übergeben hat.
+    sent_total: u64,
     /// Vom Modem gemeldete, noch nicht gesendete Bytes.
     tx_buffer: usize,
     /// Noch nicht abgeholte Aufträge ans Modem.
@@ -48,7 +51,8 @@ impl ModemLink {
             stats: LinkStats::default(),
             deadline: None,
             next_id: 0,
-            pending: Vec::new(),
+            pending: Default::default(),
+            sent_total: 0,
             tx_buffer: 0,
             cmds: Vec::new(),
         }
@@ -92,9 +96,12 @@ impl ModemLink {
         &self.remote
     }
 
-    /// Vom Modem gemeldete, noch nicht gesendete Bytes (die Oberfläche
-    /// bekommt den Wert über `ExtModemPortState`).
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Nummer der Modemverbindung (0 vor `Connected`).
+    pub(super) fn session(&self) -> u64 {
+        self.session
+    }
+
+    /// Vom Modem gemeldete, noch nicht gesendete Bytes.
     pub(super) fn tx_buffer(&self) -> usize {
         self.tx_buffer
     }
@@ -151,7 +158,8 @@ impl ModemLink {
             return (id, vec![LinkOutput::Delivered(id)]);
         }
         self.stats.tx_bytes += data.len() as u64;
-        self.pending.push(id);
+        self.sent_total += data.len() as u64;
+        self.pending.push_back((id, self.sent_total));
         self.cmds.push(ExtModemCmd::Data {
             session: self.session,
             bytes: data.to_vec(),
@@ -195,10 +203,17 @@ impl ModemLink {
                 self.stats.rx_bytes += d.len() as u64;
                 out.push(LinkOutput::Data(d.clone()));
             }
+            // Fortschritt statt erst `BUFFER 0`: Was nicht mehr im Puffer
+            // des Modems liegt, ist gesendet (und von ARQ bestätigt).
             ExtModemEvent::Buffer(n) if up => {
                 self.tx_buffer = *n;
-                if *n == 0 {
-                    out.extend(self.pending.drain(..).map(LinkOutput::Delivered));
+                let acked = self.sent_total.saturating_sub(*n as u64);
+                while let Some(&(id, end)) = self.pending.front() {
+                    if end > acked {
+                        break;
+                    }
+                    self.pending.pop_front();
+                    out.push(LinkOutput::Delivered(id));
                 }
             }
             _ => {}
@@ -417,6 +432,27 @@ mod tests {
         assert_eq!(l.tx_buffer(), 0);
         assert!(!l.has_pending_data());
         assert!(l.on_event(&ExtModemEvent::Buffer(0), 50).is_empty());
+    }
+
+    #[test]
+    fn buffer_progress_delivers_finished_sends_only() {
+        let mut l = connected();
+        let (a, _) = l.send(b"12345", 20);
+        let (b, _) = l.send(b"678", 21);
+        l.take_cmds();
+        assert!(l.on_event(&ExtModemEvent::Buffer(8), 22).is_empty());
+        // 4 Byte noch im Modem: der erste Block (5) ist durch, der zweite nicht.
+        assert!(l.on_event(&ExtModemEvent::Buffer(6), 23).is_empty());
+        assert_eq!(
+            l.on_event(&ExtModemEvent::Buffer(3), 24),
+            vec![LinkOutput::Delivered(a)]
+        );
+        assert!(l.has_pending_data());
+        assert_eq!(
+            l.on_event(&ExtModemEvent::Buffer(0), 25),
+            vec![LinkOutput::Delivered(b)]
+        );
+        assert!(!l.has_pending_data());
     }
 
     #[test]

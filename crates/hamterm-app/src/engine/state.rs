@@ -28,6 +28,10 @@ use crate::{ssid, text};
 /// Höchstwartezeit eines sanften Trennens, danach wird hart getrennt.
 pub(super) const GRACEFUL_DISCONNECT_MS: u64 = 30_000;
 
+/// Externes Modem (langsame KW-Strecke): sanftes Trennen wartet so lange
+/// ohne Fortschritt (sinkender `BUFFER`); jeder Fortschritt verlängert.
+pub(super) const MODEM_DISCONNECT_MS: u64 = 120_000;
+
 /// Getrennte Sitzungen werden so lange nach dem Schließen entfernt
 /// (die Oberfläche führt ihren eigenen Verlauf).
 pub(super) const REAP_AFTER_MS: u64 = 10 * 60 * 1000;
@@ -379,10 +383,15 @@ impl Engine {
             if s.disc_deadline.is_some_and(|d| d <= now) {
                 s.disc_deadline = None;
                 let port = s.port;
+                let modem = matches!(s.link, SessionLink::Modem(_));
                 let out = s.link.disconnect(now);
                 self.debug(
                     port,
-                    "Daten nach 30 s nicht bestätigt – Verbindung wird getrennt",
+                    if modem {
+                        "Modem sendet seit 120 s nichts mehr – Verbindung wird getrennt"
+                    } else {
+                        "Daten nach 30 s nicht bestätigt – Verbindung wird getrennt"
+                    },
                 );
                 self.handle_outputs(id, out);
             }
@@ -1560,12 +1569,21 @@ impl Engine {
             // Im Verbindungsaufbau wird nicht gewartet: Der Link bricht ab
             // (ein DISC, sofort getrennt). Im Zustand `Disconnecting` trennt
             // ein erneutes Trennen sofort lokal.
-            s.disc_deadline = Some(now + GRACEFUL_DISCONNECT_MS);
-            self.debug(
-                port,
-                "Trennen wartet auf Bestätigung der gesendeten Daten (höchstens 30 s; \
-                 erneut Trennen = sofort)",
-            );
+            if matches!(s.link, SessionLink::Modem(_)) {
+                s.disc_deadline = Some(now + MODEM_DISCONNECT_MS);
+                self.debug(
+                    port,
+                    "Trennen wartet, bis das Modem die Daten gesendet hat (bis 120 s ohne \
+                     Fortschritt; erneut Trennen = sofort)",
+                );
+            } else {
+                s.disc_deadline = Some(now + GRACEFUL_DISCONNECT_MS);
+                self.debug(
+                    port,
+                    "Trennen wartet auf Bestätigung der gesendeten Daten (höchstens 30 s; \
+                     erneut Trennen = sofort)",
+                );
+            }
         } else {
             let out = s.link.disconnect(now);
             self.handle_outputs(id, out);
