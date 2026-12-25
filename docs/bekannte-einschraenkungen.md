@@ -99,6 +99,19 @@ hamterm hält intakte Frames hinter einer Lücke zurück und gibt sie erst lück
 - **CM108 hält den Zustand:** Der Chip behält den zuletzt gesetzten GPIO-Pegel. Endet hamterm beim Senden unerwartet (Absturz, Prozess beendet), bleibt der Sender an, bis der USB-Stecker gezogen wird. hamterm schaltet die PTT beim Öffnen und Schließen des Ports aus; der Sendezeitbegrenzer (TOT) des Funkgeräts sollte trotzdem an sein.
 - **CM108 nach dem Umstecken:** Das Gerät wird über die USB-Buchse wiedererkannt. An einer anderen Buchse muss es unter PORTS neu gewählt werden. Zwei Ports können sich ein CM108 nicht teilen, auch nicht mit verschiedenen GPIO-Pins.
 
+## Externes Modem (ARDOP)
+
+- **Nur gegen ein nachgebautes Modem geprüft.** Weder mit echtem ardopcf noch mit Funkgerät erprobt; Befehle, Meldungen, PTT-Verhalten und Zeitgrenzen können sich in der Praxis anders zeigen.
+- **Eine Verbindung je Modemport.** Ein zweiter Verbindungswunsch auf demselben Port wird abgelehnt.
+- **Keine Digipeater im ersten Schritt.** Ein Modemport erreicht die Gegenstelle direkt; weiter geht es nur über Knoten (`C …` nach dem Verbinden).
+- **Baken und APRS gehen nicht über Modemports.**
+- **Langsame Strecken:** YAPP und DIDADIT brechen ab, wenn weniger als etwa ein Block je 120 s durchkommt.
+- **„Zugestellt“** richtet sich nach dem vom Modem gemeldeten Sendepuffer und kann in Einzelfällen zu früh erscheinen.
+- **Nach dem Verbindungsende** können Daten, die schon im Netzwerkpuffer zum Modem lagen, trotz des Löschbefehls noch beim Modem ankommen; im ungünstigen Fall erreichen einzelne Bytes die nächste Gegenstelle.
+- **Selbst gestartetes Modemprogramm:** hamterm beendet es beim Schließen des Ports nach einer kurzen Frist (etwa 1 s) hart, auch unter Windows. Ein Programm, das schon lief, bleibt unberührt.
+- **Sicherung einspielen:** Programmpfad und Argumente werden nicht aus der Sicherung übernommen (außer sie stimmen mit den schon eingetragenen überein); unter PORTS neu eintragen.
+- **Höchstens 11 eigene Rufzeichen** (das erste und 10 weitere) meldet hamterm beim Modem an; für die übrigen steht ein Hinweis im Monitor.
+
 ## Phase 6a: KISS nur nachgebildet geprüft
 
 - **Nur nachgebaute Gegenstellen.** KISS über TCP und KISS seriell sind nur gegen nachgebaute TNCs (lokaler TCP-Server, nachgebautes serielles Gerät) und mit zwei Engines über einen nachgebauten Funkweg geprüft. Echtes Direwolf, TH-D72, TH-D75, die Kenwood-Treiber und Bluetooth wurden nicht ausprobiert; die Befehlsfolgen der Kenwood-Profile (TH-D72: `TC 1`, `TN 2,x`, `HB`, `KISS ON`, `RESTART`; TH-D75: `AS`, `TN 2,x`) wurden einmal per Terminal an einem TH-D72 und einem TH-D75 nachvollzogen, aber nicht im laufenden hamterm; dass `AS` beim TH-D75 die Funk-Datenrate (Menü 505) ist, ist nicht dokumentiert. Pausen und Abläufe können bei anderen Geräten oder Firmware abweichen (Profil „Eigene Befehle“ als Ausweg). Beim Neustart eines seriellen Ports (Speichern geänderter Einstellungen, Ausschalten) wartet hamterm vor der Ausstiegsfolge, bis die zuletzt gesendeten Frames nach seiner Schätzung (Länge, Funk-Datenrate, TXDELAY) ausgesendet sind, höchstens 10 s; beim Beenden von hamterm wartet es dafür und für die Ausstiegsfolge höchstens 6 s (Fenster schon geschlossen), danach endet der Prozess auch ohne sie.
