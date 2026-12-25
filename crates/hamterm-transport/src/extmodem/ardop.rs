@@ -7,7 +7,7 @@ use super::{ExtModemCmd, ExtModemEvent, ARDOP_ATTEMPTS_MAX, ARDOP_ATTEMPTS_MIN};
 const LINE_MAX: usize = 4096;
 
 /// Befehle von hamterm, deren Antwortecho verschluckt wird.
-const ECHOED: [&str; 10] = [
+const ECHOED: [&str; 11] = [
     "INITIALIZE",
     "PROTOCOLMODE",
     "ARQTIMEOUT",
@@ -18,6 +18,7 @@ const ECHOED: [&str; 10] = [
     "ARQCALL",
     "DISCONNECT",
     "ABORT",
+    "PURGEBUFFER",
 ];
 
 fn listen_line(listen: bool) -> String {
