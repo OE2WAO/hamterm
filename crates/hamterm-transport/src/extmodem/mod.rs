@@ -4,8 +4,10 @@
 
 pub mod ardop;
 pub mod driver;
+pub mod launch;
 
 pub use driver::*;
+pub use launch::expand_args;
 
 /// Befehlsport von ARDOP (Datenport = Befehlsport + 1).
 pub const ARDOP_DEFAULT_PORT: u16 = 8515;

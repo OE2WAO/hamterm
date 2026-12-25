@@ -12,7 +12,7 @@ hamterm-ax25 = { path = "../hamterm-ax25" }
 hamterm-modem = { path = "../hamterm-modem" }
 serde = { version = "1", features = ["derive"], optional = true }
 serialport = { version = "4", default-features = false }
-tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util", "process"] }
 
 # PTT über CM108-kompatible Soundkarten (HID).
 [target.'cfg(windows)'.dependencies]
