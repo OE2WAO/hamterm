@@ -826,9 +826,6 @@ mod tests {
         assert!(privileged_text().contains("unter 1024"));
     }
 
-    /// Programmende: Die PTT einer Soundkarte ist sicher aus, bevor die
-    /// Engine aufhört zu warten (danach endet der Prozess ohne `Drop`, ein
-    /// per CI-V getastetes Funkgerät bliebe auf Senden).
     /// Modemports schließen beim Programmende mit den seriellen Ports
     /// (`holds_device`): Auch sie müssen in `EXIT_SERIAL_WAIT` fertig sein.
     #[test]
@@ -840,6 +837,9 @@ mod tests {
         assert!(EXIT_SERIAL_WAIT + EXIT_FLUSH < Duration::from_secs(6));
     }
 
+    /// Programmende: Die PTT einer Soundkarte ist sicher aus, bevor die
+    /// Engine aufhört zu warten (danach endet der Prozess ohne `Drop`, ein
+    /// per CI-V getastetes Funkgerät bliebe auf Senden).
     #[test]
     fn soundcard_exit_keyed_time_fits_exit_wait() {
         use hamterm_transport::{

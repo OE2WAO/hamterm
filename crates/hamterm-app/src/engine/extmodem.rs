@@ -26,6 +26,9 @@ use crate::incoming::{self, Decision};
 /// So lange wartet ein Verbindungsaufbau nach einem `ABORT` höchstens auf
 /// das `DISCONNECTED` des Modems.
 pub(super) const ABORT_HOLD_MS: u64 = 3_000;
+/// Meldet das Modem `NEWSTATE DISC`, ist es frei: Die Wartezeit nach einem
+/// `ABORT` schrumpft auf diese Spanne (für ein `DISCONNECTED` danach).
+pub(super) const DISC_HOLD_MS: u64 = 500;
 
 /// Laufzeitzustand eines Modemports.
 #[derive(Default)]
@@ -205,7 +208,14 @@ impl Engine {
                 self.debug(port, format!("Modem: Zustand {st}"));
                 // `DISC` beendet einen eigenen Aufbau (ardopcf meldet einen
                 // gescheiterten Ruf womöglich nur so).
+                let disc = st.trim().eq_ignore_ascii_case("DISC");
                 self.ext_forward(port, &ExtModemEvent::NewState(st));
+                if disc {
+                    let until = self.now_ms() + DISC_HOLD_MS;
+                    if let Some(h) = self.ext.get_mut(&port).and_then(|e| e.hold_until.as_mut()) {
+                        *h = (*h).min(until);
+                    }
+                }
             }
             ExtModemEvent::Fault(t) => self.debug(port, format!("Modem meldet Fehler: {t}")),
             ExtModemEvent::Info(t) => self.debug(port, format!("Modem: {t}")),

@@ -1007,18 +1007,25 @@ async fn large_compressed_send_is_one_command_and_abort_follows() {
 }
 
 /// ardopcf meldet einen gescheiterten Ruf womöglich nur mit `NEWSTATE DISC`.
-#[tokio::test]
+/// Danach ist das Modem frei: Der nächste Ruf wartet nur kurz.
+#[tokio::test(start_paused = true)]
 async fn newstate_disc_ends_a_connect_attempt_as_refused() {
     let mut t = T::new(AcceptMode::All, false);
     let id = t.connect("N1BOX", &[]).unwrap();
     t.cmds();
     t.events();
+    t.ev(ExtModemEvent::NewState("ISS".into()));
     t.ev(ExtModemEvent::NewState(" disc ".into()));
     assert_eq!(
         states(&t.events(), id),
         vec![(LinkState::Disconnected, Some(DisconnectReason::Refused))]
     );
     assert_eq!(t.cmds(), vec![ExtModemCmd::Abort]);
+    assert!(t.connect("N1BOX", &[]).is_err());
+    tokio::time::advance(Duration::from_millis(DISC_HOLD_MS + 1)).await;
+    let id = t.connect("N1BOX", &[]).unwrap();
+    t.e.disconnect(id).unwrap();
+    t.cmds();
     // Bei bestehender Verbindung nur eine Zustandsmeldung.
     let id = {
         t.ev(ExtModemEvent::Disconnected);

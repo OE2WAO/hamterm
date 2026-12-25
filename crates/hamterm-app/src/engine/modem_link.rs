@@ -37,6 +37,10 @@ pub(super) struct ModemLink {
     tx_buffer: usize,
     /// Noch nicht abgeholte Aufträge ans Modem.
     cmds: Vec<ExtModemCmd>,
+    /// Das Modem hat seit dem Ruf `ISS` gemeldet (es sendet den Ruf):
+    /// Erst danach beendet `NEWSTATE DISC` den Aufbau (eine verspätete
+    /// Meldung der vorigen Verbindung nicht).
+    call_started: bool,
 }
 
 impl ModemLink {
@@ -55,6 +59,7 @@ impl ModemLink {
             sent_total: 0,
             tx_buffer: 0,
             cmds: Vec::new(),
+            call_started: false,
         }
     }
 
@@ -193,10 +198,16 @@ impl ModemLink {
                 self.deadline = None;
                 out.push(LinkOutput::State(LinkState::Connected));
             }
-            ExtModemEvent::NewState(st) if !up && st.trim().eq_ignore_ascii_case("DISC") => {
-                // Wie `Disconnected` im Aufbau.
-                self.cmds.push(ExtModemCmd::Abort);
-                self.close(DisconnectReason::Refused, &mut out);
+            ExtModemEvent::NewState(st) if self.state == LinkState::Connecting => {
+                let st = st.trim();
+                if st.eq_ignore_ascii_case("ISS") {
+                    // ardopcf sendet den Ruf als ISS.
+                    self.call_started = true;
+                } else if st.eq_ignore_ascii_case("DISC") && self.call_started {
+                    // Wie `Disconnected` im Aufbau.
+                    self.cmds.push(ExtModemCmd::Abort);
+                    self.close(DisconnectReason::Refused, &mut out);
+                }
             }
             ExtModemEvent::Disconnected => {
                 if !up {
@@ -488,6 +499,14 @@ mod tests {
         let mut l = outgoing();
         l.connect(0);
         l.take_cmds();
+        // Verspätete Meldung der vorigen Verbindung: der Ruf läuft weiter.
+        assert!(l
+            .on_event(&ExtModemEvent::NewState("DISC".into()), 20)
+            .is_empty());
+        assert_eq!(l.state(), Connecting);
+        assert!(l
+            .on_event(&ExtModemEvent::NewState("ISS".into()), 20)
+            .is_empty());
         assert_eq!(
             l.on_event(&ExtModemEvent::NewState(" Disc ".into()), 20),
             closed(Refused)

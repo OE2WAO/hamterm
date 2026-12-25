@@ -774,10 +774,12 @@ impl Driver {
         off.map_err(|e| self.ptt_error(e))
     }
 
-    /// Kein `PTT FALSE` nach `DISCONNECTED`: hamterm schaltet selbst aus.
+    /// Kein `PTT FALSE` nach `DISCONNECTED`: hamterm schaltet selbst aus und
+    /// tastet wie nach der Höchstsendezeit erst nach `PTT FALSE` wieder.
     async fn ptt_after_disconnect(&mut self, link: &mut Link) -> Result<(), String> {
         link.disc_ptt_deadline = None;
         link.ptt_deadline = None;
+        link.ptt_blocked = true;
         link.transmitting = false;
         let off = self.ptt_set(false).await;
         self.queue.push_back(PortEvent::Transmit(false));
@@ -1656,10 +1658,15 @@ mod tests {
             ))
         );
         assert_eq!(ptt.log(), [true, false]);
-        // Mit `PTT FALSE` rechtzeitig: kein weiteres Ausschalten.
+        // Erneutes TRUE ohne FALSE tastet nicht wieder.
         c.send("PTT TRUE\r").await;
-        next(&mut h).await;
-        next(&mut h).await;
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Ptt(true)));
+        assert_eq!(ptt.log(), [true, false]);
+        // Mit `PTT FALSE` rechtzeitig: kein weiteres Ausschalten.
+        c.send("PTT FALSE\rPTT TRUE\r").await;
+        for _ in 0..4 {
+            next(&mut h).await;
+        }
         c.send("DISCONNECTED\rPTT FALSE\r").await;
         assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
         assert_eq!(next(&mut h).await, PortEvent::Transmit(false));
@@ -1667,7 +1674,7 @@ mod tests {
         assert!(timeout(Duration::from_millis(600), h.rx.recv())
             .await
             .is_err());
-        assert_eq!(ptt.log(), [true, false, true, false]);
+        assert_eq!(ptt.log(), [true, false, false, true, false]);
     }
 
     /// Eine langsame PTT (CI-V) hält die übrigen Tasks der Laufzeit nicht an.
