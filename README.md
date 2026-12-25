@@ -6,7 +6,7 @@ hamterm is a platform for reliable digital communication in amateur radio: messa
 
 **Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed); in addition, connections over an external ARDOP modem (ardopcf). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
 
-> **Status:** under development, but usable. Current release: **0.9.5**. The user interface is available in English, German, Italian, Spanish and French.
+> **Status:** under development, but usable. Current release: **0.9.6**. The user interface is available in English, German, Italian, Spanish and French.
 
 ## Download
 
@@ -93,7 +93,7 @@ hamterm ist eine Plattform für verlässliche digitale Kommunikation im Amateurf
 
 **Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC); außerdem Verbindungen über ein externes ARDOP-Modem (ardopcf). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
 
-> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.9.5**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
+> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.9.6**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
 
 ## Download
 
