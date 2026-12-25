@@ -30,7 +30,7 @@ No runtime has to be installed separately.
 - **AXUDP** (HAMNET) without a node program in between
 - **Sound card** without TNC: AFSK and FSK with G3RUH, 300 to 9600 Bd, several modems on one sound card at the same time, forward error correction FX.25; PTT via RTS, DTR, CI-V for ICOM radios or the GPIO pin of CM108-compatible USB sound cards
 - **KISS over TCP** (Direwolf, local or remote) and **KISS serial** (USB/Bluetooth: Kenwood TH-D74/TH-D75, TH-D72/TM-D710, other TNCs); several ports at the same time
-- **External ARDOP or VARA modem** (ardopcf; VARA HF/FM by EA5HVK, licence needed for full speed), controlled over the network and started by hamterm if wanted; PTT by the modem or by hamterm; VARA not yet tried with the real modem
+- **External ARDOP or VARA modem** (ardopcf; VARA HF/FM by EA5HVK, licence needed for full speed), controlled over the network and started by hamterm if wanted; PTT by the modem or by hamterm; neither yet tried with a real modem or radio
 - Several connections as tabs; several own callsigns with their own SSIDs and ports
 - Incoming connects with greeting text (CTEXT) and placeholders, remote commands (`//`)
 
@@ -117,7 +117,7 @@ Eine Laufzeit muss nicht nachinstalliert werden.
 - **AXUDP** (HAMNET) ohne Vermittlungsprogramm
 - **Soundkarte** ohne TNC: AFSK und FSK mit G3RUH, 300 bis 9600 Bd, mehrere Modems gleichzeitig auf einer Soundkarte, Fehlerkorrektur FX.25; PTT über RTS, DTR, CI-V für ICOM-Geräte oder den GPIO-Pin CM108-kompatibler USB-Soundkarten
 - **KISS über TCP** (Direwolf, lokal oder entfernt) und **KISS seriell** (USB/Bluetooth: Kenwood TH-D74/TH-D75, TH-D72/TM-D710, weitere TNCs); mehrere Ports gleichzeitig
-- **Externes ARDOP- oder VARA-Modem** (ardopcf; VARA HF/FM von EA5HVK, für volle Geschwindigkeit mit Lizenz), über das Netzwerk gesteuert und auf Wunsch von hamterm gestartet; PTT durch das Modem oder durch hamterm; VARA noch nicht mit echtem Modem erprobt
+- **Externes ARDOP- oder VARA-Modem** (ardopcf; VARA HF/FM von EA5HVK, für volle Geschwindigkeit mit Lizenz), über das Netzwerk gesteuert und auf Wunsch von hamterm gestartet; PTT durch das Modem oder durch hamterm; beide noch nicht mit echtem Modem und Funkgerät erprobt
 - Mehrere Verbindungen als Tabs; mehrere eigene Rufzeichen mit eigenen SSIDs und Ports
 - Eingehende Connects mit Begrüßungstext (CTEXT) und Platzhaltern, Fernsteuerbefehle (`//`)
 
