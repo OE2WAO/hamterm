@@ -80,7 +80,7 @@ pub(crate) fn engine_with_link(
                 link,
                 tx_charset: Default::default(),
             },
-            tx: wtx,
+            tx: crate::engine::state::PortTx::Frames(wtx),
             generation: 1,
             forwarder: tokio::spawn(async {}),
             up: true,

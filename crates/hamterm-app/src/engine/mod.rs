@@ -32,6 +32,7 @@ mod aprs_msg;
 mod aprs_net;
 mod beacon;
 mod comp;
+mod extmodem;
 mod hmode;
 mod login;
 mod modem_link;
@@ -334,6 +335,19 @@ pub enum PeerInfoOutcome {
     Failed { message: String },
 }
 
+/// Zustand eines Ports mit externem Modem (`Event::PortExtModem`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtModemPortState {
+    /// Verbunden mit (Gegenstelle laut Modem); `None` ohne Verbindung.
+    pub remote: Option<String>,
+    /// Bandbreite der Verbindung in Hz, falls das Modem sie meldet.
+    pub bandwidth: Option<u32>,
+    /// Kanal belegt.
+    pub busy: bool,
+    /// Noch nicht gesendete Bytes im Modem.
+    pub buffer: usize,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PortStatus {
     Up,
@@ -448,6 +462,11 @@ pub enum Event {
     PortTransmit {
         id: PortId,
         on: bool,
+    },
+    /// Externes Modem: Zustand des Ports (bei jeder Änderung).
+    PortExtModem {
+        id: PortId,
+        state: ExtModemPortState,
     },
     /// Soundkarte: gemessene TXDelay (ms) der Station `call`, die auf `port`
     /// direkt gehört wurde (erster Rahmen eines Durchgangs).
@@ -793,6 +812,24 @@ pub fn start_with(settings: Settings, opts: EngineOptions) -> EngineHandle {
 pub type Journal = std::sync::mpsc::Sender<crate::journal::JournalMsg>;
 
 fn spawn(settings: Settings, opts: EngineOptions) -> EngineHandle {
+    spawn_inner(settings, opts, None)
+}
+
+/// Wie `start_with`, externe Modems über `ext_open` statt über TCP (Tests).
+#[cfg(test)]
+pub(crate) fn start_with_ext(
+    settings: Settings,
+    opts: EngineOptions,
+    ext_open: run::ExtOpener,
+) -> EngineHandle {
+    spawn_inner(settings, opts, Some(ext_open))
+}
+
+fn spawn_inner(
+    settings: Settings,
+    opts: EngineOptions,
+    ext_open: Option<run::ExtOpener>,
+) -> EngineHandle {
     let (events, first) = broadcast::channel(EVENT_CAPACITY);
     let (cmd, cmd_rx) = mpsc::unbounded_channel();
     let ev = events.clone();
@@ -803,7 +840,7 @@ fn spawn(settings: Settings, opts: EngineOptions) -> EngineHandle {
                 .enable_all()
                 .build()
             {
-                Ok(rt) => rt.block_on(run::run(settings, cmd_rx, ev, opts)),
+                Ok(rt) => rt.block_on(run::run_with(settings, cmd_rx, ev, opts, ext_open)),
                 Err(e) => {
                     let _ = ev.send(Event::Error {
                         message: format!("Engine konnte nicht starten: {e}"),
@@ -981,6 +1018,20 @@ mod tests {
         })
         .unwrap();
         assert_eq!(j, r#"{"type":"PortTransmit","id":3,"on":true}"#);
+        let j = serde_json::to_string(&Event::PortExtModem {
+            id: PortId(3),
+            state: ExtModemPortState {
+                remote: Some("N1CALL".into()),
+                bandwidth: Some(500),
+                busy: true,
+                buffer: 12,
+            },
+        })
+        .unwrap();
+        assert_eq!(
+            j,
+            r#"{"type":"PortExtModem","id":3,"state":{"remote":"N1CALL","bandwidth":500,"busy":true,"buffer":12}}"#
+        );
         let j = serde_json::to_string(&Event::PeerTxDelay {
             port: PortId(3),
             call: "OE2XZR-8".into(),

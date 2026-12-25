@@ -4,9 +4,6 @@
 //! [`ModemLink::on_event`]. Aufbau, Wiederholung und Bestätigung macht das
 //! Modem selbst.
 
-// Noch nirgends angelegt (die Engine bindet externe Modems später an).
-#![allow(dead_code)]
-
 use hamterm_ax25::{
     Callsign, DisconnectReason, LinkOutput, LinkParams, LinkState, LinkStats, SendId,
 };
@@ -95,7 +92,9 @@ impl ModemLink {
         &self.remote
     }
 
-    /// Vom Modem gemeldete, noch nicht gesendete Bytes.
+    /// Vom Modem gemeldete, noch nicht gesendete Bytes (die Oberfläche
+    /// bekommt den Wert über `ExtModemPortState`).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) fn tx_buffer(&self) -> usize {
         self.tx_buffer
     }
@@ -216,6 +215,16 @@ impl ModemLink {
                 DisconnectReason::Timeout
             };
             self.cmds.push(ExtModemCmd::Abort);
+            self.close(reason, &mut out);
+        }
+        out
+    }
+
+    /// Beendet die Sitzung ohne Auftrag ans Modem: Das Modem hat schon eine
+    /// andere Verbindung (Rufkollision) bzw. ist nicht mehr erreichbar.
+    pub(super) fn end(&mut self, reason: DisconnectReason) -> Vec<LinkOutput> {
+        let mut out = Vec::new();
+        if self.state != LinkState::Disconnected {
             self.close(reason, &mut out);
         }
         out

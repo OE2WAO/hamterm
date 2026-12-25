@@ -20,12 +20,12 @@
 //! Link ignoriert. Während ein Backup eingespielt wird (`SetRestoring`),
 //! bekommt jeder neue SABM ein DM.
 
-use hamterm_ax25::{Control, Frame, Link, LinkOutput};
+use hamterm_ax25::{Callsign, Control, Frame, Link, LinkOutput};
 use hamterm_transport::PortId;
 
 use super::session_link::SessionLink;
 use super::state::{Engine, MAX_LIVE_SESSIONS, MSG_RESTORING};
-use super::{CommandReply, Event};
+use super::{CommandReply, Event, SessionId};
 use crate::incoming::{self, Decision};
 use crate::monitor::Dir;
 
@@ -191,25 +191,35 @@ impl Engine {
                 let (link, out) = Link::accept(&frame, local, params, now);
                 let link = SessionLink::Ax25(link);
                 let id = self.add_session(port, link, via(&frame), true, false, out);
-                // Kennzeile ist bei eingehenden Verbindungen Pflicht, auch ohne Begrüßung.
-                let text =
-                    incoming::first_text(greeting.as_deref(), self.settings.advanced.hamterm_mode);
-                match self.send(id, &text) {
-                    Ok(CommandReply::Sent(send)) => {
-                        // Die Gegenstelle kennt uns jetzt als hamterm.
-                        if let Some(s) = self.sessions.get_mut(&id) {
-                            s.sid_sent_to = Some(remote.to_string());
-                        }
-                        self.emit(Event::Greeting { id, text, send })
-                    }
-                    Ok(_) => {}
-                    Err(e) => self.debug(port, format!("Begrüßung nicht gesendet: {e}")),
-                }
+                self.greet_incoming(id, port, &remote, greeting.as_deref());
             }
             // SABME (AX.25 2.2, Modulo 128) wird nicht unterstützt: DM, damit
             // die Gegenstelle auf SABM zurückfällt.
             Control::DISC { .. } | Control::SABME { .. } => self.answer_unlinked(port, &frame, now),
             _ => {}
+        }
+    }
+
+    /// Erste Sendung an einen angenommenen Anrufer: Kennzeile (Pflicht, auch
+    /// ohne Begrüßung) und Begrüßungstext.
+    pub(super) fn greet_incoming(
+        &mut self,
+        id: SessionId,
+        port: PortId,
+        remote: &Callsign,
+        greeting: Option<&str>,
+    ) {
+        let text = incoming::first_text(greeting, self.settings.advanced.hamterm_mode);
+        match self.send(id, &text) {
+            Ok(CommandReply::Sent(send)) => {
+                // Die Gegenstelle kennt uns jetzt als hamterm.
+                if let Some(s) = self.sessions.get_mut(&id) {
+                    s.sid_sent_to = Some(remote.to_string());
+                }
+                self.emit(Event::Greeting { id, text, send })
+            }
+            Ok(_) => {}
+            Err(e) => self.debug(port, format!("Begrüßung nicht gesendet: {e}")),
         }
     }
 
@@ -325,7 +335,7 @@ mod tests {
                         link: LinkParams::default(),
                         tx_charset: Default::default(),
                     },
-                    tx: wtx,
+                    tx: crate::engine::state::PortTx::Frames(wtx),
                     generation: 1,
                     forwarder: tokio::spawn(async {}),
                     up: true,

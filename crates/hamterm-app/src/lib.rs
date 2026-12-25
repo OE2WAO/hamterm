@@ -41,8 +41,8 @@ pub mod weburl;
 
 pub use engine::{
     start, start_with, start_with_journal, Command, CommandReply, Credentials, EngineHandle,
-    EngineOptions, Event, HamtermInfo, HamtermNote, HamtermState, HamtermStats, PathInfo,
-    PathState, PeerInfoOutcome, PortStatus, SecurityInfo, SessionId, TransferDirection,
+    EngineOptions, Event, ExtModemPortState, HamtermInfo, HamtermNote, HamtermState, HamtermStats,
+    PathInfo, PathState, PeerInfoOutcome, PortStatus, SecurityInfo, SessionId, TransferDirection,
     TransferInfo, TransferProtocol, TransferState, TrustLevel, TxCompression, FILE_WINDOW_BLOCKS,
     MSG_MODE_ONLY_HAMTERM, MSG_MODE_WAIT, PEER_INFO_TIMEOUT_MS,
 };

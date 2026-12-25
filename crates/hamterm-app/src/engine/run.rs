@@ -14,13 +14,13 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use hamterm_transport::{
-    spawn_axudp, spawn_kiss_serial, spawn_kiss_tcp, spawn_soundcard, PortError, PortEvent,
-    PortHandle, PortId, SoundcardConfig,
+    spawn_axudp, spawn_ext_modem, spawn_kiss_serial, spawn_kiss_tcp, spawn_soundcard,
+    ExtModemConfig, ExtModemHandle, PortError, PortEvent, PortHandle, PortId, SoundcardConfig,
 };
 use tokio::sync::{broadcast, mpsc};
 
 use super::aprs_net::NetMsg;
-use super::state::{Engine, Port, NO_PORT};
+use super::state::{Engine, Port, PortTx, NO_PORT};
 use super::{Command, CommandReply, EngineOptions, Event, PortStatus, Reply};
 use crate::settings::{PortConfig, PortKind, PortSettings, Settings};
 
@@ -44,6 +44,11 @@ const PORT_CLOSE_WAIT_SERIAL: Duration =
 const PORT_CLOSE_WAIT_SOUNDCARD: Duration =
     Duration::from_millis(hamterm_transport::SOUNDCARD_DRAIN_MAX.as_millis() as u64 + 1_000);
 
+/// Externes Modem: `ABORT`, PTT aus, ein selbst gestartetes Programm erst
+/// ausreden lassen und dann beenden (je bis 1 s für Schreiben, Ruhe des
+/// Modems, Schließen und Programmende).
+const PORT_CLOSE_WAIT_EXT_MODEM: Duration = Duration::from_secs(5);
+
 /// Wartezeit nach `DisconnectAll`, damit die DISC-Frames gesendet werden.
 const EXIT_FLUSH: Duration = Duration::from_millis(150);
 
@@ -57,11 +62,14 @@ const EXIT_FLUSH: Duration = Duration::from_millis(150);
 /// kein `Drop` mehr, ein per CI-V getastetes Funkgerät bliebe auf Senden.
 const EXIT_SERIAL_WAIT: Duration = Duration::from_millis(5_000);
 
-pub(super) async fn run(
+/// Ereignisschleife der Engine; `ext_open` ersetzt in Tests den Treiber
+/// externer Modems.
+pub(super) async fn run_with(
     mut settings: Settings,
     mut cmds: mpsc::UnboundedReceiver<(Command, Reply)>,
     events: broadcast::Sender<Event>,
     opts: EngineOptions,
+    ext_open: Option<ExtOpener>,
 ) {
     let (port_tx, mut port_rx) = mpsc::unbounded_channel::<PortMsg>();
     let (net_tx, mut net_rx) = mpsc::unbounded_channel::<NetMsg>();
@@ -71,6 +79,9 @@ pub(super) async fn run(
         port_tx,
         Box::new(|c| Box::pin(spawn_soundcard(c))),
     );
+    if let Some(open) = ext_open {
+        r.ext_open = open;
+    }
     crate::template::mark_start();
     r.engine.credentials = opts.credentials;
     r.engine.transfer_timeout_ms = opts.transfer_timeout_ms;
@@ -117,11 +128,18 @@ type SoundOpener = Box<
     dyn Fn(SoundcardConfig) -> Pin<Box<dyn Future<Output = Vec<PortHandle>> + Send>> + Send + Sync,
 >;
 
+/// Startet den Treiber eines externen Modems (im Betrieb `spawn_ext_modem`,
+/// in Tests ein Ersatz ohne TCP).
+pub(super) type ExtOpener = Box<
+    dyn Fn(ExtModemConfig) -> Pin<Box<dyn Future<Output = ExtModemHandle> + Send>> + Send + Sync,
+>;
+
 struct Runner {
     engine: Engine,
     port_tx: mpsc::UnboundedSender<PortMsg>,
     generation: u64,
     sound_open: SoundOpener,
+    ext_open: ExtOpener,
     /// Weitere Modems, deren Kanal nicht läuft (Grundport aus, fehlt oder
     /// ist keine Soundkarte), mit dem gemeldeten Grund: „aus“ wird nur
     /// gemeldet, wenn ein Modem neu dazukommt oder der Grund sich ändert.
@@ -139,6 +157,7 @@ impl Runner {
             port_tx,
             generation: 0,
             sound_open,
+            ext_open: Box::new(|c| Box::pin(spawn_ext_modem(c))),
             orphans: HashMap::new(),
         }
     }
@@ -284,11 +303,20 @@ impl Runner {
             self.open_channel(base).await;
             return;
         }
+        if cfg.is_ext_modem() {
+            // Rufzeichen und Annahme-Regel kommen aus den ganzen Einstellungen.
+            let Some(c) = self.engine.settings.ext_modem_config(cfg.id) else {
+                return;
+            };
+            let h = (self.ext_open)(c).await;
+            self.insert_port_tx(cfg, PortTx::ExtModem(h.tx), h.rx);
+            return;
+        }
         let h = match cfg.port_config() {
             Some(PortConfig::Axudp(c)) => spawn_axudp(c).await,
             Some(PortConfig::KissTcp(c)) => spawn_kiss_tcp(c).await,
             Some(PortConfig::KissSerial(c)) => spawn_kiss_serial(c).await,
-            // Soundkanäle öffnen oben als Ganzes.
+            // Soundkanäle öffnen oben als Ganzes, externe Modems ebenso oben.
             Some(PortConfig::Soundcard(_) | PortConfig::ExtModem(_)) | None => return,
         };
         self.insert_port(cfg, h);
@@ -335,13 +363,18 @@ impl Runner {
     }
 
     /// Trägt einen geöffneten Port ein und leitet seine Ereignisse weiter.
-    fn insert_port(&mut self, cfg: PortSettings, mut h: PortHandle) {
+    fn insert_port(&mut self, cfg: PortSettings, h: PortHandle) {
+        self.insert_port_tx(cfg, PortTx::Frames(h.tx), h.rx);
+    }
+
+    /// Wie [`Self::insert_port`] mit beliebigem Sendeweg.
+    fn insert_port_tx(&mut self, cfg: PortSettings, tx: PortTx, mut rx: mpsc::Receiver<PortEvent>) {
         self.generation += 1;
         let generation = self.generation;
         let id = cfg.id;
         let sink = self.port_tx.clone();
         let forwarder = tokio::spawn(async move {
-            while let Some(ev) = h.rx.recv().await {
+            while let Some(ev) = rx.recv().await {
                 let msg = PortMsg {
                     port: id,
                     generation,
@@ -361,7 +394,7 @@ impl Runner {
             id,
             Port {
                 cfg,
-                tx: h.tx,
+                tx,
                 generation,
                 forwarder,
                 up: false,
@@ -385,7 +418,9 @@ impl Runner {
         if let Some(p) = self.engine.ports.remove(&id) {
             // Der Port hält den einzigen Sender: Mit ihm endet der Port-Task
             // (seriell: nach der Ausstiegsfolge `C0 FF C0`, falls eingestellt).
-            let wait = if p.cfg.holds_device() {
+            let wait = if p.cfg.is_ext_modem() {
+                PORT_CLOSE_WAIT_EXT_MODEM
+            } else if p.cfg.holds_device() {
                 PORT_CLOSE_WAIT_SERIAL
             } else {
                 PORT_CLOSE_WAIT
@@ -538,6 +573,15 @@ impl Runner {
     }
 
     fn port_msg(&mut self, m: PortMsg) {
+        let ext = self
+            .engine
+            .ports
+            .get(&m.port)
+            .is_some_and(|p| p.generation == m.generation && p.cfg.is_ext_modem());
+        // Externes Modem getrennt oder Port beendet: die Sitzung endet.
+        if ext && matches!(m.event, None | Some(PortEvent::Down { .. })) {
+            self.engine.ext_port_lost(m.port);
+        }
         let Some(port) = self.engine.ports.get_mut(&m.port) else {
             return;
         };
@@ -564,6 +608,9 @@ impl Runner {
                 port.last_error = None;
                 port.reconnecting = None;
                 self.port_status(id, PortStatus::Up);
+                if ext {
+                    self.engine.ext_port_up(id);
+                }
             }
             PortEvent::Frame(raw) => self.engine.on_frame(id, raw),
             PortEvent::FrameMeasured {
@@ -596,8 +643,7 @@ impl Runner {
                 rescued,
             }),
             PortEvent::Sent(raw) => self.engine.on_sent(id, raw),
-            // Noch nicht mit den Sitzungen verbunden.
-            PortEvent::ExtModem(e) => self.engine.debug(id, format!("Modem: {e:?}")),
+            PortEvent::ExtModem(e) => self.engine.on_ext_modem(id, e),
             PortEvent::Device(device) => self.engine.emit(Event::PortDevice { id, device }),
             // Soundkarte: Pegel/DCD und PTT-Anzeige, nicht ins Debug-Protokoll.
             PortEvent::Audio { level_dbfs, dcd } => {
@@ -1154,6 +1200,169 @@ mod tests {
             assert!(closed.iter().all(|c| c.1 == t0), "{closed:?}");
         }
         assert_eq!(tokio::time::Instant::now(), t0);
+    }
+
+    // ---- Externe Modems ----
+
+    use hamterm_transport::{ExtModemCmd, ExtModemEvent};
+
+    /// Ersatz für `spawn_ext_modem`: merkt sich die Konfigurationen; der Test
+    /// bekommt Auftragsempfänger und Ereignissender jedes geöffneten Ports.
+    #[derive(Clone, Default)]
+    struct FakeExt {
+        opened: Arc<Mutex<Vec<ExtModemConfig>>>,
+        #[allow(clippy::type_complexity)]
+        ends: Arc<Mutex<Vec<(mpsc::Receiver<ExtModemCmd>, mpsc::Sender<PortEvent>)>>>,
+    }
+
+    impl FakeExt {
+        fn opener(&self) -> ExtOpener {
+            let me = self.clone();
+            Box::new(move |cfg| {
+                let me = me.clone();
+                Box::pin(async move {
+                    let (tx, crx) = mpsc::channel(64);
+                    let (etx, rx) = mpsc::channel(64);
+                    let id = cfg.id;
+                    me.opened.lock().unwrap().push(cfg);
+                    me.ends.lock().unwrap().push((crx, etx));
+                    ExtModemHandle { id, tx, rx }
+                })
+            })
+        }
+    }
+
+    fn ext_port(id: u32) -> PortSettings {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "name": format!("KW{id}"),
+            "kind": {"type": "external_modem", "modem": "ardop", "ptt": "none"}
+        }))
+        .unwrap()
+    }
+
+    fn ext_settings(accept: crate::settings::AcceptMode) -> Settings {
+        let mut s = Settings {
+            ports: vec![ext_port(5)],
+            ..Settings::default()
+        };
+        s.set_single_call_on("OE2WAO", 0, PortId(5));
+        s.incoming.accept = accept;
+        s.sanitize();
+        s
+    }
+
+    async fn ext_start(s: Settings) -> (R, FakeExt) {
+        let fake = FakeExt::default();
+        let (etx, events) = broadcast::channel(1024);
+        let (port_tx, port_rx) = mpsc::unbounded_channel();
+        let mut r = Runner::new(
+            Engine::new(s, etx, None, None),
+            port_tx,
+            FakeSound::default().opener(),
+        );
+        r.ext_open = fake.opener();
+        r.open_missing().await;
+        let t = R {
+            r,
+            fake: FakeSound::default(),
+            events,
+            _port_rx: port_rx,
+        };
+        (t, fake)
+    }
+
+    fn msg(t: &R, id: u32, event: PortEvent) -> PortMsg {
+        PortMsg {
+            port: PortId(id),
+            generation: t.generation(id),
+            event: Some(event),
+        }
+    }
+
+    #[tokio::test]
+    async fn ext_modem_opens_with_listen_and_routes_events() {
+        use crate::settings::AcceptMode;
+        let (mut t, fake) = ext_start(ext_settings(AcceptMode::All)).await;
+        {
+            let opened = fake.opened.lock().unwrap();
+            assert_eq!(opened.len(), 1);
+            assert_eq!(opened[0].calls[0], "OE2WAO");
+        }
+        assert!(matches!(
+            t.r.engine.ports[&PortId(5)].tx,
+            PortTx::ExtModem(_)
+        ));
+        t.r.port_msg(msg(&t, 5, PortEvent::Up));
+        let ev = t.events();
+        assert!(ev.iter().any(|e| matches!(
+            e,
+            Event::PortExtModem { id, state } if *id == PortId(5) && state.remote.is_none()
+        )));
+        // Ausgehend verbinden: der Auftrag geht an den Treiber.
+        let reply = t.r.engine.connect(PortId(5), 1, "N1BOX", &[]).unwrap();
+        let CommandReply::Session(sid) = reply else {
+            panic!("{reply:?}");
+        };
+        let cmd = fake.ends.lock().unwrap()[0].0.try_recv().unwrap();
+        assert_eq!(
+            cmd,
+            ExtModemCmd::Connect {
+                local: "OE2WAO".into(),
+                remote: "N1BOX".into()
+            }
+        );
+        let connected = ExtModemEvent::Connected {
+            remote: "N1BOX".into(),
+            bandwidth: Some(500),
+            session: 1,
+        };
+        t.r.port_msg(msg(&t, 5, PortEvent::ExtModem(connected)));
+        let ev = t.events();
+        assert!(ev.iter().any(|e| matches!(
+            e,
+            Event::SessionState { id, state: hamterm_ax25::LinkState::Connected, .. } if *id == sid
+        )));
+        // Modem nicht erreichbar: die Sitzung endet.
+        t.r.port_msg(msg(
+            &t,
+            5,
+            PortEvent::Down {
+                reason: "weg".into(),
+            },
+        ));
+        let ev = t.events();
+        assert!(ev.iter().any(|e| matches!(
+            e,
+            Event::SessionState {
+                id,
+                reason: Some(hamterm_ax25::DisconnectReason::Timeout),
+                ..
+            } if *id == sid
+        )));
+        assert!(debug_texts(&ev, 5).contains(&"Verbindung zum Modem verloren".to_string()));
+    }
+
+    /// Die globale Annahme-Regel gehört zur Init-Folge (`LISTEN`): ändert
+    /// sie sich, startet der Port neu; Link-Parameter allein nicht.
+    #[tokio::test(start_paused = true)]
+    async fn ext_modem_restarts_when_accept_rule_changes() {
+        use crate::settings::AcceptMode;
+        let mut on = ext_settings(AcceptMode::All);
+        if let PortKind::ExternalModem { listen, .. } = &mut on.ports[0].kind {
+            *listen = true;
+        }
+        let (mut t, fake) = ext_start(on.clone()).await;
+        assert!(fake.opened.lock().unwrap()[0].listen);
+        let mut paclen = on.clone();
+        paclen.ports[0].link.paclen = 100;
+        t.r.apply(paclen).await;
+        assert_eq!(fake.opened.lock().unwrap().len(), 1);
+        let mut none = on.clone();
+        none.incoming.accept = AcceptMode::None;
+        t.r.apply(none).await;
+        let opened = fake.opened.lock().unwrap();
+        assert_eq!(opened.len(), 2);
+        assert!(!opened[1].listen);
     }
 
     #[test]

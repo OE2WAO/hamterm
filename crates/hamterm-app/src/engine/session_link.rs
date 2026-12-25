@@ -13,8 +13,6 @@ use super::modem_link::ModemLink;
 #[allow(clippy::large_enum_variant)]
 pub(super) enum SessionLink {
     Ax25(Link),
-    // Noch nirgends angelegt (die Engine bindet externe Modems später an).
-    #[allow(dead_code)]
     Modem(ModemLink),
 }
 
@@ -141,8 +139,15 @@ impl SessionLink {
         }
     }
 
+    /// Die Modemverbindung, falls die Sitzung über ein externes Modem läuft.
+    pub(super) fn as_modem_mut(&mut self) -> Option<&mut ModemLink> {
+        match self {
+            SessionLink::Ax25(_) => None,
+            SessionLink::Modem(m) => Some(m),
+        }
+    }
+
     /// Aufträge ans Modem abholen (bei AX.25 immer leer).
-    #[allow(dead_code)]
     pub(super) fn take_modem_cmds(&mut self) -> Vec<ExtModemCmd> {
         match self {
             SessionLink::Ax25(_) => Vec::new(),

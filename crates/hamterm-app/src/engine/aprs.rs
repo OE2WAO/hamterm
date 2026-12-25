@@ -807,7 +807,7 @@ pub(super) mod testkit {
                 link: LinkParams::default(),
                 tx_charset: Default::default(),
             },
-            tx,
+            tx: crate::engine::state::PortTx::Frames(tx),
             generation: 1,
             forwarder: tokio::spawn(async {}),
             up: true,

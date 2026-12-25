@@ -4,13 +4,14 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use hamterm_ax25::callsign::MAX_DIGIS;
 use hamterm_ax25::{Callsign, Frame, Link, LinkOutput, LinkState, LinkStats};
-use hamterm_transport::PortId;
+use hamterm_transport::{ExtModemCmd, PortId};
 use tokio::sync::{broadcast, mpsc};
 use tokio::time::Instant;
 
 use super::comp;
 use super::hmode::{HState, Tail};
 use super::login::LoginState;
+use super::modem_link::ModemLink;
 use super::session_link::SessionLink;
 use super::xfer::{LineScan, Tap7, Xfer, MSG_TX_BUSY};
 use super::{CommandReply, Credentials, Event, Journal, PortStatus, SessionId};
@@ -50,9 +51,15 @@ pub(super) const MSG_RESTORING: &str = "Einspielen läuft";
 /// Port-Kennung für Monitor-Einträge, die keinem Port gehören.
 pub(super) const NO_PORT: PortId = PortId(0);
 
+/// Sendeweg eines Ports: AX.25-Frames oder Aufträge an ein externes Modem.
+pub(super) enum PortTx {
+    Frames(mpsc::Sender<Vec<u8>>),
+    ExtModem(mpsc::Sender<ExtModemCmd>),
+}
+
 pub(super) struct Port {
     pub cfg: PortSettings,
-    pub tx: mpsc::Sender<Vec<u8>>,
+    pub tx: PortTx,
     /// Zählt Neustarts des Ports; Meldungen alter Instanzen werden verworfen.
     pub generation: u64,
     pub forwarder: tokio::task::JoinHandle<()>,
@@ -226,6 +233,8 @@ pub(super) struct Engine {
     /// Nächster Platzhalter für die Sende-Id einer wartenden Eingabe
     /// (weit über den Sende-Ids der Links).
     pub next_alias: u64,
+    /// Laufzeitzustand der Ports mit externem Modem.
+    pub(super) ext: HashMap<PortId, super::extmodem::ExtPort>,
 }
 
 /// `[Port N] ` vor Protokollzeilen eines Ports (leer ohne Port).
@@ -289,6 +298,7 @@ impl Engine {
             next_alias: 1 << 48,
             beacon: None,
             aprs: Default::default(),
+            ext: HashMap::new(),
         }
     }
 
@@ -573,6 +583,16 @@ impl Engine {
     /// wartende Rückmeldungen zusammengefasst und Frames halten bei
     /// belegtem Kanal an).
     pub fn transmit(&mut self, port: PortId, frame: &Frame) {
+        if let Some(p) = self.ports.get(&port) {
+            if matches!(p.tx, PortTx::ExtModem(_)) {
+                let text = format!(
+                    "Port {} ist ein Modemport: kein AX.25-Frame möglich – Frame verworfen",
+                    p.cfg.name
+                );
+                self.debug(port, text);
+                return;
+            }
+        }
         let raw = frame.encode();
         let reports_sent = self.ports.get(&port).is_some_and(|p| {
             matches!(
@@ -583,8 +603,10 @@ impl Engine {
         if !reports_sent {
             self.monitor_frame(port, Dir::Tx, frame, &raw);
         }
-        let res = match self.ports.get(&port) {
-            Some(p) => p.tx.try_send(raw),
+        let res = match self.ports.get(&port).map(|p| &p.tx) {
+            Some(PortTx::Frames(tx)) => tx.try_send(raw),
+            // Oben schon abgefangen.
+            Some(PortTx::ExtModem(_)) => return,
             None => {
                 self.debug(port, "Port nicht vorhanden – Frame verworfen");
                 return;
@@ -602,8 +624,16 @@ impl Engine {
     }
 
     /// Verarbeitet Link-Ausgaben einer Sitzung und prüft danach, ob ein
-    /// angefordertes sanftes Trennen jetzt ausgeführt werden kann.
-    pub fn handle_outputs(&mut self, id: SessionId, mut out: Vec<LinkOutput>) {
+    /// angefordertes sanftes Trennen jetzt ausgeführt werden kann. Aufträge
+    /// einer Modemsitzung gehen vorher und nachher an ihren Port (vorher:
+    /// z. B. der Verbindungsaufbau vor den Daten der Begrüßung).
+    pub fn handle_outputs(&mut self, id: SessionId, out: Vec<LinkOutput>) {
+        self.flush_modem_cmds(id);
+        self.process_outputs(id, out);
+        self.flush_modem_cmds(id);
+    }
+
+    fn process_outputs(&mut self, id: SessionId, mut out: Vec<LinkOutput>) {
         loop {
             let Some(port) = self.sessions.get(&id).map(|s| s.port) else {
                 return;
@@ -1199,6 +1229,10 @@ impl Engine {
             .map_err(|e| format!("Eigenes Rufzeichen „{}“ ungültig: {e}", entry.call))?;
         let pool = prof.ssids.clone();
         let remote = parse_call(remote)?;
+        let modem = cfg.is_ext_modem();
+        if modem {
+            self.ext_connect_check(port, &cfg.name, via)?;
+        }
         if self.live_count() >= MAX_LIVE_SESSIONS {
             return Err(format!(
                 "Höchstens {MAX_LIVE_SESSIONS} gleichzeitige Verbindungen möglich"
@@ -1237,7 +1271,11 @@ impl Engine {
             ));
         }
         let via_s = via.iter().map(Callsign::to_string).collect();
-        let mut link = SessionLink::Ax25(Link::new(local, remote, via, params));
+        let mut link = if modem {
+            SessionLink::Modem(ModemLink::new_outgoing(local, remote, params))
+        } else {
+            SessionLink::Ax25(Link::new(local, remote, via, params))
+        };
         let out = link.connect(self.now_ms());
         let id = self.add_session(port, link, via_s, false, auto, out);
         Ok(CommandReply::Session(id))
@@ -1639,12 +1677,17 @@ impl Engine {
             if let Some(s) = self.sessions.get_mut(&id) {
                 let was_open = s.link.state() != LinkState::Disconnected;
                 // Ausgaben (DISC) noch über den alten Port senden, aber
-                // Zustandsmeldungen selbst erzeugen.
-                for o in s.link.disconnect(now) {
+                // Zustandsmeldungen selbst erzeugen. Modem: sofort `ABORT`.
+                let out = match &mut s.link {
+                    SessionLink::Modem(m) => m.disconnect_now(),
+                    l => l.disconnect(now),
+                };
+                for o in out {
                     if let LinkOutput::Transmit(f) = o {
                         self.transmit(port, &f);
                     }
                 }
+                self.flush_modem_cmds(id);
                 self.flush_all(id);
                 self.xfer_closed(id, "Verbindung getrennt");
                 self.comp_closed(id);
