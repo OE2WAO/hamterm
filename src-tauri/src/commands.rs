@@ -517,10 +517,11 @@ pub async fn save_settings(
         let state = app.state::<AppState>();
         let old_settings = state.settings.lock().map_err(|e| e.to_string())?.clone();
         // Neu eingetragene Modemprogramme startet hamterm nur nach einer
-        // Rückfrage außerhalb der Oberfläche.
+        // Rückfrage außerhalb der Oberfläche (Sprache aus dem gespeicherten
+        // Stand, nicht aus dem neuen).
         let programs = old_settings.new_modem_programs(&settings);
         if !programs.is_empty()
-            && !crate::modem_confirm::confirm(&app, &settings.ui.lang, &programs)
+            && !crate::modem_confirm::confirm(&app, &old_settings.ui.lang, &programs)?
         {
             return Err(crate::modem_confirm::MSG_NOT_CONFIRMED.to_string());
         }

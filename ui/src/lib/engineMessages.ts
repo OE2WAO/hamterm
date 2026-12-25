@@ -2959,6 +2959,13 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Programme du modem non confirmé – paramètres non enregistrés",
   ],
   [
+    "Modemprogramm zu lang für die Rückfrage – Einstellungen nicht gespeichert",
+    "Modem program too long for the confirmation – settings not saved",
+    "Programma modem troppo lungo per la conferma – impostazioni non salvate",
+    "Programa del módem demasiado largo para la confirmación: configuración no guardada",
+    "Programme du modem trop long pour la confirmation – paramètres non enregistrés",
+  ],
+  [
     "Port {a} ist ein Modemport: keine Bake möglich",
     "Port {a} is a modem port: no beacon possible",
     "La porta {a} è una porta modem: nessun beacon possibile",
