@@ -271,8 +271,15 @@ impl Link {
     }
 
     /// Verwirft wartende Daten; ein angefangener Rahmen geht noch zu Ende.
+    /// Bei VARA (rohe Bytes ohne Rahmen) fällt auch der angefangene Block
+    /// weg: Sein Rest ginge sonst an die nächste Gegenstelle.
     fn discard_data(&mut self) {
-        self.data_out.truncate(usize::from(self.data_written > 0));
+        let framed = self.proto == Proto::Ardop;
+        if !framed {
+            self.data_written = 0;
+        }
+        self.data_out
+            .truncate(usize::from(framed && self.data_written > 0));
         self.data_len = self
             .data_out
             .front()
@@ -303,6 +310,7 @@ impl Link {
 /// Liest den Befehlsport, bis das Modem nicht mehr sendet (`sending`) bzw.
 /// die Verbindung als getrennt meldet.
 async fn modem_quiet(ctrl: &mut TcpStream, lines: &mut CtrlReader, sending: bool) {
+    // Die Verbindung wird geschlossen: Zeilen aus `take_outbox` gehen nicht mehr hinaus.
     let mut buf = [0u8; 1024];
     while let Ok(n @ 1..) = ctrl.read(&mut buf).await {
         let quiet = lines.push(&buf[..n]).iter().any(|e| match e {
@@ -1812,6 +1820,27 @@ mod tests {
                 "VARA nimmt nur ein Rufzeichen an: N0CALL-7 nicht angemeldet".into()
             ))
         );
+    }
+
+    /// Angefangener Block beim Verbindungsende: ARDOP schreibt den Rahmen zu
+    /// Ende (Längenkopf), VARA verwirft auch seinen Rest.
+    #[test]
+    fn vara_partial_chunk_is_dropped_at_disconnect() {
+        for (proto, kept) in [(Proto::Ardop, 6), (Proto::Vara { hf: true }, 0)] {
+            let (reader, _) = proto.readers(&[]);
+            let mut link = Link::new(proto, reader);
+            for frame in [vec![1u8; 10], vec![2u8; 10]] {
+                link.data_len += frame.len();
+                link.data_out.push_back(frame);
+            }
+            link.data_sent(4);
+            link.end_data();
+            assert_eq!(link.data_len, kept, "{proto:?}");
+            assert_eq!(link.data_out.len(), usize::from(kept > 0), "{proto:?}");
+            if kept == 0 {
+                assert_eq!(link.data_written, 0);
+            }
+        }
     }
 
     /// Aufträge gehen nie verloren, auch viele auf einmal, ohne dass der
