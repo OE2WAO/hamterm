@@ -72,13 +72,19 @@
   };
   const CHARSETS: Charset[] = ["Windows1252", "Utf8", "Cp437"];
   const ARTEN: PortKindType[] = ["axudp", "kiss_tcp", "kiss_serial", "soundcard", "soundcard_modem", "external_modem"];
-  /** Externe Modems der Auswahl; VARA folgt in einem späteren Schritt. */
-  const EM_ARTEN: ExtModemType[] = ["ardop"];
+  /** Externe Modems der Auswahl. */
+  const EM_ARTEN: ExtModemType[] = ["ardop", "vara_hf", "vara_fm"];
   // Grenzen und Vorgaben wie in `settings.rs` bzw. im Transport.
-  const EM_BANDBREITEN = [200, 500, 1000, 2000];
-  const EM_PORT = 8515;
+  // VARA FM hat keine Bandbreite (stellt man in VARA ein); gespeichert bleibt ein Wert von VARA HF.
+  const EM_VARA_HF = { bandbreiten: [500, 2300, 2750], bandbreite: 2300, port: 8300 };
+  const EM_VORGABEN: Record<ExtModemType, { bandbreiten: number[]; bandbreite: number; port: number }> = {
+    ardop: { bandbreiten: [200, 500, 1000, 2000], bandbreite: 500, port: 8515 },
+    vara_hf: EM_VARA_HF,
+    vara_fm: EM_VARA_HF,
+  };
   const EM_VERSUCHE_MIN = 2;
   const EM_VERSUCHE_MAX = 15;
+  const EM_VERSUCHE = 5;
   /** Port-Arten mit hamterm als Modem (Soundkarte und weiteres Modem auf ihrem Kanal). */
   const istTon = (k: PortKindType): boolean => k === "soundcard" || k === "soundcard_modem";
   /**
@@ -236,9 +242,9 @@
     base: null,
     emModem: "ardop",
     emHost: "127.0.0.1",
-    emPort: EM_PORT,
-    emBandwidth: 500,
-    emAttempts: 5,
+    emPort: EM_VORGABEN.ardop.port,
+    emBandwidth: EM_VORGABEN.ardop.bandbreite,
+    emAttempts: EM_VERSUCHE,
     emListen: false,
     emProgram: "",
     emArgs: "",
@@ -282,6 +288,18 @@
       if (art === "soundcard_modem" && f.base === null) f.base = grundports[0]?.id ?? null;
     });
   });
+  /**
+   * Wechsel des Modemtyps: Vorgaben des alten Typs (und Bandbreiten, die es beim neuen nicht
+   * gibt) durch die des neuen ersetzen; ein selbst eingetragener Port bleibt.
+   */
+  function modemWechsel(neu: ExtModemType): void {
+    const war = EM_VORGABEN[f.emModem];
+    const v = EM_VORGABEN[neu];
+    if (f.emPort === war.port) f.emPort = v.port;
+    if (f.emBandwidth === war.bandbreite || !v.bandbreiten.includes(f.emBandwidth)) f.emBandwidth = v.bandbreite;
+    f.emModem = neu;
+  }
+
   let fehler = $state("");
   let loeschen = $state<number | null>(null);
   let erweitert = $state(false);
@@ -559,7 +577,7 @@
       if (!hostOk(h)) return { key: "po_err_host_invalid" };
       // Der Datenport ist der nächste.
       if (!ganz(f.emPort) || f.emPort < 1 || f.emPort > 65534) return { key: "po_em_err_port" };
-      if (!ganz(f.emAttempts) || f.emAttempts < EM_VERSUCHE_MIN || f.emAttempts > EM_VERSUCHE_MAX)
+      if (f.emModem === "ardop" && !versucheOk(f.emAttempts))
         return { key: "po_em_err_attempts" };
       const port = f.emPort;
       const doppelt = andere().find(
@@ -649,6 +667,8 @@
     return Number.isNaN(v) ? CIV_STANDARD.address : v;
   }
 
+  const versucheOk = (n: number | null): boolean => ganz(n) && n >= EM_VERSUCHE_MIN && n <= EM_VERSUCHE_MAX;
+
   function artAusFormular(): PortKind {
     if (f.kind === "axudp")
       return {
@@ -688,7 +708,8 @@
         host: ohneKlammern(f.emHost),
         port: f.emPort as number,
         bandwidth: f.emBandwidth,
-        attempts: f.emAttempts as number,
+        // Nur ARDOP kennt Versuche; ein ausgeblendeter ungültiger Wert wird nicht gespeichert.
+        attempts: versucheOk(f.emAttempts) ? (f.emAttempts as number) : EM_VERSUCHE,
         listen: f.emListen,
         ptt: f.scPtt,
         ptt_device: f.scPtt === "none" ? "" : f.pttDevice.trim(),
@@ -1151,7 +1172,8 @@
       return fill($t("po_target_tcp"), { host: k.host, port: String(k.port), channel: String(k.channel) });
     if (k.type === "soundcard")
       return fill($t("po_target_soundcard"), { input: k.input_device, output: k.output_device, modem: modemText(k.modem) });
-    if (k.type === "external_modem") return `${portAddress(k)} · ${k.bandwidth} Hz`;
+    if (k.type === "external_modem")
+      return k.modem === "vara_fm" ? portAddress(k) : `${portAddress(k)} · ${k.bandwidth} Hz`;
     if (k.type === "soundcard_modem")
       return fill($t("po_target_soundcard_modem"), {
         base: liste.find((q) => q.id === k.base)?.name ?? String(k.base),
@@ -1579,11 +1601,11 @@
       <p class="note full" id="p-hint-soundcard-modem" role="note">{$t("po_md_hint")}</p>
     {:else if f.kind === "external_modem"}
       <label class="field"
-        ><span>{$t("po_em_type")}</span><select id="p-em-modem" bind:value={f.emModem}
-          >{#each EM_ARTEN.includes(f.emModem) ? EM_ARTEN : [...EM_ARTEN, f.emModem] as m (m)}<option
-              value={m}
-              disabled={!EM_ARTEN.includes(m)}>{EXT_MODEM_NAMES[m]}</option
-            >{/each}</select
+        ><span>{$t("po_em_type")}</span><select
+          id="p-em-modem"
+          value={f.emModem}
+          onchange={(e) => modemWechsel(e.currentTarget.value as ExtModemType)}
+          >{#each EM_ARTEN as m (m)}<option value={m}>{EXT_MODEM_NAMES[m]}</option>{/each}</select
         ></label
       >
       <label class="field"
@@ -1602,28 +1624,32 @@
             id="p-em-data-port">{fill($t("po_em_data_port"), { port: String(f.emPort + 1) })}</small
           >{/if}</label
       >
-      <label class="field"
-        ><span>{$t("po_em_bandwidth")}</span><select id="p-em-bw" class="mono" bind:value={f.emBandwidth}
-          >{#each EM_BANDBREITEN as b (b)}<option value={b}>{b} Hz</option>{/each}</select
-        ></label
-      >
-      <label class="field"
-        ><span>{$t("po_em_attempts")}</span><input
-          type="number"
-          id="p-em-attempts"
-          class="mono"
-          min={EM_VERSUCHE_MIN}
-          max={EM_VERSUCHE_MAX}
-          bind:value={f.emAttempts}
-        /></label
-      >
+      {#if f.emModem !== "vara_fm"}
+        <label class="field"
+          ><span>{$t("po_em_bandwidth")}</span><select id="p-em-bw" class="mono" bind:value={f.emBandwidth}
+            >{#each EM_VORGABEN[f.emModem].bandbreiten as b (b)}<option value={b}>{b} Hz</option>{/each}</select
+          ></label
+        >
+      {/if}
+      {#if f.emModem === "ardop"}
+        <label class="field"
+          ><span>{$t("po_em_attempts")}</span><input
+            type="number"
+            id="p-em-attempts"
+            class="mono"
+            min={EM_VERSUCHE_MIN}
+            max={EM_VERSUCHE_MAX}
+            bind:value={f.emAttempts}
+          /></label
+        >
+      {/if}
       <label class="chk full"
         ><input type="checkbox" id="p-em-listen" bind:checked={f.emListen} /><span
           ><b>{$t("po_em_listen")}</b><small>{$t("po_em_listen_d")}</small></span
         ></label
       >
       {@render pttFelder()}
-      <p class="note full" id="p-hint-ext-modem" role="note">{$t("po_em_hint")}</p>
+      <p class="note full" id="p-hint-ext-modem" role="note">{$t(f.emModem === "ardop" ? "po_em_hint" : "po_hint_ext_modem_vara")}</p>
       <label class="field full"
         ><span>{$t("po_em_program")}</span><input
           type="text"

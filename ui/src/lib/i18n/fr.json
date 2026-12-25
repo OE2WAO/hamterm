@@ -1995,6 +1995,7 @@
   "po_em_listen": "Accepter les connexions entrantes",
   "po_em_listen_d": "La règle sous « Connexions entrantes » s'applique aussi.",
   "po_em_hint": "Régler le PTT dans le modem ou dans hamterm, pas dans les deux.",
+  "po_hint_ext_modem_vara": "VARA est un logiciel d'EA5HVK, plus lent sans licence. Régler le PTT dans VARA ou dans hamterm, pas dans les deux. Programme du modem sous Windows : VARA.exe ou VARAFM.exe sans arguments ; sous Linux : wine comme programme et le chemin de l'exe comme argument.",
   "po_em_program": "Programme du modem",
   "po_em_program_d": "Vide = démarrer le modem soi-même. Exemple : ardopcf.",
   "po_em_args": "Arguments du programme",

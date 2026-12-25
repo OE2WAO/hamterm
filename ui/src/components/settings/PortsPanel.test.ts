@@ -1723,27 +1723,98 @@ describe("PortsPanel: externes Modem", () => {
     return c;
   };
 
-  it("Art und Modemtypen: nur ARDOP", async () => {
+  const typOptionen = () => [...feld<HTMLSelectElement>("p-em-modem").options].map((x) => [x.value, x.disabled, x.textContent]);
+  const ALLE_TYPEN = [
+    ["ardop", false, "ARDOP"],
+    ["vara_hf", false, "VARA HF"],
+    ["vara_fm", false, "VARA FM"],
+  ];
+  const typ = async (v: string) => {
+    waehlen("p-em-modem", v);
+    await warten();
+  };
+
+  it("Art und Modemtypen", async () => {
     const c = await neu();
     expect(feld<HTMLSelectElement>("p-kind").selectedOptions[0].textContent).toBe("Externes Modem");
-    const o = [...feld<HTMLSelectElement>("p-em-modem").options];
-    expect(o.map((x) => [x.value, x.disabled, x.textContent])).toEqual([["ardop", false, "ARDOP"]]);
+    expect(typOptionen()).toEqual(ALLE_TYPEN);
     expect(feld("p-tnc")).toBeNull();
     expect(feld("p-radio-baud")).toBeNull();
     expect(feld("p-hint-ext-modem").textContent).toContain("PTT");
     unmount(c);
   });
 
-  it("gespeicherter anderer Modemtyp erscheint nur mit Namen, nicht wählbar", async () => {
-    mitPorts(modem(1, { modem: "vara_hf" }));
+  it("alle drei Modemtypen wählbar", async () => {
+    mitPorts(modem(1, { modem: "vara_hf", port: 8300, bandwidth: 2750 }));
     const c = mount(PortsPanel, { target: ziel });
     (ziel.querySelector("[data-edit='1']") as HTMLButtonElement).click();
     await warten();
-    const o = [...feld<HTMLSelectElement>("p-em-modem").options];
-    expect(o.map((x) => [x.value, x.disabled, x.textContent])).toEqual([
-      ["ardop", false, "ARDOP"],
-      ["vara_hf", true, "VARA HF"],
-    ]);
+    expect(typOptionen()).toEqual(ALLE_TYPEN);
+    expect(feld<HTMLSelectElement>("p-em-modem").value).toBe("vara_hf");
+    expect(feld("p-em-port").value).toBe("8300");
+    expect(feld("p-em-bw").value).toBe("2750");
+    unmount(c);
+  });
+
+  it("Typwechsel setzt Vorgaben", async () => {
+    const c = await neu();
+    const bandbreiten = () => [...feld<HTMLSelectElement>("p-em-bw").options].map((o) => o.value);
+    expect(feld("p-em-port").value).toBe("8515");
+    expect(feld("p-em-bw").value).toBe("500");
+    expect(bandbreiten()).toEqual(["200", "500", "1000", "2000"]);
+    await typ("vara_hf");
+    expect(feld("p-em-port").value).toBe("8300");
+    expect(feld("p-em-bw").value).toBe("2300");
+    expect(bandbreiten()).toEqual(["500", "2300", "2750"]);
+    expect(feld("p-em-attempts")).toBeNull();
+    await typ("vara_fm");
+    expect(feld("p-em-bw")).toBeNull();
+    expect(feld("p-em-attempts")).toBeNull();
+    expect(feld("p-em-port").value).toBe("8300");
+    await typ("ardop");
+    expect(feld("p-em-port").value).toBe("8515");
+    expect(feld("p-em-bw").value).toBe("500");
+    expect(feld("p-em-attempts").value).toBe("5");
+    tippen(ziel, "p-em-port", "9000");
+    for (const m of ["vara_hf", "vara_fm", "ardop"]) {
+      await typ(m);
+      expect(feld("p-em-port").value).toBe("9000");
+    }
+    unmount(c);
+  });
+
+  it("Typwechsel über VARA FM: VARA HF bekommt 2300", async () => {
+    const c = await neu();
+    await typ("vara_fm");
+    await typ("vara_hf");
+    expect(feld("p-em-bw").value).toBe("2300");
+    unmount(c);
+  });
+
+  it("VARA speichern", async () => {
+    const c = await neu();
+    // Ein ungültiger, dann ausgeblendeter Wert von ARDOP blockiert das Speichern nicht.
+    tippen(ziel, "p-em-attempts", "1");
+    await typ("vara_fm");
+    absenden(ziel);
+    await warten();
+    expect(ziel.querySelector(".form-error")).toBeNull();
+    expect(saveSettings).toHaveBeenCalledTimes(1);
+    expect(gespeichert()[0].kind).toMatchObject({ type: "external_modem", modem: "vara_fm", port: 8300, attempts: 5 });
+    expect(ziel.querySelector(".portcard small")?.textContent).toBe("VARA FM 127.0.0.1:8300");
+    unmount(c);
+  });
+
+  it("Hinweis je Typ", async () => {
+    const c = await neu();
+    const hinweis = () => feld("p-hint-ext-modem").textContent;
+    expect(hinweis()).not.toContain("EA5HVK");
+    for (const m of ["vara_hf", "vara_fm"]) {
+      await typ(m);
+      expect(hinweis()).toContain("EA5HVK");
+    }
+    await typ("ardop");
+    expect(hinweis()).not.toContain("EA5HVK");
     unmount(c);
   });
 

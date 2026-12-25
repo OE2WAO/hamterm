@@ -1995,6 +1995,7 @@
   "po_em_listen": "Accept incoming connections",
   "po_em_listen_d": "The rule under “Incoming connections” applies as well.",
   "po_em_hint": "Key the transmitter either in the modem or in hamterm (PTT), not in both.",
+  "po_hint_ext_modem_vara": "VARA is software by EA5HVK and slower without a licence. Key the transmitter (PTT) either in VARA or in hamterm, not in both. Modem program on Windows: VARA.exe or VARAFM.exe without arguments; on Linux: wine as the program and the path to the exe as argument.",
   "po_em_program": "Modem program",
   "po_em_program_d": "Empty = start the modem yourself. Example: ardopcf.",
   "po_em_args": "Program arguments",

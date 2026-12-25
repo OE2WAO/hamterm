@@ -1995,6 +1995,7 @@
   "po_em_listen": "Aceptar conexiones entrantes",
   "po_em_listen_d": "También se aplica la regla de «Conexiones entrantes».",
   "po_em_hint": "Configure el PTT en el módem o en hamterm, no en ambos.",
+  "po_hint_ext_modem_vara": "VARA es un software de EA5HVK y sin licencia es más lento. Configure el PTT en VARA o en hamterm, no en ambos. Programa del módem en Windows: VARA.exe o VARAFM.exe sin argumentos; en Linux: wine como programa y la ruta del exe como argumento.",
   "po_em_program": "Programa del módem",
   "po_em_program_d": "Vacío = inicie usted el módem. Ejemplo: ardopcf.",
   "po_em_args": "Argumentos del programa",
