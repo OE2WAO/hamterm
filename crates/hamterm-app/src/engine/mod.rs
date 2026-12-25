@@ -34,11 +34,13 @@ mod beacon;
 mod comp;
 mod hmode;
 mod login;
+mod modem_link;
 mod path;
 mod peer;
 mod remote;
 mod routing;
 mod run;
+mod session_link;
 mod state;
 mod xfer;
 

@@ -42,6 +42,7 @@ pub(super) fn engine(receive: bool) -> T {
         info: vec![],
     };
     let (link, out) = Link::accept(&sabm, cs("OE2WAO"), LinkParams::default(), 0);
+    let link = super::super::session_link::SessionLink::Ax25(link);
     let id = e.add_session(PortId(1), link, vec![], true, false, out);
     T { e, id, rx, dir }
 }

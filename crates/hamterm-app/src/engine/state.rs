@@ -11,6 +11,7 @@ use tokio::time::Instant;
 use super::comp;
 use super::hmode::{HState, Tail};
 use super::login::LoginState;
+use super::session_link::SessionLink;
 use super::xfer::{LineScan, Tap7, Xfer, MSG_TX_BUSY};
 use super::{CommandReply, Credentials, Event, Journal, PortStatus, SessionId};
 use crate::diagnostics::TARGET_ENGINE;
@@ -68,7 +69,7 @@ pub(super) struct Port {
 
 pub(super) struct Session {
     pub port: PortId,
-    pub link: Link,
+    pub link: SessionLink,
     /// Empfangstext (UTF-8-Reste und CRLF über Frame-Grenzen).
     pub rx: text::RxDecoder,
     /// Frist (ms), nach der ein zurückgehaltener Rest ausgegeben wird.
@@ -1053,7 +1054,7 @@ impl Engine {
     pub fn add_session(
         &mut self,
         port: PortId,
-        link: Link,
+        link: SessionLink,
         via: Vec<String>,
         incoming: bool,
         ssid_auto: bool,
@@ -1236,7 +1237,7 @@ impl Engine {
             ));
         }
         let via_s = via.iter().map(Callsign::to_string).collect();
-        let mut link = Link::new(local, remote, via, params);
+        let mut link = SessionLink::Ax25(Link::new(local, remote, via, params));
         let out = link.connect(self.now_ms());
         let id = self.add_session(port, link, via_s, false, auto, out);
         Ok(CommandReply::Session(id))
@@ -1691,7 +1692,12 @@ mod tests {
     async fn disconnected_sessions_are_reaped_after_10_min() {
         let (tx, _rx) = broadcast::channel(64);
         let mut e = Engine::new(Settings::default(), tx, None, None);
-        let link = Link::new(cs("OE2WAO"), cs("OE5DXL"), vec![], LinkParams::default());
+        let link = SessionLink::Ax25(Link::new(
+            cs("OE2WAO"),
+            cs("OE5DXL"),
+            vec![],
+            LinkParams::default(),
+        ));
         let id = e.add_session(PortId(1), link, vec![], false, false, vec![]);
         e.handle_outputs(
             id,
@@ -1714,7 +1720,12 @@ mod tests {
     fn connected_logged_once_per_setup_not_after_t3_poll() {
         let (tx, _rx) = broadcast::channel(64);
         let mut e = Engine::new(Settings::default(), tx, None, None);
-        let link = Link::new(cs("OE2WAO"), cs("OE5DXL"), vec![], LinkParams::default());
+        let link = SessionLink::Ax25(Link::new(
+            cs("OE2WAO"),
+            cs("OE5DXL"),
+            vec![],
+            LinkParams::default(),
+        ));
         let id = e.add_session(PortId(1), link, vec![], false, false, vec![]);
         let w = |e: &Engine, s| e.state_log_word(id, s);
         assert_eq!(w(&e, LinkState::Connected), Some("aufgebaut"));
@@ -1731,7 +1742,12 @@ mod tests {
         let (tx, _rx) = broadcast::channel(64);
         let mut e = Engine::new(Settings::default(), tx, None, None);
         // nie verbundener Link, keine Ausgaben: kein State(Disconnected)
-        let link = Link::new(cs("OE2WAO"), cs("OE5DXL"), vec![], LinkParams::default());
+        let link = SessionLink::Ax25(Link::new(
+            cs("OE2WAO"),
+            cs("OE5DXL"),
+            vec![],
+            LinkParams::default(),
+        ));
         let id = e.add_session(PortId(1), link, vec![], false, false, vec![]);
         assert!(e.next_deadline().is_some(), "Aufräumfrist geplant");
         tokio::time::advance(std::time::Duration::from_millis(REAP_AFTER_MS + 1)).await;

@@ -23,6 +23,7 @@
 use hamterm_ax25::{Control, Frame, Link, LinkOutput};
 use hamterm_transport::PortId;
 
+use super::session_link::SessionLink;
 use super::state::{Engine, MAX_LIVE_SESSIONS, MSG_RESTORING};
 use super::{CommandReply, Event};
 use crate::incoming::{self, Decision};
@@ -188,6 +189,7 @@ impl Engine {
                     }
                 };
                 let (link, out) = Link::accept(&frame, local, params, now);
+                let link = SessionLink::Ax25(link);
                 let id = self.add_session(port, link, via(&frame), true, false, out);
                 // Kennzeile ist bei eingehenden Verbindungen Pflicht, auch ohne Begrüßung.
                 let text =
