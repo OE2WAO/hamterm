@@ -120,6 +120,10 @@ impl ModemLink {
         ) {
             return Vec::new();
         }
+        if self.state == LinkState::Connecting {
+            // Der Anruf sendet womöglich noch lange: sofort abbrechen.
+            return self.disconnect_now();
+        }
         self.cmds.push(ExtModemCmd::Disconnect);
         self.state = LinkState::Disconnecting;
         self.deadline = Some(now_ms.saturating_add(DISCONNECT_TIMEOUT_MS));
@@ -165,13 +169,22 @@ impl ModemLink {
         }
         let up = self.state != LinkState::Connecting;
         match ev {
-            ExtModemEvent::Connected { session, .. } if !up => {
+            // Nur die gerufene Gegenstelle bindet die Sitzung; einen Anruf
+            // dazwischen (Rufkollision) behandelt die Engine.
+            ExtModemEvent::Connected {
+                remote, session, ..
+            } if !up && Callsign::parse(remote).is_ok_and(|c| c == self.remote) => {
                 self.session = *session;
                 self.state = LinkState::Connected;
                 self.deadline = None;
                 out.push(LinkOutput::State(LinkState::Connected));
             }
             ExtModemEvent::Disconnected => {
+                if !up {
+                    // Falls die Meldung noch zu einer früheren Verbindung
+                    // gehörte: den laufenden Anruf beenden.
+                    self.cmds.push(ExtModemCmd::Abort);
+                }
                 let reason = match self.state {
                     LinkState::Connecting => DisconnectReason::Refused,
                     LinkState::Disconnecting => DisconnectReason::Local,
@@ -493,5 +506,78 @@ mod tests {
             assert!(l.on_event(&ev, 20).is_empty(), "{ev:?}");
         }
         assert_eq!(l.state(), Connected);
+    }
+
+    #[test]
+    fn connected_from_another_station_does_not_bind() {
+        let ev = |remote: &str, session| ExtModemEvent::Connected {
+            remote: remote.into(),
+            bandwidth: None,
+            session,
+        };
+        let mut l = ModemLink::new_outgoing(call("N0CALL"), call("N0BOX"), LinkParams::default());
+        l.connect(0);
+        l.take_cmds();
+        for other in ["N0OTHR", "N0BOX-1", "kein Rufzeichen", ""] {
+            assert!(l.on_event(&ev(other, 4), 10).is_empty(), "{other}");
+            assert_eq!(l.state(), Connecting);
+        }
+        assert_eq!(l.next_deadline(), Some(180_000));
+        assert_eq!(
+            l.on_event(&ev("n0box-0", 5), 20),
+            vec![LinkOutput::State(Connected)]
+        );
+        l.send(b"x", 20);
+        assert_eq!(l.take_cmds(), vec![data_cmd(5, b"x")]);
+    }
+
+    #[test]
+    fn disconnected_while_connecting_also_aborts() {
+        let mut l = outgoing();
+        l.connect(0);
+        l.take_cmds();
+        assert_eq!(
+            l.on_event(&ExtModemEvent::Disconnected, 20),
+            closed(Refused)
+        );
+        assert_eq!(l.take_cmds(), vec![ExtModemCmd::Abort]);
+        // Bei bestehender Verbindung ohne ABORT.
+        let mut l = connected();
+        l.on_event(&ExtModemEvent::Disconnected, 20);
+        assert!(l.take_cmds().is_empty());
+    }
+
+    #[test]
+    fn disconnect_while_connecting_aborts_at_once() {
+        let mut l = outgoing();
+        l.connect(0);
+        l.take_cmds();
+        assert_eq!(l.disconnect(10), closed(Local));
+        assert_eq!(l.take_cmds(), vec![ExtModemCmd::Abort]);
+        assert_eq!(l.state(), Disconnected);
+        assert_eq!(l.next_deadline(), None);
+        assert!(l.on_event(&connected_ev(3), 20).is_empty());
+    }
+
+    #[test]
+    fn while_disconnecting_data_flows_but_nothing_new_is_sent() {
+        let mut l = connected();
+        let (id, _) = l.send(b"a", 20);
+        l.disconnect(30);
+        l.take_cmds();
+        let (_, out) = l.send(b"b", 40);
+        assert!(quiet(out).is_empty());
+        assert!(l.take_cmds().is_empty());
+        assert_eq!(
+            l.on_event(&ExtModemEvent::Data(b"in".to_vec()), 50),
+            vec![LinkOutput::Data(b"in".to_vec())]
+        );
+        assert!(l.on_event(&ExtModemEvent::Buffer(1), 60).is_empty());
+        assert_eq!(
+            l.on_event(&ExtModemEvent::Buffer(0), 70),
+            vec![LinkOutput::Delivered(id)]
+        );
+        assert_eq!(l.state(), Disconnecting);
+        assert_eq!(l.stats().tx_bytes, 1);
     }
 }
