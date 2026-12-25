@@ -99,22 +99,27 @@ hamterm hält intakte Frames hinter einer Lücke zurück und gibt sie erst lück
 - **CM108 hält den Zustand:** Der Chip behält den zuletzt gesetzten GPIO-Pegel. Endet hamterm beim Senden unerwartet (Absturz, Prozess beendet), bleibt der Sender an, bis der USB-Stecker gezogen wird. hamterm schaltet die PTT beim Öffnen und Schließen des Ports aus; der Sendezeitbegrenzer (TOT) des Funkgeräts sollte trotzdem an sein.
 - **CM108 nach dem Umstecken:** Das Gerät wird über die USB-Buchse wiedererkannt. An einer anderen Buchse muss es unter PORTS neu gewählt werden. Zwei Ports können sich ein CM108 nicht teilen, auch nicht mit verschiedenen GPIO-Pins.
 
-## Externes Modem (ARDOP)
+## Externes Modem (ARDOP, VARA)
 
-- **Nur gegen ein nachgebautes Modem geprüft.** Weder mit echtem ardopcf noch mit Funkgerät erprobt; Befehle, Meldungen, PTT-Verhalten und Zeitgrenzen können sich in der Praxis anders zeigen.
+- **Nur gegen ein nachgebautes Modem geprüft.** Weder mit echtem ardopcf oder VARA noch mit Funkgerät erprobt; Befehle, Meldungen, PTT-Verhalten und Zeitgrenzen können sich in der Praxis anders zeigen.
 - **Eine Verbindung je Modemport.** Ein zweiter Verbindungswunsch auf demselben Port wird abgelehnt.
 - **Digipeater werden über Modemports nicht unterstützt;** weiter geht es über Knoten (`C …` nach dem Verbinden).
 - **Baken und APRS gehen nicht über Modemports.**
 - **Langsame Strecken:** YAPP und DIDADIT brechen ab, wenn weniger als etwa ein Block je 120 s durchkommt.
 - **„Zugestellt“** richtet sich nach dem vom Modem gemeldeten Sendepuffer und kann in Einzelfällen zu früh erscheinen.
-- **Nach dem Verbindungsende** können Daten, die schon im Netzwerkpuffer zum Modem lagen, trotz des Löschbefehls noch beim Modem ankommen; im ungünstigen Fall erreichen einzelne Bytes die nächste Gegenstelle.
-- **Selbst gestartetes Modemprogramm:** Unter Windows beendet hamterm ein selbst gestartetes Programm nach kurzer Frist hart; ein schon laufendes bleibt unberührt. Unter Linux bittet hamterm es zuerst, sich zu beenden (SIGTERM), und beendet es erst nach kurzer Frist hart. Sendet das Modem beim Schließen noch, wartet hamterm vorher bis zu 2 s, bis es aufhört.
+- **Nach dem Verbindungsende (ARDOP)** können Daten, die schon im Netzwerkpuffer zum Modem lagen, trotz des Löschbefehls noch beim Modem ankommen; im ungünstigen Fall erreichen einzelne Bytes die nächste Gegenstelle.
+- **Selbst gestartetes Modemprogramm:** Unter Windows beendet hamterm ein selbst gestartetes Programm nach kurzer Frist hart; ein schon laufendes bleibt unberührt. Unter Linux bittet hamterm es zuerst, sich zu beenden (SIGTERM), und beendet es erst nach kurzer Frist hart; das gilt für die ganze Prozessgruppe, also auch für ein über wine gestartetes VARA (mit echtem wine nicht geprüft). Sendet das Modem beim Schließen noch, wartet hamterm vorher bis zu 2 s, bis es aufhört.
 - **Rückfrage zum Modemprogramm:** Sie zeigt nur ASCII-Zeichen und lateinische Buchstaben unverändert, alles andere als `\u{…}`. Portname (höchstens 40 Zeichen), Programm und Argumente (je höchstens 300) dürfen nicht länger sein, sonst speichert hamterm nicht.
 - **Sicherung einspielen:** Programmpfad und Argumente werden nicht aus der Sicherung übernommen (außer sie stimmen mit den schon eingetragenen überein); unter PORTS neu eintragen.
 - **Eigene Rufzeichen beim Modem:** wie bei Packet Radio nur die SSIDs der Unterkonfigurationen des Ports, das Rufzeichen ohne SSID nur mit SSID 0. Anrufe an andere Rufzeichen bricht hamterm ab.
-- **Höchstens 11 eigene Rufzeichen** (das erste und 10 weitere) meldet hamterm beim Modem an; für die übrigen steht ein Hinweis im Monitor. Ob das Modem so viele annimmt, ist an einem echten Modem noch nicht geprüft.
+- **Höchstens 11 eigene Rufzeichen (ARDOP)** (das erste und 10 weitere) meldet hamterm beim Modem an; für die übrigen steht ein Hinweis im Monitor. Ob das Modem so viele annimmt, ist an einem echten Modem noch nicht geprüft.
 - **Die TCP-Schnittstelle des Modems hat keinen Zugangsschutz.** Wer Adresse und Befehlsport erreicht, kann das Modem steuern und senden lassen. Nur auf dem eigenen Rechner oder im eigenen Netz verwenden.
 - **Höchstsendezeit:** Schaltet hamterm die PTT, schaltet es sie nach spätestens 30 s Dauersenden aus (Meldung im Monitor), ebenso, wenn das Modem nach dem Verbindungsende nicht binnen 3 s selbst aufhört zu senden.
+- **VARA: Befehle nachgebaut.** Die Steuerschnittstelle von VARA (Software von EA5HVK) ist nicht offiziell beschrieben; hamterm bildet sie nach öffentlich zugänglichen Quellen nach.
+- **VARA: höchstens 5 eigene Rufzeichen.** Lehnt VARA die Liste ab, meldet hamterm nur das erste an; ein Hinweis steht im Monitor.
+- **VARA: Sendepuffer nach Verbindungsende.** hamterm verwirft seine noch nicht gesendeten Daten, VARA hat aber keinen Befehl zum Löschen des eigenen Sendepuffers: Schon an VARA übergebene Bytes können noch hinausgehen.
+- **VARA: keine Repeaterwege** (`VIA`), keine besonderen Sitzungsarten und kein Chat.
+- **VARA: PTT** entweder in VARA oder in hamterm einstellen, nicht in beiden.
 
 ## Phase 6a: KISS nur nachgebildet geprüft
 

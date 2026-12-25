@@ -4,7 +4,7 @@
 
 hamterm is a platform for reliable digital communication in amateur radio: messages, chats, structured data and files, also over narrow-band radio links, with direct access to services such as mailboxes. Its focus is the reliability of the exchange of information – information before speed, in everyday use as well as in emergencies.
 
-**Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed); in addition, connections over an external ARDOP modem (ardopcf). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
+**Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed); in addition, connections over an external ARDOP or VARA modem (ardopcf, VARA HF/FM). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
 
 > **Status:** under development, but usable. Current release: **0.9.6**. The user interface is available in English, German, Italian, Spanish and French.
 
@@ -30,7 +30,7 @@ No runtime has to be installed separately.
 - **AXUDP** (HAMNET) without a node program in between
 - **Sound card** without TNC: AFSK and FSK with G3RUH, 300 to 9600 Bd, several modems on one sound card at the same time, forward error correction FX.25; PTT via RTS, DTR, CI-V for ICOM radios or the GPIO pin of CM108-compatible USB sound cards
 - **KISS over TCP** (Direwolf, local or remote) and **KISS serial** (USB/Bluetooth: Kenwood TH-D74/TH-D75, TH-D72/TM-D710, other TNCs); several ports at the same time
-- **External modem ARDOP** (ardopcf), controlled over the network and started by hamterm if wanted; PTT by the modem or by hamterm
+- **External ARDOP or VARA modem** (ardopcf; VARA HF/FM by EA5HVK, licence needed for full speed), controlled over the network and started by hamterm if wanted; PTT by the modem or by hamterm; VARA not yet tried with the real modem
 - Several connections as tabs; several own callsigns with their own SSIDs and ports
 - Incoming connects with greeting text (CTEXT) and placeholders, remote commands (`//`)
 
@@ -91,7 +91,7 @@ Developed by OE2WAO Mike. 73!
 
 hamterm ist eine Plattform für verlässliche digitale Kommunikation im Amateurfunk: Nachrichten, Chats, strukturierte Daten und Dateien, auch über schmalbandige Funkwege, mit direkter Anbindung an Dienste wie Mailboxen. Im Mittelpunkt steht die Verlässlichkeit des Informationsaustauschs: Information vor Geschwindigkeit, im Alltag wie im Not- und Krisenfall.
 
-**Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC); außerdem Verbindungen über ein externes ARDOP-Modem (ardopcf). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
+**Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC); außerdem Verbindungen über ein externes ARDOP- oder VARA-Modem (ardopcf, VARA HF/FM). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
 
 > **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.9.6**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
 
@@ -117,7 +117,7 @@ Eine Laufzeit muss nicht nachinstalliert werden.
 - **AXUDP** (HAMNET) ohne Vermittlungsprogramm
 - **Soundkarte** ohne TNC: AFSK und FSK mit G3RUH, 300 bis 9600 Bd, mehrere Modems gleichzeitig auf einer Soundkarte, Fehlerkorrektur FX.25; PTT über RTS, DTR, CI-V für ICOM-Geräte oder den GPIO-Pin CM108-kompatibler USB-Soundkarten
 - **KISS über TCP** (Direwolf, lokal oder entfernt) und **KISS seriell** (USB/Bluetooth: Kenwood TH-D74/TH-D75, TH-D72/TM-D710, weitere TNCs); mehrere Ports gleichzeitig
-- **Externes Modem ARDOP** (ardopcf), über das Netzwerk gesteuert und auf Wunsch von hamterm gestartet; PTT durch das Modem oder durch hamterm
+- **Externes ARDOP- oder VARA-Modem** (ardopcf; VARA HF/FM von EA5HVK, für volle Geschwindigkeit mit Lizenz), über das Netzwerk gesteuert und auf Wunsch von hamterm gestartet; PTT durch das Modem oder durch hamterm; VARA noch nicht mit echtem Modem erprobt
 - Mehrere Verbindungen als Tabs; mehrere eigene Rufzeichen mit eigenen SSIDs und Ports
 - Eingehende Connects mit Begrüßungstext (CTEXT) und Platzhaltern, Fernsteuerbefehle (`//`)
 
