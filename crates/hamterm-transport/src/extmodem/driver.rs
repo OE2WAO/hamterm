@@ -184,6 +184,8 @@ struct Link {
     /// Ungeschriebene Bytes in `data_out`.
     data_len: usize,
     connected: bool,
+    /// Gegenstelle der laufenden Verbindung.
+    peer: String,
     /// `Connect` hat `MYCALL` überschrieben.
     mycall_changed: bool,
     /// Verworfene Daten ohne Verbindung sind schon gemeldet.
@@ -631,7 +633,14 @@ impl Driver {
     /// `Err`: Die PTT lässt sich nicht schalten; die Verbindung endet.
     fn modem_event(&mut self, link: &mut Link, event: ExtModemEvent) -> Result<(), String> {
         match &event {
-            ExtModemEvent::Connected { .. } => {
+            ExtModemEvent::Connected { remote, .. } => {
+                // Andere Gegenstelle ohne `DISCONNECTED`: Die alte Sitzung
+                // ist zu Ende; nichts von ihr darf an die neue gehen.
+                if link.connected && !link.peer.eq_ignore_ascii_case(remote) {
+                    self.event(ExtModemEvent::Disconnected);
+                    self.disconnected(link);
+                }
+                link.peer = remote.clone();
                 link.connected = true;
                 link.data_dropped = false;
             }
@@ -1220,6 +1229,63 @@ mod tests {
         }
         // Nur was beim Trennen schon unterwegs war.
         assert!(old < BLOCKS, "alle alten Daten gingen noch hinaus");
+    }
+
+    /// Zählt die alten Rahmen auf dem Datenport bis zum Rahmen `neu`.
+    async fn old_frames(c: &mut Conn) -> usize {
+        let mut old = 0;
+        loop {
+            let len = timeout(WAIT, c.data.read_u16())
+                .await
+                .expect("keine Daten")
+                .unwrap();
+            let mut frame = vec![0u8; usize::from(len)];
+            timeout(WAIT, c.data.read_exact(&mut frame))
+                .await
+                .expect("Rahmen unvollständig")
+                .unwrap();
+            if frame == b"neu" {
+                return old;
+            }
+            old += 1;
+        }
+    }
+
+    #[tokio::test]
+    async fn new_peer_without_disconnected_ends_the_old_session() {
+        const BLOCKS: usize = 200;
+        let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
+        connected(&mut c, &mut h).await;
+        flood(&h, BLOCKS).await;
+        c.send("CONNECTED N0OTHR 500\r").await;
+        assert_eq!(c.lines(2).await, ["PURGEBUFFER", "MYCALL N0CALL"]);
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Connected {
+                remote: "N0OTHR".into(),
+                bandwidth: Some(500)
+            })
+        );
+        h.tx.send(ExtModemCmd::Data(b"neu".to_vec())).await.unwrap();
+        assert!(
+            old_frames(&mut c).await < BLOCKS,
+            "alle alten Daten gingen noch hinaus"
+        );
+    }
+
+    #[tokio::test]
+    async fn repeated_connected_keeps_the_data() {
+        const BLOCKS: usize = 200;
+        let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
+        connected(&mut c, &mut h).await;
+        flood(&h, BLOCKS).await;
+        // `connected` prüft, dass als Nächstes wieder `Connected` kommt.
+        connected(&mut c, &mut h).await;
+        h.tx.send(ExtModemCmd::Data(b"neu".to_vec())).await.unwrap();
+        assert_eq!(old_frames(&mut c).await, BLOCKS);
+        h.tx.send(ExtModemCmd::Listen(true)).await.unwrap();
+        assert_eq!(c.line().await, "LISTEN TRUE", "kein PURGEBUFFER");
     }
 
     #[tokio::test]
