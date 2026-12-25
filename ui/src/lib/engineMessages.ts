@@ -3001,6 +3001,13 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Connexion avec « {a} » refusée : indicatif non valide",
   ],
   [
+    "Verbindungswunsch von {a} abgewiesen: Port nimmt keine Rufe an",
+    "Connection request from {a} rejected: the port does not accept calls",
+    "Richiesta di connessione da {a} rifiutata: la porta non accetta chiamate",
+    "Solicitud de conexión de {a} rechazada: el puerto no acepta llamadas",
+    "Demande de connexion de {a} refusée : le port n'accepte pas d'appels",
+  ],
+  [
     "Verbindungswunsch von {a} abgewiesen: kein eigenes Rufzeichen für das Modem",
     "Connection request from {a} rejected: no own callsign for the modem",
     "Richiesta di connessione da {a} rifiutata: nessun nominativo proprio per il modem",
@@ -3050,13 +3057,6 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Pas un port modem – ordre au modem abandonné",
   ],
   [
-    "Auftragspuffer des Modems voll – Auftrag verworfen",
-    "Modem request queue full – request discarded",
-    "Coda delle richieste del modem piena – richiesta scartata",
-    "Cola de órdenes del módem llena: orden descartada",
-    "File d'ordres du modem pleine – ordre abandonné",
-  ],
-  [
     "Modem nicht offen – Auftrag verworfen",
     "Modem not open – request discarded",
     "Modem non aperto – richiesta scartata",
@@ -3078,11 +3078,18 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "{a} blocs de données non confirmés abandonnés",
   ],
   [
-    "VARA kommt in einem späteren Schritt",
-    "VARA will follow in a later step",
-    "VARA arriverà in un passo successivo",
-    "VARA llegará en un paso posterior",
-    "VARA suivra dans une étape ultérieure",
+    "Modemtyp wird nicht unterstützt",
+    "Modem type is not supported",
+    "Tipo di modem non supportato",
+    "Tipo de módem no compatible",
+    "Type de modem non pris en charge",
+  ],
+  [
+    "PTT nach Verbindungsende abgeschaltet",
+    "PTT switched off after the connection ended",
+    "PTT disattivato dopo la fine della connessione",
+    "PTT desactivado tras el fin de la conexión",
+    "PTT coupée après la fin de la connexion",
   ],
   [
     "Port {a} ohne Datenport",

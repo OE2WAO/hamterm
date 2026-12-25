@@ -1723,18 +1723,49 @@ describe("PortsPanel: externes Modem", () => {
     return c;
   };
 
-  it("Art und Modemtypen: nur ARDOP wählbar, VARA ausgegraut mit „folgt“", async () => {
+  it("Art und Modemtypen: nur ARDOP", async () => {
     const c = await neu();
     expect(feld<HTMLSelectElement>("p-kind").selectedOptions[0].textContent).toBe("Externes Modem");
     const o = [...feld<HTMLSelectElement>("p-em-modem").options];
-    expect(o.map((x) => [x.value, x.disabled, x.textContent])).toEqual([
-      ["ardop", false, "ARDOP"],
-      ["vara_hf", true, "VARA HF (folgt)"],
-      ["vara_fm", true, "VARA FM (folgt)"],
-    ]);
+    expect(o.map((x) => [x.value, x.disabled, x.textContent])).toEqual([["ardop", false, "ARDOP"]]);
     expect(feld("p-tnc")).toBeNull();
     expect(feld("p-radio-baud")).toBeNull();
     expect(feld("p-hint-ext-modem").textContent).toContain("PTT");
+    unmount(c);
+  });
+
+  it("gespeicherter anderer Modemtyp erscheint nur mit Namen, nicht wählbar", async () => {
+    mitPorts(modem(1, { modem: "vara_hf" }));
+    const c = mount(PortsPanel, { target: ziel });
+    (ziel.querySelector("[data-edit='1']") as HTMLButtonElement).click();
+    await warten();
+    const o = [...feld<HTMLSelectElement>("p-em-modem").options];
+    expect(o.map((x) => [x.value, x.disabled, x.textContent])).toEqual([
+      ["ardop", false, "ARDOP"],
+      ["vara_hf", true, "VARA HF"],
+    ]);
+    unmount(c);
+  });
+
+  it("Überschneidung mit einem ausgeschalteten Modemport ist erlaubt (wie im Backend)", async () => {
+    mitPorts({ ...modem(1), enabled: false });
+    const c = await neu();
+    absenden(ziel);
+    await warten();
+    expect(ziel.querySelector(".form-error")).toBeNull();
+    expect(saveSettings).toHaveBeenCalledTimes(1);
+    unmount(c);
+  });
+
+  it("ausgeschalteter Modemport darf die Adresse eines anderen haben", async () => {
+    mitPorts(modem(1), { ...modem(2), enabled: false });
+    const c = mount(PortsPanel, { target: ziel });
+    (ziel.querySelector("[data-edit='2']") as HTMLButtonElement).click();
+    await warten();
+    absenden(ziel);
+    await warten();
+    expect(ziel.querySelector(".form-error")).toBeNull();
+    expect(saveSettings).toHaveBeenCalledTimes(1);
     unmount(c);
   });
 

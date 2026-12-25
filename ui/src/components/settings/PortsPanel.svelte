@@ -73,7 +73,7 @@
   const CHARSETS: Charset[] = ["Windows1252", "Utf8", "Cp437"];
   const ARTEN: PortKindType[] = ["axudp", "kiss_tcp", "kiss_serial", "soundcard", "soundcard_modem", "external_modem"];
   /** Externe Modems der Auswahl; VARA folgt in einem späteren Schritt. */
-  const EM_ARTEN: ExtModemType[] = ["ardop", "vara_hf", "vara_fm"];
+  const EM_ARTEN: ExtModemType[] = ["ardop"];
   // Grenzen und Vorgaben wie in `settings.rs` bzw. im Transport.
   const EM_BANDBREITEN = [200, 500, 1000, 2000];
   const EM_PORT = 8515;
@@ -1580,8 +1580,9 @@
     {:else if f.kind === "external_modem"}
       <label class="field"
         ><span>{$t("po_em_type")}</span><select id="p-em-modem" bind:value={f.emModem}
-          >{#each EM_ARTEN as m (m)}<option value={m} disabled={m !== "ardop"}
-              >{m === "ardop" ? EXT_MODEM_NAMES[m] : fill($t("po_em_soon"), { name: EXT_MODEM_NAMES[m] })}</option
+          >{#each EM_ARTEN.includes(f.emModem) ? EM_ARTEN : [...EM_ARTEN, f.emModem] as m (m)}<option
+              value={m}
+              disabled={!EM_ARTEN.includes(m)}>{EXT_MODEM_NAMES[m]}</option
             >{/each}</select
         ></label
       >

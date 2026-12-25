@@ -1987,7 +1987,6 @@
   "po_kind_ext_modem": "External modem",
   "po_tag_ext_modem": "External modem",
   "po_em_type": "Modem type",
-  "po_em_soon": "{name} (coming)",
   "po_em_host": "Modem host",
   "po_em_port": "Command port",
   "po_em_data_port": "Data port {port}",
