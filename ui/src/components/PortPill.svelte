@@ -10,6 +10,7 @@
     lastRx,
     portAudio,
     portDevices,
+    portExtModem,
     ports,
     sessions,
     settings,
@@ -21,6 +22,7 @@
     agoText,
     channelPorts,
     deviceText,
+    extModemText,
     modemOffReason,
     openSessionsOn,
     portAddress,
@@ -59,6 +61,12 @@
   // Gerätemeldung beim Einschalten (TH-D74/D75) und die TNC-Parameter, die hamterm sendet.
   let geraet = $derived(an ? deviceText($portDevices[port.id], $t) : "");
   let tnc = $derived(tncText(port.kind, $t));
+  // Externes Modem: Gegenstelle, Bandbreite, Kanal, Sendepuffer.
+  let modemZeile = $derived(
+    an && status === "Up" && port.kind.type === "external_modem" && $portExtModem[port.id]
+      ? extModemText($portExtModem[port.id], $t)
+      : "",
+  );
   // Soundkarte: Der Punkt ist rot, solange der Port sendet (kein Text: er verschöbe die Leiste).
   let sendet = $derived(an && status === "Up" && $portAudio[port.id]?.tx === true);
   let rufzeichen = $derived(portCallsText($settings, port.id, $t));
@@ -165,6 +173,7 @@
     <div class="cm-call">{port.name} · {ziel}</div>
     <div class="cm-info" data-info="calls">{rufzeichen}</div>
     {#if geraet}<div class="cm-info" data-info="device" title={$t("port_dev_title")}>{geraet}</div>{/if}
+    {#if modemZeile}<div class="cm-info" data-info="modem">{modemZeile}</div>{/if}
     {#if tnc}<div class="cm-info" data-info="tnc">{tnc}</div>{/if}
     {#if warnung}<div class="cm-info" style="color:var(--err)" role="alert" data-warn>{warnung}</div>{/if}
     <button type="button" role="menuitem" data-action="port-reconnect" disabled={!an} onclick={neuVerbinden}

@@ -205,6 +205,8 @@ export type EngineEvent =
   | { type: "PortBadFrames"; id: PortId; count: number }
   /** Soundkarten-Port: weitere mit FX.25 gesendete Rahmen gehört, davon `rescued` nur dank der Fehlerkorrektur lesbar. */
   | { type: "PortFx25"; id: PortId; frames: number; rescued: number }
+  /** Port mit externem Modem: Gegenstelle, Bandbreite, Kanal, Sendepuffer. */
+  | { type: "PortExtModem"; id: PortId; state: ExtModemPortState }
   /** APRS-Stationen neu oder geändert; `removed`: Schlüssel entfernter Stationen. */
   | { type: "AprsStations"; stations: AprsStation[]; removed: string[] }
   /** Zustand der automatischen APRS-Bake. */
@@ -540,7 +542,43 @@ export type PortKind =
       tx_level: number;
       txdelay_ms: number;
       txtail_ms: number;
+    }
+  | {
+      /** Externes Modem (ARDOP, später VARA): eigenes TNC-Programm, über TCP bedient. */
+      type: "external_modem";
+      modem: ExtModemType;
+      host: string;
+      /** Befehlsport; der Datenport ist der nächste. */
+      port: number;
+      /** Bandbreite in Hz. */
+      bandwidth: number;
+      /** Verbindungsversuche. */
+      attempts: number;
+      /** Eingehende Rufe annehmen. */
+      listen: boolean;
+      ptt: PttKind;
+      ptt_device: string;
+      civ_address: number;
+      civ_baud: number;
+      ptt_gpio: number;
+      /** Modemprogramm, das hamterm startet; leer: keines. */
+      program: string;
+      args: string;
     };
+
+export type ExtModemType = "ardop" | "vara_hf" | "vara_fm";
+
+/** Zustand eines Ports mit externem Modem (`Event::PortExtModem`). */
+export interface ExtModemPortState {
+  /** Verbunden mit (Gegenstelle laut Modem); `null` ohne Verbindung. */
+  remote: string | null;
+  /** Bandbreite der Verbindung in Hz, falls das Modem sie meldet. */
+  bandwidth: number | null;
+  /** Kanal belegt. */
+  busy: boolean;
+  /** Noch nicht gesendete Bytes im Modem. */
+  buffer: number;
+}
 
 /** Verfahren eines Modems der Soundkarte. */
 export type ModemMode = "afsk" | "fsk";

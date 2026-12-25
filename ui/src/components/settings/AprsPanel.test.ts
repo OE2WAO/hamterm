@@ -374,3 +374,42 @@ describe("AprsPanel", () => {
     }
   });
 });
+
+describe("AprsPanel: Modemports", () => {
+  const mitModem = (aprs: Partial<NonNullable<Settings["aprs"]>> = {}): Settings => {
+    const s = basis(aprs);
+    s.ports.push({ id: 3, name: "KW", kind: { type: "external_modem", modem: "ardop", host: "127.0.0.1", port: 8515 } } as never);
+    return s;
+  };
+  let app: ReturnType<typeof mount> | null = null;
+  beforeEach(() => {
+    if (app) unmount(app);
+    setLang("de");
+    vi.mocked(saveSettings).mockClear();
+    document.body.innerHTML = "";
+  });
+  const einhaengen = () => (app = mount(AprsPanel, { target: document.body.appendChild(document.createElement("div")) }));
+
+  it("Empfangen und Senden sind für Modemports nicht wählbar", async () => {
+    loadSettings(mitModem());
+    einhaengen();
+    await warten();
+    expect(q("#aprs-rx-3").disabled).toBe(true);
+    expect(q("#aprs-tx-3").disabled).toBe(true);
+    expect(q("[data-port-row='3']").textContent).toContain("Externes Modem");
+    expect(q("[data-hint='aprs-port-modem']")).toBeNull();
+  });
+
+  it("gespeicherter Modemport: Hinweis, Haken nur noch entfernbar", async () => {
+    loadSettings(mitModem({ tx_ports: [3] }));
+    einhaengen();
+    await warten();
+    expect(q("#aprs-tx-3").disabled).toBe(false);
+    expect(q("#aprs-rx-3").disabled).toBe(true);
+    expect(q("[data-hint='aprs-port-modem']").textContent).toContain("KW");
+    expect(q("[data-hint='aprs-port-unassigned']")).toBeNull();
+    q("#aprs-tx-3").click();
+    await warten();
+    expect(gespeichert().aprs?.tx_ports).toEqual([]);
+  });
+});

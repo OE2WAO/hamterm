@@ -556,3 +556,57 @@ describe("NewConnectionDialog: Von", () => {
     unmount(app);
   });
 });
+
+describe("NewConnectionDialog: externes Modem", () => {
+  beforeEach(() => {
+    setLang("de");
+    resetTerminal();
+    einstellungen();
+    settings.update((s) => ({
+      ...s!,
+      ports: [
+        ...s!.ports,
+        { id: 2, name: "KW", kind: { type: "external_modem", modem: "ardop", host: "127.0.0.1", port: 8515 } },
+      ],
+    }) as never);
+    document.body.innerHTML = "";
+    vi.mocked(previewSsid).mockReset();
+    vi.mocked(previewSsid).mockResolvedValue({ call: "OE2WAO-1", auto: false });
+    vi.mocked(connect).mockReset();
+    vi.mocked(connect).mockResolvedValue(3);
+    vi.mocked(listStations).mockResolvedValue([]);
+    vi.mocked(queryLog).mockResolvedValue([]);
+  });
+
+  it("blendet „via“ aus, leert es und verbindet ohne Pfad", async () => {
+    dialog.set({ open: true, remote: "N1CALL", path: "V OE3XLR" });
+    const target = document.body.appendChild(document.createElement("div"));
+    const app = mount(NewConnectionDialog, { target });
+    await warten();
+    const port = () => target.querySelector("#nc-port") as HTMLSelectElement;
+    expect((target.querySelector("#nc-via") as HTMLInputElement).value).toBe("V OE3XLR");
+    port().value = "2";
+    port().dispatchEvent(new Event("change", { bubbles: true }));
+    await warten();
+    expect(target.querySelector("#nc-via")).toBeNull();
+    expect(target.querySelector("[data-nc-path-hint]")).toBeNull();
+    abschicken(target);
+    await warten();
+    expect(connect).toHaveBeenCalledWith(2, 1, "N1CALL", "");
+    unmount(app);
+  });
+
+  it("zurück auf AX.25 ist das Feld wieder da und leer", async () => {
+    dialog.set({ open: true, remote: "N1CALL", path: "V OE3XLR", port: 2 });
+    const target = document.body.appendChild(document.createElement("div"));
+    const app = mount(NewConnectionDialog, { target });
+    await warten();
+    expect(target.querySelector("#nc-via")).toBeNull();
+    const port = target.querySelector("#nc-port") as HTMLSelectElement;
+    port.value = "4";
+    port.dispatchEvent(new Event("change", { bubbles: true }));
+    await warten();
+    expect((target.querySelector("#nc-via") as HTMLInputElement).value).toBe("");
+    unmount(app);
+  });
+});

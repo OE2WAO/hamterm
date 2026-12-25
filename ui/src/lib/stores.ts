@@ -11,6 +11,7 @@ import type {
   MonitorEntry,
   PortId,
   PortStatus,
+  ExtModemPortState,
   DeviceReport,
   SessionId,
   Station,
@@ -211,6 +212,9 @@ export const settingsPanel = writable<SettingsPanel>("station");
 export const ports = writable<Record<PortId, PortStatus>>({});
 /** Letzte Gerätemeldung je Port (nur Ports, deren Gerät etwas meldet); bei „Aus“ entfernt. */
 export const portDevices = writable<Record<PortId, DeviceReport>>({});
+
+/** Ports mit externem Modem: letzter gemeldeter Zustand; entfällt, wenn der Port nicht mehr bereit ist. */
+export const portExtModem = writable<Record<PortId, ExtModemPortState>>({});
 
 /** Soundkarten-Ports: Eingangspegel (dBFS), Kanal belegt, Senden; `at` = Eingang des letzten Pegels (ms). */
 export interface PortAudioState {
@@ -1429,6 +1433,11 @@ export function applyEvent(e: EngineEvent): void {
           return rest;
         });
       if (e.status !== "Up")
+        portExtModem.update((d) => {
+          const { [e.id]: _weg, ...rest } = d;
+          return rest;
+        });
+      if (e.status !== "Up")
         portAudio.update((d) => {
           const { [e.id]: _weg, ...rest } = d;
           return rest;
@@ -1464,6 +1473,9 @@ export function applyEvent(e: EngineEvent): void {
         const alt = d[e.id] ?? { frames: 0, rescued: 0 };
         return { ...d, [e.id]: { frames: alt.frames + e.frames, rescued: alt.rescued + e.rescued } };
       });
+      break;
+    case "PortExtModem":
+      portExtModem.update((d) => ({ ...d, [e.id]: e.state }));
       break;
     case "PortDevice":
       portDevices.update((d) => ({ ...d, [e.id]: e.device }));

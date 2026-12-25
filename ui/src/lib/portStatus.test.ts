@@ -13,6 +13,8 @@ import {
   portFailed,
   portLabel,
   portReconnecting,
+  extModemText,
+  framePorts,
   soundBase,
   tncText,
 } from "./portStatus";
@@ -167,5 +169,33 @@ describe("Soundkanal", () => {
     expect(modemOffReason(md(2, 1), [sc(1), md(2, 1)], tr)).toBe("");
     expect(modemOffReason({ ...md(2, 1), enabled: false }, [sc(1, false)], tr)).toBe("");
     expect(modemOffReason(sc(1, false), [sc(1, false)], tr)).toBe("");
+  });
+});
+
+describe("externes Modem", () => {
+  const kind: PortKind = {
+    type: "external_modem", modem: "ardop", host: "127.0.0.1", port: 8515, bandwidth: 500, attempts: 5, listen: false,
+    ptt: "none", ptt_device: "", civ_address: 164, civ_baud: 115200, ptt_gpio: 3, program: "", args: "",
+  };
+
+  it("Adresse mit Modemtyp, keine TNC-Parameter", () => {
+    expect(portAddress(kind)).toBe("ARDOP 127.0.0.1:8515");
+    expect(portAddress({ ...kind, modem: "vara_fm" })).toBe("VARA FM 127.0.0.1:8515");
+    expect(tncText(kind, get(t))).toBe("");
+  });
+
+  it("Zustand als Zeile", () => {
+    setLang("de");
+    const tr = get(t);
+    expect(extModemText({ remote: "N1CALL", bandwidth: 500, busy: true, buffer: 12 }, tr)).toBe(
+      "Verbunden mit N1CALL · 500 Hz · Kanal belegt · Sendepuffer 12 Byte",
+    );
+    expect(extModemText({ remote: null, bandwidth: null, busy: false, buffer: 0 }, tr)).toBe("Kanal frei · Sendepuffer 0 Byte");
+  });
+
+  it("APRS über Funk zählt keine Modemports", () => {
+    const ports = [{ id: 1, kind }, { id: 2, kind: { type: "axudp" } }] as never;
+    expect(framePorts([1], ports)).toEqual([]);
+    expect(framePorts([1, 2], ports)).toEqual([2]);
   });
 });

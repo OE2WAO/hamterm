@@ -1,5 +1,5 @@
 // Anzeige des Portstatus (Titelleiste, Statusleiste, Ports-Seite).
-import type { DeviceReport, ModemSettings, PortKind, PortSettings, PortStatus, Settings } from "./api";
+import type { DeviceReport, ExtModemPortState, ExtModemType, ModemSettings, PortKind, PortSettings, PortStatus, Settings } from "./api";
 import { engineText } from "./engineText";
 import { fill } from "./i18n";
 import { profileLabel, profilesOnPort } from "./ownCalls";
@@ -130,7 +130,34 @@ export function portAddress(k: PortKind): string {
   if (k.type === "kiss_tcp") return `${k.host}:${k.port}`;
   if (k.type === "soundcard") return k.input_device;
   if (k.type === "soundcard_modem") return modemText(k.modem);
+  if (k.type === "external_modem") return `${EXT_MODEM_NAMES[k.modem]} ${k.host}:${k.port}`;
   return k.device;
+}
+
+/** Namen der externen Modems (nicht übersetzt). */
+export const EXT_MODEM_NAMES: Record<ExtModemType, string> = { ardop: "ARDOP", vara_hf: "VARA HF", vara_fm: "VARA FM" };
+
+/** i18n-Endung der Port-Art (`po_kind_…`, `po_tag_…`). */
+export function kindKey(type: PortKind["type"]): string {
+  return type === "external_modem" ? "ext_modem" : type;
+}
+
+/**
+ * Ports aus `ids`, auf denen einzelne Frames (UI: Bake, APRS) möglich sind: Ein externes
+ * Modem kennt nur Verbindungen.
+ */
+export function framePorts(ids: readonly number[], all: readonly PortSettings[]): number[] {
+  return ids.filter((id) => !all.some((p) => p.id === id && p.kind.type === "external_modem"));
+}
+
+/** Zustand eines externen Modems als Zeile: Gegenstelle, Bandbreite, Kanal, Sendepuffer. */
+export function extModemText(s: ExtModemPortState, tr: Tr): string {
+  const teile: string[] = [];
+  if (s.remote) teile.push(`${tr("info_em_remote")} ${s.remote}`);
+  if (s.bandwidth) teile.push(`${s.bandwidth} Hz`);
+  teile.push(tr(s.busy ? "port_dev_busy" : "port_dev_free"));
+  teile.push(`${tr("info_em_buffer")} ${fill(tr("info_em_bytes"), { n: String(s.buffer) })}`);
+  return teile.join(" · ");
 }
 
 
@@ -155,7 +182,7 @@ export function deviceText(d: DeviceReport | undefined, tr: Tr): string {
  * (KISS kann sie nicht auslesen). Leer bei AXUDP.
  */
 export function tncText(k: PortKind, tr: Tr): string {
-  if (k.type === "axudp") return "";
+  if (k.type === "axudp" || k.type === "external_modem") return "";
   // Weiteres Modem: eigene TXDELAY und TXTAIL; Persistenz, Slottime und Duplex hat der Grundport.
   if (k.type === "soundcard_modem")
     return fill(tr("port_tnc_modem"), { txdelay: String(k.txdelay_ms), tail: String(k.txtail_ms) });

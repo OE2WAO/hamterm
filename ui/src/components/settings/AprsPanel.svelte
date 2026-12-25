@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kindKey } from "../../lib/portStatus";
   // OPTIONEN → APRS: Hauptschalter, eigene Station, Bake, Ports, Aufbewahren.
   import { onMount } from "svelte";
   import SwitchRow from "./SwitchRow.svelte";
@@ -297,7 +298,12 @@
       return { ...a, [key]: on ? [...rest, id] : rest };
     });
   }
-  let unassigned = $derived(ports.filter((p) => aprs.tx_ports.includes(p.id) && !(chosen?.profile.ports ?? []).includes(p.id)));
+  /** Externe Modems können weder einzelne Frames empfangen noch senden. */
+  const isModem = (p: (typeof ports)[number]): boolean => p.kind.type === "external_modem";
+  let unassigned = $derived(
+    ports.filter((p) => !isModem(p) && aprs.tx_ports.includes(p.id) && !(chosen?.profile.ports ?? []).includes(p.id)),
+  );
+  let modemSelected = $derived(ports.filter((p) => isModem(p) && (aprs.rx_ports.includes(p.id) || aprs.tx_ports.includes(p.id))));
 
   let intervals = $derived(
     (APRS_INTERVALS as readonly number[]).includes(aprs.interval_min) ? [...APRS_INTERVALS] : [...APRS_INTERVALS, aprs.interval_min].sort((x, y) => x - y),
@@ -480,13 +486,16 @@
           {#each ports as p (p.id)}
             <tr data-port-row={p.id}>
               <td>{p.name}</td>
-              <td>{$t(`po_kind_${p.kind.type}`)}</td>
-              <td><input type="checkbox" id={`aprs-rx-${p.id}`} aria-label={`${$t("aps_col_rx")} ${p.name}`} checked={aprs.rx_ports.includes(p.id)} onchange={(e) => togglePort("rx_ports", p.id, e.currentTarget.checked)} /></td>
-              <td><input type="checkbox" id={`aprs-tx-${p.id}`} aria-label={`${$t("aps_col_tx")} ${p.name}`} checked={aprs.tx_ports.includes(p.id)} onchange={(e) => togglePort("tx_ports", p.id, e.currentTarget.checked)} /></td>
+              <td>{$t(`po_kind_${kindKey(p.kind.type)}`)}</td>
+              <td><input type="checkbox" id={`aprs-rx-${p.id}`} disabled={isModem(p) && !aprs.rx_ports.includes(p.id)} aria-label={`${$t("aps_col_rx")} ${p.name}`} checked={aprs.rx_ports.includes(p.id)} onchange={(e) => togglePort("rx_ports", p.id, e.currentTarget.checked)} /></td>
+              <td><input type="checkbox" id={`aprs-tx-${p.id}`} disabled={isModem(p) && !aprs.tx_ports.includes(p.id)} aria-label={`${$t("aps_col_tx")} ${p.name}`} checked={aprs.tx_ports.includes(p.id)} onchange={(e) => togglePort("tx_ports", p.id, e.currentTarget.checked)} /></td>
             </tr>
           {/each}
         </tbody>
       </table>
+      {#each modemSelected as p (p.id)}
+        <p class="mhint warn" data-hint="aprs-port-modem">{fill($t("aps_port_modem"), { port: p.name })}</p>
+      {/each}
       {#each unassigned as p (p.id)}
         <p class="mhint warn" data-hint="aprs-port-unassigned">{fill($t("aps_port_unassigned"), { port: p.name, call: ownCall || "–" })}</p>
       {/each}

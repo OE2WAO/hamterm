@@ -2,7 +2,7 @@
   import { engineText, errText } from "../lib/engineText";
   import Icon from "./Icon.svelte";
   import { t, fill, lang } from "../lib/i18n";
-  import { keyDecisionPending, requestKeyDialog, openKeyCheck, lastError, peerKey, peerSignal, peerTxDelay, portAudio, portBadFrames, portFx25, requestPeerInfo, sessionPath, transfers, transfersAlt, sessions, settings, stationFocus, target, view, type Session } from "../lib/stores";
+  import { keyDecisionPending, requestKeyDialog, openKeyCheck, lastError, peerKey, peerSignal, peerTxDelay, portAudio, portBadFrames, portExtModem, portFx25, requestPeerInfo, sessionPath, transfers, transfersAlt, sessions, settings, stationFocus, target, view, type Session } from "../lib/stores";
   import { openUrl, type StationInfo, type StationKind } from "../lib/api";
   import { encName } from "../lib/encryption";
   import { formatDistance, formatPercent, formatRate } from "../lib/format";
@@ -34,6 +34,10 @@
   // Prüfsummenfehler gelten für den Port: Der Absender eines gestörten Rahmens ist nicht lesbar.
   let gestoert = $derived($portBadFrames[live.port] ?? 0);
   let fx25 = $derived($portFx25[live.port]);
+
+  // Port mit externem Modem: Zustand des Modems (nur solange die Verbindung besteht).
+  let modemPort = $derived($settings?.ports.find((p) => p.id === live.port)?.kind?.type === "external_modem");
+  let modem = $derived(modemPort && live.state !== "Disconnected" ? $portExtModem[live.port] : undefined);
 
   // hamterm-Modus: Zähler und Kanäle (Abschnitt „Verbindung“).
   let hm = $derived(live.hamterm);
@@ -225,6 +229,12 @@
       <dt>{$t("info_path")}</dt><dd>{pfad}</dd>
       {#if session.hops.length}<dt>{$t("info_node")}</dt><dd>{session.remote}</dd>{/if}
       <dt>{$t("info_port")}</dt><dd>{portName}</dd>
+      {#if modem}
+        <dt>{$t("info_em_remote")}</dt><dd data-testid="em-remote">{modem.remote ?? $t("value_none")}</dd>
+        <dt>{$t("info_em_bandwidth")}</dt><dd data-testid="em-bandwidth">{modem.bandwidth ? `${modem.bandwidth} Hz` : $t("value_none")}</dd>
+        <dt>{$t("info_em_channel")}</dt><dd data-testid="em-channel">{$t(modem.busy ? "port_dev_busy" : "port_dev_free")}</dd>
+        <dt>{$t("info_em_buffer")}</dt><dd data-testid="em-buffer">{fill($t("info_em_bytes"), { n: String(modem.buffer) })}</dd>
+      {/if}
       {#if txd}
         <dt>{$t("info_peer_txdelay")}</dt>
         <dd data-testid="peer-txdelay" title={fill($t("info_peer_txdelay_tip"), { call: nachbar, time: fmtTimeSec(txd.at, zeitStil) })}>{txd.ms} ms</dd>

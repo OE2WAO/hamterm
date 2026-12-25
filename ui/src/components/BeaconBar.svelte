@@ -10,7 +10,12 @@
   import { changeSettings, settings } from "../lib/stores";
 
   let b = $derived<BeaconSettings>({ ...BEACON_DEFAULT, ...$settings?.beacon });
-  let ports = $derived(($settings?.ports ?? []).filter((p) => portOn(p) && profilesOnPort($settings, p.id).length > 0));
+  // Ein externes Modem kann keine einzelnen Frames senden.
+  let ports = $derived(
+    ($settings?.ports ?? []).filter((p) => portOn(p) && p.kind.type !== "external_modem" && profilesOnPort($settings, p.id).length > 0),
+  );
+  /** Gespeicherter Port der Bake ist ein Modemport: nicht still auf einen anderen ausweichen. */
+  let modemPort = $derived(($settings?.ports ?? []).find((p) => p.id === b.port && p.kind.type === "external_modem"));
   let port = $derived(ports.find((p) => p.id === b.port) ?? ports[0]);
   /** Absender auf dem Port: jede SSID jeder Unterkonfiguration. */
   let absender = $derived(
@@ -63,7 +68,7 @@
   });
 
   let zuLang = $derived(bytes > BEACON_MAX_BYTES);
-  let bereit = $derived(!!port && !!von && b.dest.trim() !== "" && aktText.trim() !== "" && !zuLang && !laeuft);
+  let bereit = $derived(!modemPort && !!port && !!von && b.dest.trim() !== "" && aktText.trim() !== "" && !zuLang && !laeuft);
 
   async function senden(wiederholen: boolean): Promise<void> {
     if (!port || !von || laeuft) return;
@@ -102,8 +107,8 @@
   {:else}
     <div class="bc-row">
       <label
-        ><span>{$t("bc_port")}</span><select id="bc-port" value={port.id} onchange={(e) => aendern({ port: Number(e.currentTarget.value) })}
-          >{#each ports as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select
+        ><span>{$t("bc_port")}</span><select id="bc-port" value={modemPort?.id ?? port.id} onchange={(e) => aendern({ port: Number(e.currentTarget.value) })}
+          >{#if modemPort}<option value={modemPort.id} disabled>{fill($t("bc_port_invalid"), { name: modemPort.name })}</option>{/if}{#each ports as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select
         ></label
       >
       <label
@@ -143,6 +148,7 @@
         /></label
       >
     </div>
+    {#if modemPort}<p class="note" role="alert" data-hint="bc-port-modem">{fill($t("bc_port_modem"), { name: modemPort.name })}</p>{/if}
     <div class="bc-row">
       <input
         id="bc-text"

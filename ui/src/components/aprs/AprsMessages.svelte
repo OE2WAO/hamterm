@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { framePorts } from "../../lib/portStatus";
   import Icon from "../Icon.svelte";
   import { onMount, tick } from "svelte";
   // Reiter Nachrichten: Gesprächsleiste, Verlauf, Eingabe. Bulletins nur lesen.
@@ -100,7 +101,7 @@
   // Weg je Gespräch (Gegenstelle groß geschrieben); fehlt ein Eintrag, gilt Automatik.
   let route = $derived<AprsRoute>(($aprsPeer && $aprsRouteMap.routes[$aprsPeer.toUpperCase()]) || "auto");
   let netUsable = $derived($aprsNet.state === "connected" && $aprsNet.verified);
-  let rfUsable = $derived(($settings?.aprs?.tx_ports ?? []).length > 0);
+  let rfUsable = $derived(framePorts($settings?.aprs?.tx_ports ?? [], $settings?.ports ?? []).length > 0);
   let netHint = $derived(netRouteHint($aprsNet, !!$settings?.aprs?.net_enabled, $t, fill));
 
   onMount(() => {

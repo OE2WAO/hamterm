@@ -75,6 +75,8 @@
   let portId = $derived(
     gibtPort(portWahl) ? portWahl : gibtPort(portVorschlag) ? portVorschlag : (ports[0]?.id ?? null),
   );
+  // Externes Modem: keine Digipeater, das Feld „via“ entfällt.
+  let modemPort = $derived(ports.find((p) => p.id === portId)?.kind?.type === "external_modem");
   let remoteNorm = $derived(remote.trim().toUpperCase());
   let zuletzt = $derived(
     [...new Set($sessions.map((s) => s.remote))].slice(-6).reverse(),
@@ -154,8 +156,12 @@
   // Gespeicherter Pfad des Kontakts zur Gegenstelle (aus den Vorschlägen; änderbar, gilt nur für diese Verbindung).
   $effect(() => {
     const p = pfade[remoteNorm];
-    if (!$dialog.open || pfadFest) return;
+    if (!$dialog.open || pfadFest || modemPort) return;
     pfad = p ?? "";
+  });
+
+  $effect(() => {
+    if (modemPort && pfad) pfad = "";
   });
 
   let vorschlaege = $derived<CallSuggestion[]>(
@@ -214,7 +220,7 @@
     fehler = "";
     try {
       const ersetzt = $dialog.replace;
-      const id = await connect(portId, profilId, remoteNorm, pfad.trim());
+      const id = await connect(portId, profilId, remoteNorm, modemPort ? "" : pfad.trim());
       // Der Tab entsteht aus `SessionOpened`; aktiv wird er über die Kennung. Aus einem
       // getrennten Tab heraus übernimmt die neue Verbindung dessen Verlauf.
       if (ersetzt !== undefined && $sessions.some((s) => s.id === ersetzt)) replaceSession(ersetzt, id);
@@ -328,11 +334,13 @@
         </div>
       {/if}
       <div class="row">
-        <label class="field">
-          <span>{$t("nc_via")}</span>
-          <input id="nc-via" type="text" class="mono" style="text-transform:uppercase" spellcheck="false" placeholder={$t("nc_via_ph")} title={$t("nc_via_hint")}
-            bind:value={pfad} oninput={() => (pfadFest = true)} />
-        </label>
+        {#if !modemPort}
+          <label class="field">
+            <span>{$t("nc_via")}</span>
+            <input id="nc-via" type="text" class="mono" style="text-transform:uppercase" spellcheck="false" placeholder={$t("nc_via_ph")} title={$t("nc_via_hint")}
+              bind:value={pfad} oninput={() => (pfadFest = true)} />
+          </label>
+        {/if}
         <label class="field">
           <span>{$t("nc_port")}</span>
           <select id="nc-port" value={portId} onchange={(e) => (portWahl = Number(e.currentTarget.value))}>
@@ -342,7 +350,7 @@
           </select>
         </label>
       </div>
-      <small class="path-hint" data-nc-path-hint>{$t("nc_via_hint")}</small>
+      {#if !modemPort}<small class="path-hint" data-nc-path-hint>{$t("nc_via_hint")}</small>{/if}
       {#if ports.length === 0 || profilId === null}
         <div class="ssid-hint"><Icon name="info" small /><span>{aktive.length === 0 ? (alle.length ? $t("nc_all_off") : $t("nc_no_port")) : $t("nc_no_profile_port")}</span></div>
       {:else}

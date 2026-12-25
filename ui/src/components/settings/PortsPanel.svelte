@@ -28,6 +28,7 @@
     type LinkParams,
     type ModemMode,
     type ModemSettings,
+    type ExtModemType,
     type PortKind,
     type PortKindType,
     type HidPttDevice,
@@ -41,11 +42,14 @@
     agoText,
     channelPorts,
     deviceText,
+    EXT_MODEM_NAMES,
+    kindKey,
     MODEM_DEFAULT,
     modemOf,
     modemOffReason,
     modemText,
     openSessionsOn,
+    portAddress,
     portDetail,
     portFailed,
     portLabel,
@@ -67,7 +71,14 @@
     radio_baud: 1200,
   };
   const CHARSETS: Charset[] = ["Windows1252", "Utf8", "Cp437"];
-  const ARTEN: PortKindType[] = ["axudp", "kiss_tcp", "kiss_serial", "soundcard", "soundcard_modem"];
+  const ARTEN: PortKindType[] = ["axudp", "kiss_tcp", "kiss_serial", "soundcard", "soundcard_modem", "external_modem"];
+  /** Externe Modems der Auswahl; VARA folgt in einem späteren Schritt. */
+  const EM_ARTEN: ExtModemType[] = ["ardop", "vara_hf", "vara_fm"];
+  // Grenzen und Vorgaben wie in `settings.rs` bzw. im Transport.
+  const EM_BANDBREITEN = [200, 500, 1000, 2000];
+  const EM_PORT = 8515;
+  const EM_VERSUCHE_MIN = 2;
+  const EM_VERSUCHE_MAX = 15;
   /** Port-Arten mit hamterm als Modem (Soundkarte und weiteres Modem auf ihrem Kanal). */
   const istTon = (k: PortKindType): boolean => k === "soundcard" || k === "soundcard_modem";
   /**
@@ -160,6 +171,15 @@
     mdFx25: number;
     // Weiteres Modem: Grundport (Soundkarten-Port)
     base: number | null;
+    // Externes Modem (PTT: Felder wie bei der Soundkarte)
+    emModem: ExtModemType;
+    emHost: string;
+    emPort: number | null;
+    emBandwidth: number;
+    emAttempts: number | null;
+    emListen: boolean;
+    emProgram: string;
+    emArgs: string;
     // TNC-Parameter (KISS und Soundkarte)
     tncDevice: boolean;
     txdelay: number | null;
@@ -214,6 +234,14 @@
     mdScrambler: MODEM_DEFAULT.scrambler,
     mdFx25: MODEM_DEFAULT.fx25,
     base: null,
+    emModem: "ardop",
+    emHost: "127.0.0.1",
+    emPort: EM_PORT,
+    emBandwidth: 500,
+    emAttempts: 5,
+    emListen: false,
+    emProgram: "",
+    emArgs: "",
     tncDevice: TNC_STANDARD.use_device,
     txdelay: TNC_STANDARD.txdelay_ms,
     persist: TNC_STANDARD.persist,
@@ -248,6 +276,9 @@
       if (art === war || bearbeite !== null) return;
       if (istTon(art) && !istTon(war) && f.txtail === TNC_STANDARD.txtail_ms) f.txtail = SC_TXTAIL_MS;
       else if (!istTon(art) && istTon(war) && f.txtail === SC_TXTAIL_MS) f.txtail = TNC_STANDARD.txtail_ms;
+      // Ein externes Modem tastet oft selbst: PTT-Vorgabe „keine“ statt RTS.
+      if (art === "external_modem" && f.scPtt === "rts" && !f.pttDevice) f.scPtt = "none";
+      else if (war === "external_modem" && f.scPtt === "none") f.scPtt = "rts";
       if (art === "soundcard_modem" && f.base === null) f.base = grundports[0]?.id ?? null;
     });
   });
@@ -438,6 +469,31 @@
     );
   }
 
+  /** Serielle Schnittstelle bzw. HID-Gerät der PTT eines Ports (Soundkarte, externes Modem); sonst `null`. */
+  function pttGeraetVon(p: PortSettings): string | null {
+    const k = p.kind;
+    return (k.type === "soundcard" || k.type === "external_modem") && k.ptt !== "none" ? k.ptt_device : null;
+  }
+
+  /** Belegt `p` die Schnittstelle `d` (KISS seriell oder PTT)? */
+  function belegtGeraet(p: PortSettings, d: string): boolean {
+    const g = p.kind.type === "kiss_serial" ? p.kind.device : pttGeraetVon(p);
+    return g !== null && geraetNorm(g) === geraetNorm(d);
+  }
+
+  /** PTT-Felder prüfen (Soundkarte und externes Modem). */
+  function pttFehler(): { key: string; vars?: Record<string, string> } | null {
+    if (f.scPtt === "none") return null;
+    const pd = f.pttDevice.trim();
+    if (!pd) return { key: "po_sc_err_ptt_device" };
+    if (f.scPtt === "civ") {
+      if (!/^[0-9a-f]{2}$/i.test(f.civAddr.trim())) return { key: "po_sc_err_civ_addr" };
+      if (!ganz(f.civBaud) || f.civBaud < 1) return { key: "po_err_baud" };
+    }
+    const belegt = andere().find((p) => belegtGeraet(p, pd));
+    return belegt ? { key: "po_sc_err_dup_ptt", vars: { device: pd, name: belegt.name } } : null;
+  }
+
   const zeitOk = (n: number | null): boolean => ganz(n) && n >= 0 && n <= TNC_ZEIT_MAX;
 
   /** Liefert den Schlüssel (und Werte) der ersten Fehlermeldung oder `null`. */
@@ -477,24 +533,14 @@
       if (!ganz(f.baud) || f.baud < 1) return { key: "po_err_baud" };
       if (!kanalOk(f.channel)) return { key: "po_err_channel" };
       if (f.init === "custom" && zeilen(f.initLines).length === 0) return { key: "po_err_init_lines" };
-      const doppelt = andere().find(
-        (p) =>
-          (p.kind.type === "kiss_serial" && geraetNorm(p.kind.device) === geraetNorm(d)) ||
-          (p.kind.type === "soundcard" && p.kind.ptt !== "none" && geraetNorm(p.kind.ptt_device) === geraetNorm(d)),
-      );
+      const doppelt = andere().find((p) => belegtGeraet(p, d));
       if (doppelt) return { key: "po_err_dup_device", vars: { device: d, name: doppelt.name } };
     }
     if (f.kind === "soundcard") {
       const ein = f.scInput.trim();
-      const pd = f.pttDevice.trim();
       if (!ein) return { key: "po_sc_err_input" };
       if (!f.scOutput.trim()) return { key: "po_sc_err_output" };
       if (!ganz(f.scLevel) || f.scLevel < 0 || f.scLevel > 100) return { key: "po_sc_err_level" };
-      if (f.scPtt !== "none" && !pd) return { key: "po_sc_err_ptt_device" };
-      if (f.scPtt === "civ") {
-        if (!/^[0-9a-f]{2}$/i.test(f.civAddr.trim())) return { key: "po_sc_err_civ_addr" };
-        if (!ganz(f.civBaud) || f.civBaud < 1) return { key: "po_err_baud" };
-      }
       const gleicherEingang = andere().find(
         (p) => p.kind.type === "soundcard" && p.kind.input_device.trim().toLowerCase() === ein.toLowerCase(),
       );
@@ -504,14 +550,24 @@
         (p) => p.kind.type === "soundcard" && p.kind.output_device.trim().toLowerCase() === aus.toLowerCase(),
       );
       if (gleicherAusgang) return { key: "po_sc_err_dup_output", vars: { device: aus, name: gleicherAusgang.name } };
-      if (f.scPtt !== "none") {
-        const belegt = andere().find(
-          (p) =>
-            (p.kind.type === "kiss_serial" && geraetNorm(p.kind.device) === geraetNorm(pd)) ||
-            (p.kind.type === "soundcard" && p.kind.ptt !== "none" && geraetNorm(p.kind.ptt_device) === geraetNorm(pd)),
-        );
-        if (belegt) return { key: "po_sc_err_dup_ptt", vars: { device: pd, name: belegt.name } };
-      }
+      const ptt = pttFehler();
+      if (ptt) return ptt;
+    }
+    if (f.kind === "external_modem") {
+      const h = ohneKlammern(f.emHost);
+      if (!h) return { key: "po_err_host" };
+      if (!hostOk(h)) return { key: "po_err_host_invalid" };
+      // Der Datenport ist der nächste.
+      if (!ganz(f.emPort) || f.emPort < 1 || f.emPort > 65534) return { key: "po_em_err_port" };
+      if (!ganz(f.emAttempts) || f.emAttempts < EM_VERSUCHE_MIN || f.emAttempts > EM_VERSUCHE_MAX)
+        return { key: "po_em_err_attempts" };
+      const port = f.emPort;
+      const doppelt = andere().find(
+        (p) => p.kind.type === "external_modem" && hostNorm(p.kind.host) === hostNorm(h) && Math.abs(p.kind.port - port) <= 1,
+      );
+      if (doppelt) return { key: "po_em_err_dup", vars: { host: h, port: String(port), name: doppelt.name } };
+      const ptt = pttFehler();
+      if (ptt) return ptt;
     }
     if (f.kind === "soundcard_modem") {
       if (f.base === null || !grundports.some((p) => p.id === f.base)) return { key: "po_md_err_base" };
@@ -526,7 +582,7 @@
     if (f.kind === "soundcard_modem") {
       // Persistenz und Slottime sind ausgeblendet (gelten vom Grundport) und werden nicht gespeichert.
       if (!zeitOk(f.txdelay) || !zeitOk(f.txtail)) return { key: "po_err_tnc" };
-    } else if (f.kind !== "axudp" && tncAktiv) {
+    } else if (f.kind !== "axudp" && f.kind !== "external_modem" && tncAktiv) {
       if (!zeitOk(f.txdelay) || !zeitOk(f.slottime) || !zeitOk(f.txtail)) return { key: "po_err_tnc" };
       if (!ganz(f.persist) || f.persist < 0 || f.persist > 255) return { key: "po_err_tnc" };
     }
@@ -623,6 +679,23 @@
         ptt_gpio: f.pttGpio,
         tnc: tncAusFormular(),
       };
+    if (f.kind === "external_modem")
+      return {
+        type: "external_modem",
+        modem: f.emModem,
+        host: ohneKlammern(f.emHost),
+        port: f.emPort as number,
+        bandwidth: f.emBandwidth,
+        attempts: f.emAttempts as number,
+        listen: f.emListen,
+        ptt: f.scPtt,
+        ptt_device: f.scPtt === "none" ? "" : f.pttDevice.trim(),
+        civ_address: civAdresse(f.civAddr),
+        civ_baud: f.civBaud,
+        ptt_gpio: f.pttGpio,
+        program: f.emProgram.trim(),
+        args: f.emArgs.trim(),
+      };
     if (f.kind === "soundcard_modem")
       return {
         type: "soundcard_modem",
@@ -681,6 +754,25 @@
         k.civ_address,
         k.civ_baud,
         k.tnc ? [k.tnc.txdelay_ms, k.tnc.persist, k.tnc.slottime_ms, k.tnc.txtail_ms, k.tnc.full_duplex] : null,
+      ]);
+    // Wie die Engine: die ganze Modem-Konfiguration samt Name.
+    if (k.type === "external_modem")
+      return JSON.stringify([
+        k.type,
+        p.name,
+        k.modem,
+        k.host.trim(),
+        k.port,
+        k.bandwidth,
+        k.attempts,
+        k.listen,
+        k.ptt,
+        k.ptt_device.trim(),
+        k.civ_address,
+        k.civ_baud,
+        k.ptt_gpio,
+        k.program.trim(),
+        k.args,
       ]);
     if (k.type === "soundcard_modem")
       return JSON.stringify([k.type, k.base, modemSchluessel(k.modem), k.tx_level, k.txdelay_ms, k.txtail_ms]);
@@ -765,7 +857,7 @@
     fehler = "";
     const g = leer();
     const k = p.kind;
-    const tnc = k.type === "axudp" || k.type === "soundcard_modem" ? undefined : k.tnc;
+    const tnc = k.type === "axudp" || k.type === "soundcard_modem" || k.type === "external_modem" ? undefined : k.tnc;
     f = {
       ...g,
       kind: k.type,
@@ -793,6 +885,23 @@
             scOutput: k.output_device,
             scChannel: k.channel,
             scLevel: k.tx_level,
+            scPtt: k.ptt,
+            pttDevice: k.ptt_device,
+            civAddr: hex2(k.civ_address),
+            civBaud: k.civ_baud,
+            pttGpio: k.ptt_gpio ?? GPIO_STANDARD,
+          }
+        : {}),
+      ...(k.type === "external_modem"
+        ? {
+            emModem: k.modem,
+            emHost: k.host,
+            emPort: k.port,
+            emBandwidth: k.bandwidth,
+            emAttempts: k.attempts,
+            emListen: k.listen,
+            emProgram: k.program,
+            emArgs: k.args,
             scPtt: k.ptt,
             pttDevice: k.ptt_device,
             civAddr: hex2(k.civ_address),
@@ -928,7 +1037,7 @@
     } finally {
       liestHidEin = false;
     }
-    if (f.kind === "soundcard" && f.scPtt === "cm108" && !f.pttDevice.trim() && hid.length === 1) f.pttDevice = hid[0].id;
+    if ((f.kind === "soundcard" || f.kind === "external_modem") && f.scPtt === "cm108" && !f.pttDevice.trim() && hid.length === 1) f.pttDevice = hid[0].id;
   }
 
   /** Neue PTT-Art; beim Wechsel zwischen serieller Schnittstelle und CM108 passt das Gerät nicht mehr. */
@@ -944,12 +1053,13 @@
 
   // Beim ersten Wechsel auf „KISS seriell“ bzw. „Soundkarte“ die Schnittstellen (und Tongeräte) einlesen.
   $effect(() => {
-    if (f.kind !== "kiss_serial" && f.kind !== "soundcard") return;
+    if (f.kind !== "kiss_serial" && f.kind !== "soundcard" && f.kind !== "external_modem") return;
     const karte = f.kind === "soundcard";
+    const mitPtt = karte || f.kind === "external_modem";
     untrack(() => {
       if (geraete === null && !liestEin) void einlesen();
       if (karte && ton === null && !liestTonEin) void tonEinlesen();
-      if (karte && f.scPtt === "cm108" && hid === null && !liestHidEin) void hidEinlesen();
+      if (mitPtt && f.scPtt === "cm108" && hid === null && !liestHidEin) void hidEinlesen();
     });
   });
 
@@ -996,6 +1106,35 @@
 
   let baudListe = $derived(BAUDRATEN.includes(f.baud) ? BAUDRATEN : [...BAUDRATEN, f.baud].sort((a, b) => a - b));
 
+  /** Argumente wie `expand_args` im Transport: Leerraum trennt, `"…"` hält zusammen, `{port}` = Befehlsport. */
+  function argumente(args: string, port: string): string[] {
+    const out: string[] = [];
+    let akt: string | null = null;
+    let quote = false;
+    for (const c of args) {
+      if (c === '"') {
+        quote = !quote;
+        akt ??= "";
+      } else if (/\s/.test(c) && !quote) {
+        if (akt !== null) out.push(akt);
+        akt = null;
+      } else akt = (akt ?? "") + c;
+    }
+    if (akt !== null) out.push(akt);
+    return out.map((a) => a.replaceAll("{port}", port));
+  }
+
+  /** Die Befehlszeile, die hamterm startet (leer: kein Programm); Teile mit Leerraum in Anführungszeichen. */
+  let befehlszeile = $derived.by(() => {
+    // Anführungszeichen um den ganzen Programmpfad entfallen beim Start.
+    const p = f.emProgram.trim();
+    const programm = p.length > 1 && p.startsWith('"') && p.endsWith('"') ? p.slice(1, -1).trim() : p;
+    if (!programm) return "";
+    return [programm, ...argumente(f.emArgs.trim(), String(f.emPort ?? ""))]
+      .map((a) => (a === "" || /\s/.test(a) ? `"${a}"` : a))
+      .join(" ");
+  });
+
   // Text unter dem Namen in der Portliste.
   function zielText(p: PortSettings): string {
     const k = p.kind;
@@ -1005,6 +1144,7 @@
       return fill($t("po_target_tcp"), { host: k.host, port: String(k.port), channel: String(k.channel) });
     if (k.type === "soundcard")
       return fill($t("po_target_soundcard"), { input: k.input_device, output: k.output_device, modem: modemText(k.modem) });
+    if (k.type === "external_modem") return `${portAddress(k)} · ${k.bandwidth} Hz`;
     if (k.type === "soundcard_modem")
       return fill($t("po_target_soundcard_modem"), {
         base: liste.find((q) => q.id === k.base)?.name ?? String(k.base),
@@ -1028,7 +1168,7 @@
     <span class="pi"><Icon name={p.kind.type === "kiss_serial" || istTon(p.kind.type) ? "plug" : "net"} /></span>
     <b
       >{p.name}
-      <span class="chip" data-kind-tag>{$t("po_tag_" + p.kind.type)}</span>
+      <span class="chip" data-kind-tag>{$t("po_tag_" + kindKey(p.kind.type))}</span>
       {#if st === "Up" && rxQuiet(p.kind, st, $lastRx[p.id], $clock)}<span
           class="chip"
           data-status
@@ -1210,12 +1350,89 @@
   </div>
 {/snippet}
 
+{#snippet pttFelder()}
+  <label class="field"
+    ><span>{$t("po_sc_ptt")}</span><select
+      id="p-sc-ptt"
+      value={f.scPtt}
+      onchange={(e) => pttWaehlen(e.currentTarget.value as PttKind)}
+      >{#each PTT_ARTEN as k (k)}<option value={k}>{$t("po_sc_ptt_" + k)}</option>{/each}</select
+    ></label
+  >
+  {#if f.scPtt === "cm108"}
+    <div class="field">
+      <span>{$t("po_sc_ptt_hid")}</span>
+      <div style="display:flex;gap:6px">
+        <select id="p-sc-ptt-hid" style="flex:1;min-width:0" bind:value={f.pttDevice}
+          ><option value="">{hid && hid.length === 0 ? $t("po_sc_cm108_none") : $t("po_device_choose")}</option
+          >{#each hidGeraete as g (g.id)}<option value={g.id}>{g.fehlt ? $t("po_sc_cm108_missing") : g.name}</option
+            >{/each}</select
+        ><button
+          type="button"
+          class="btn sm"
+          id="p-rescan-hid"
+          disabled={liestHidEin || liestTonEin}
+          onclick={() => {
+            void hidEinlesen();
+            if (f.kind === "soundcard") void tonEinlesen();
+          }}>{$t("po_rescan")}</button
+        >
+      </div>
+    </div>
+    <label class="field"
+      ><span>{$t("po_sc_gpio")}</span><select id="p-sc-gpio" class="mono" bind:value={f.pttGpio}
+        >{#each GPIOS as g (g)}<option value={g}>{g}</option>{/each}</select
+      ></label
+    >
+    <p class="note full" id="p-hint-cm108" role="note">{$t("po_sc_cm108_hint")}</p>
+  {:else if f.scPtt !== "none"}
+    <div class="field">
+      <span>{$t("po_sc_ptt_device")}</span>
+      <div style="display:flex;gap:6px">
+        <select id="p-sc-ptt-device" class="mono" style="flex:1;min-width:0" bind:value={f.pttDevice}
+          ><option value="">{geraete && geraete.length === 0 ? $t("po_device_none") : $t("po_device_choose")}</option
+          >{#each pttGeraete as g (g.name)}<option value={g.name}>{g.fehlt ? fill($t("po_sc_missing"), { name: g.name }) : g.name}</option
+            >{/each}</select
+        ><button
+          type="button"
+          class="btn sm"
+          id="p-rescan"
+          disabled={liestEin || liestTonEin}
+          onclick={() => {
+            void einlesen();
+            if (f.kind === "soundcard") void tonEinlesen();
+          }}>{$t("po_rescan")}</button
+        >
+      </div>
+    </div>
+  {/if}
+  {#if f.scPtt === "civ"}
+    <label class="field"
+      ><span>{$t("po_sc_civ_addr")}</span><input
+        type="text"
+        id="p-sc-civ-addr"
+        class="mono"
+        maxlength="2"
+        autocomplete="off"
+        spellcheck="false"
+        bind:value={f.civAddr}
+      /></label
+    >
+    <label class="field"
+      ><span>{$t("po_sc_civ_baud")}</span><select id="p-sc-civ-baud" class="mono" bind:value={f.civBaud}
+        >{#each BAUDRATEN.includes(f.civBaud) ? BAUDRATEN : [...BAUDRATEN, f.civBaud].sort((a, b) => a - b) as b (b)}<option value={b}>{b}</option
+          >{/each}</select
+      ></label
+    >
+  {/if}
+{/snippet}
+
 <form class="card port-form" bind:this={formular} onsubmit={speichern} novalidate>
   <h3><Icon name={bearbeite === null ? "plus" : "net"} small />{bearbeite === null ? $t("po_add_title") : $t("po_edit_title")}</h3>
   <div class="form-grid">
     <label class="field"
       ><span>{$t("po_kind")}</span><select id="p-kind" bind:value={f.kind}
-        >{#each ARTEN as a (a)}<option value={a}>{$t("po_kind_" + a)}</option>{/each}</select
+        >{#each ARTEN as a (a)}<option value={a}>{$t("po_kind_" + kindKey(a))}</option>{/each}</select
       ></label
     >
     <label class="field"
@@ -1353,6 +1570,79 @@
       {@render sendepegel()}
       {@render pegelAnzeige()}
       <p class="note full" id="p-hint-soundcard-modem" role="note">{$t("po_md_hint")}</p>
+    {:else if f.kind === "external_modem"}
+      <label class="field"
+        ><span>{$t("po_em_type")}</span><select id="p-em-modem" bind:value={f.emModem}
+          >{#each EM_ARTEN as m (m)}<option value={m} disabled={m !== "ardop"}
+              >{m === "ardop" ? EXT_MODEM_NAMES[m] : fill($t("po_em_soon"), { name: EXT_MODEM_NAMES[m] })}</option
+            >{/each}</select
+        ></label
+      >
+      <label class="field"
+        ><span>{$t("po_em_host")}</span><input
+          type="text"
+          id="p-em-host"
+          class="mono"
+          placeholder="127.0.0.1"
+          autocomplete="off"
+          spellcheck="false"
+          bind:value={f.emHost}
+        /></label
+      >
+      <label class="field"
+        ><span>{$t("po_em_port")}</span><input type="number" id="p-em-port" class="mono" min="1" max="65534" bind:value={f.emPort} />{#if ganz(f.emPort)}<small
+            id="p-em-data-port">{fill($t("po_em_data_port"), { port: String(f.emPort + 1) })}</small
+          >{/if}</label
+      >
+      <label class="field"
+        ><span>{$t("po_em_bandwidth")}</span><select id="p-em-bw" class="mono" bind:value={f.emBandwidth}
+          >{#each EM_BANDBREITEN as b (b)}<option value={b}>{b} Hz</option>{/each}</select
+        ></label
+      >
+      <label class="field"
+        ><span>{$t("po_em_attempts")}</span><input
+          type="number"
+          id="p-em-attempts"
+          class="mono"
+          min={EM_VERSUCHE_MIN}
+          max={EM_VERSUCHE_MAX}
+          bind:value={f.emAttempts}
+        /></label
+      >
+      <label class="chk full"
+        ><input type="checkbox" id="p-em-listen" bind:checked={f.emListen} /><span
+          ><b>{$t("po_em_listen")}</b><small>{$t("po_em_listen_d")}</small></span
+        ></label
+      >
+      {@render pttFelder()}
+      <p class="note full" id="p-hint-ext-modem" role="note">{$t("po_em_hint")}</p>
+      <label class="field full"
+        ><span>{$t("po_em_program")}</span><input
+          type="text"
+          id="p-em-program"
+          class="mono"
+          placeholder="ardopcf"
+          autocomplete="off"
+          spellcheck="false"
+          bind:value={f.emProgram}
+        /><small>{$t("po_em_program_d")}</small></label
+      >
+      <label class="field full"
+        ><span>{$t("po_em_args")}</span><input
+          type="text"
+          id="p-em-args"
+          class="mono"
+          placeholder={"{port} 0 0"}
+          autocomplete="off"
+          spellcheck="false"
+          bind:value={f.emArgs}
+        /><small>{$t("po_em_args_d")}</small></label
+      >
+      {#if befehlszeile}
+        <label class="field full"
+          ><span>{$t("po_em_cmdline")}</span><textarea id="p-em-cmdline" class="mono" rows="2" readonly value={befehlszeile}></textarea></label
+        >
+      {/if}
     {:else}
       <label class="field"
         ><span>{$t("po_sc_input")}</span><select id="p-sc-input" bind:value={f.scInput}
@@ -1375,80 +1665,7 @@
       >
       {@render modemFelder()}
       {@render sendepegel()}
-      <label class="field"
-        ><span>{$t("po_sc_ptt")}</span><select
-          id="p-sc-ptt"
-          value={f.scPtt}
-          onchange={(e) => pttWaehlen(e.currentTarget.value as PttKind)}
-          >{#each PTT_ARTEN as k (k)}<option value={k}>{$t("po_sc_ptt_" + k)}</option>{/each}</select
-        ></label
-      >
-      {#if f.scPtt === "cm108"}
-        <div class="field">
-          <span>{$t("po_sc_ptt_hid")}</span>
-          <div style="display:flex;gap:6px">
-            <select id="p-sc-ptt-hid" style="flex:1;min-width:0" bind:value={f.pttDevice}
-              ><option value="">{hid && hid.length === 0 ? $t("po_sc_cm108_none") : $t("po_device_choose")}</option
-              >{#each hidGeraete as g (g.id)}<option value={g.id}>{g.fehlt ? $t("po_sc_cm108_missing") : g.name}</option
-                >{/each}</select
-            ><button
-              type="button"
-              class="btn sm"
-              id="p-rescan-hid"
-              disabled={liestHidEin || liestTonEin}
-              onclick={() => {
-                void hidEinlesen();
-                void tonEinlesen();
-              }}>{$t("po_rescan")}</button
-            >
-          </div>
-        </div>
-        <label class="field"
-          ><span>{$t("po_sc_gpio")}</span><select id="p-sc-gpio" class="mono" bind:value={f.pttGpio}
-            >{#each GPIOS as g (g)}<option value={g}>{g}</option>{/each}</select
-          ></label
-        >
-        <p class="note full" id="p-hint-cm108" role="note">{$t("po_sc_cm108_hint")}</p>
-      {:else if f.scPtt !== "none"}
-        <div class="field">
-          <span>{$t("po_sc_ptt_device")}</span>
-          <div style="display:flex;gap:6px">
-            <select id="p-sc-ptt-device" class="mono" style="flex:1;min-width:0" bind:value={f.pttDevice}
-              ><option value="">{geraete && geraete.length === 0 ? $t("po_device_none") : $t("po_device_choose")}</option
-              >{#each pttGeraete as g (g.name)}<option value={g.name}>{g.fehlt ? fill($t("po_sc_missing"), { name: g.name }) : g.name}</option
-                >{/each}</select
-            ><button
-              type="button"
-              class="btn sm"
-              id="p-rescan"
-              disabled={liestEin || liestTonEin}
-              onclick={() => {
-                void einlesen();
-                void tonEinlesen();
-              }}>{$t("po_rescan")}</button
-            >
-          </div>
-        </div>
-      {/if}
-      {#if f.scPtt === "civ"}
-        <label class="field"
-          ><span>{$t("po_sc_civ_addr")}</span><input
-            type="text"
-            id="p-sc-civ-addr"
-            class="mono"
-            maxlength="2"
-            autocomplete="off"
-            spellcheck="false"
-            bind:value={f.civAddr}
-          /></label
-        >
-        <label class="field"
-          ><span>{$t("po_sc_civ_baud")}</span><select id="p-sc-civ-baud" class="mono" bind:value={f.civBaud}
-            >{#each BAUDRATEN.includes(f.civBaud) ? BAUDRATEN : [...BAUDRATEN, f.civBaud].sort((a, b) => a - b) as b (b)}<option value={b}>{b}</option
-              >{/each}</select
-          ></label
-        >
-      {/if}
+      {@render pttFelder()}
       {@render pegelAnzeige()}
       <p class="note full" id="p-hint-soundcard" role="note">{$t("po_sc_hint")}</p>
     {/if}
@@ -1459,7 +1676,7 @@
         ><small>{$t("po_radio_baud_hint")}</small></label
       >
     {/if}
-    {#if f.kind !== "axudp"}
+    {#if f.kind !== "axudp" && f.kind !== "external_modem"}
       <fieldset class="full tnc-box" id="p-tnc">
         <legend>{$t("po_tnc")}</legend>
         {#if geraetMeldung}<small class="note" data-device-report>{$t("port_dev_title")}: {geraetMeldung}</small>{/if}

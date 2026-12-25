@@ -66,3 +66,68 @@ describe("Tabelle der Rust-Meldungen", () => {
     expect(engineText("Port Funk ist ausgeschaltet", get(t))).toBe("Port Funk ist ausgeschaltet");
   });
 });
+
+describe("Meldungen externer Modems", () => {
+  const meldungen = [
+    "Port KW ist ein Modemport: keine Digipeater möglich",
+    "Das Modem an Port KW hat schon eine Verbindung",
+    "Das Modem an Port KW beendet noch die letzte Verbindung – bitte gleich noch einmal",
+    "Port KW ist ein Modemport: kein AX.25-Frame möglich – Frame verworfen",
+    "Verbindung zum Modem verloren",
+    "Modem meldet Verbindung mit N1CALL – eigener Verbindungsaufbau zu N2CALL beendet",
+    "Modem meldet neue Verbindung mit N1CALL – Verbindung mit N2CALL beendet",
+    "Verbindung mit „X“ abgewiesen: Rufzeichen ungültig",
+    "Verbindungswunsch von N1CALL abgewiesen: kein eigenes Rufzeichen für das Modem",
+    "Modem: 5 Byte ohne Verbindung verworfen",
+    "Modem: Zustand IDLE",
+    "Modem meldet Fehler: x",
+    "Modem: Modemprogramm beendet, neu gestartet",
+    "Modem: Kennung N1CALL",
+    "Kein Modemport – Auftrag an das Modem verworfen",
+    "Auftragspuffer des Modems voll – Auftrag verworfen",
+    "Modem nicht offen – Auftrag verworfen",
+    "Modem nicht verbunden: 5 Byte verworfen",
+    "3 unbestätigte Datenblöcke verworfen",
+    "VARA kommt in einem späteren Schritt",
+    "Port 65535 ohne Datenport",
+    "Modem nicht verbunden: Verbindungsaufbau verworfen",
+    "PTT nach 30 s abgeschaltet",
+    "PTT an COM5 lässt sich nicht schalten: x",
+    "Verbindung zum Modem 127.0.0.1:8515 fehlgeschlagen: x",
+    "keine Antwort vom Modem 127.0.0.1:8515 innerhalb von 5 s",
+    "Befehlsport vom Modem beendet",
+    "Datenport vom Modem beendet",
+    "Lesefehler: x",
+    "Schreibfehler: x",
+    "Modem nimmt keine Daten an",
+    "Modem nimmt keine Befehle an",
+    "Daten einer beendeten Verbindung verworfen",
+    "Weitere Rufzeichen nicht beim Modem angemeldet: N1CALL",
+    "Rufzeichen „X“ für das Modem ungültig",
+    "Kein eigenes Rufzeichen für das Modem",
+    "Modemprogramm „x“ nicht gefunden",
+    "Modemprogramm „x“ lässt sich nicht starten: y",
+    "Modemprogramm gestartet, antwortet aber nicht auf Port 8515",
+    "Modemprogramm „x“ beendet sich sofort (Code 1)",
+    "Modemprogramm beendet, neu gestartet",
+    "Port „KW“: Host fehlt",
+    "Port „KW“: Port 0 ungültig (1 bis 65534)",
+    "Port „KW“: Bandbreite 300 gibt es bei ARDOP nicht",
+    "Port „KW“: Verbindungsversuche 1 ungültig (2 bis 15)",
+    "Ports „A“ und „B“ nutzen dasselbe Modem (127.0.0.1:8515)",
+    "Port „KW“: Modemprogramm aus der Sicherung nicht übernommen – bitte unter PORTS prüfen und neu eintragen",
+    "Trennen wartet, bis das Modem die Daten gesendet hat (bis 120 s ohne Fortschritt; erneut Trennen = sofort)",
+    "Modem sendet seit 120 s nichts mehr – Verbindung wird getrennt",
+  ];
+
+  it.each(["en", "it", "es", "fr"] as const)("alle übersetzt (%s)", (l) => {
+    setLang(l);
+    const offen = meldungen.filter((m) => {
+      const u = engineText(m, get(t));
+      // Kein deutsches Wort darf übrig bleiben.
+      return u === m || /\b(Modemprogramm|Verbindung|verworfen|Rufzeichen|Auftrag|Zustand|fehlgeschlagen)\b/.test(u);
+    });
+    expect(offen).toEqual([]);
+    setLang("de");
+  });
+});

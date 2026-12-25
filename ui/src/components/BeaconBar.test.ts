@@ -119,3 +119,44 @@ describe("Bake in MONITOR", () => {
     expect(beaconVia("")).toEqual([]);
   });
 });
+
+describe("Bake: kein Modemport", () => {
+  const modem = { id: 3, name: "KW", enabled: true, kind: { type: "external_modem", modem: "ardop", host: "127.0.0.1", port: 8515 }, link: {}, tx_charset: "Utf8" };
+  const mitPort = (gewaehlt: number) => {
+    setLang("de");
+    vi.clearAllMocks();
+    beacon.set({ status: null, error: "" });
+    settings.set({
+      station: { default_profile: 1 },
+      calls: [{ call: "OE2WAO", profiles: [{ id: 1, label: "", ssids: [0], ports: [2, 3] }] }],
+      ports: [port(2, "Funk"), modem],
+      ui: { lang: "de", date_format: "auto" },
+      monitor: { time: true, hex: false, info: true, ui: true, status: true, debug: false, details: true, dock_open: true },
+      beacon: { open: true, port: gewaehlt, profile: 1, ssid: 0, dest: "BEACON", via: "", text: "Test", interval_min: 30 },
+    } as never);
+    document.body.innerHTML = "";
+    const ziel = document.body.appendChild(document.createElement("div"));
+    return { ziel, app: mount(Monitor, { target: ziel, props: { mode: "full" } }) };
+  };
+
+  it("Modemports stehen nicht zur Wahl", async () => {
+    const { ziel, app } = mitPort(2);
+    await warten(200);
+    expect([...ziel.querySelector<HTMLSelectElement>("#bc-port")!.options].map((o) => o.text)).toEqual(["Funk"]);
+    expect(ziel.querySelector("[data-hint='bc-port-modem']")).toBeNull();
+    unmount(app);
+  });
+
+  it("gespeicherter Modemport: als ungültig gezeigt, Senden gesperrt", async () => {
+    const { ziel, app } = mitPort(3);
+    await warten(200);
+    const sel = ziel.querySelector<HTMLSelectElement>("#bc-port")!;
+    expect(sel.value).toBe("3");
+    expect(sel.selectedOptions[0].disabled).toBe(true);
+    expect(sel.selectedOptions[0].textContent).toContain("Modemport");
+    expect(ziel.querySelector("[data-hint='bc-port-modem']")?.textContent).toContain("KW");
+    expect(ziel.querySelector<HTMLButtonElement>("[data-action='beacon-once']")!.disabled).toBe(true);
+    expect(ziel.querySelector<HTMLButtonElement>("[data-action='beacon-repeat']")!.disabled).toBe(true);
+    unmount(app);
+  });
+});

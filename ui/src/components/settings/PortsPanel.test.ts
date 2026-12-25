@@ -1678,3 +1678,234 @@ describe("PortsPanel: Rufzeichen je Port", () => {
     });
   });
 });
+
+describe("PortsPanel: externes Modem", () => {
+  let ziel: HTMLElement;
+  beforeEach(() => {
+    setLang("de");
+    vi.mocked(saveSettings).mockReset();
+    vi.mocked(saveSettings).mockResolvedValue(undefined);
+    notice.set(null);
+    resetTerminal();
+    loadSettings(basis());
+    document.body.innerHTML = "";
+    ziel = document.body.appendChild(document.createElement("div"));
+  });
+
+  const feld = <T extends HTMLElement = HTMLInputElement>(id: string) => ziel.querySelector(`#${id}`) as T;
+  const waehlen = (id: string, v: string) => {
+    const el = feld<HTMLSelectElement>(id);
+    el.value = v;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const gespeichert = () => vi.mocked(saveSettings).mock.calls.at(-1)![0].ports;
+  const LINK = { paclen: 256, maxframe: 4, n2: 10, t1_init_ms: 3000, t1_min_ms: 1000, t1_max_ms: 30000, t3_ms: 180000, radio_baud: 1200 };
+  const modem = (id: number, over: Record<string, unknown> = {}): PortSettings => ({
+    id,
+    name: `ARDOP${id}`,
+    kind: {
+      type: "external_modem", modem: "ardop", host: "127.0.0.1", port: 8515, bandwidth: 500, attempts: 5, listen: false,
+      ptt: "none", ptt_device: "", civ_address: 164, civ_baud: 115200, ptt_gpio: 3, program: "", args: "", ...over,
+    } as PortSettings["kind"],
+    link: LINK,
+    tx_charset: "Utf8",
+  });
+  const mitPorts = (...l: PortSettings[]) => {
+    const s = basis();
+    s.ports.push(...l);
+    loadSettings(s);
+  };
+  const neu = async () => {
+    const c = mount(PortsPanel, { target: ziel });
+    waehlen("p-kind", "external_modem");
+    await warten();
+    tippen(ziel, "p-name", "KW");
+    return c;
+  };
+
+  it("Art und Modemtypen: nur ARDOP wählbar, VARA ausgegraut mit „folgt“", async () => {
+    const c = await neu();
+    expect(feld<HTMLSelectElement>("p-kind").selectedOptions[0].textContent).toBe("Externes Modem");
+    const o = [...feld<HTMLSelectElement>("p-em-modem").options];
+    expect(o.map((x) => [x.value, x.disabled, x.textContent])).toEqual([
+      ["ardop", false, "ARDOP"],
+      ["vara_hf", true, "VARA HF (folgt)"],
+      ["vara_fm", true, "VARA FM (folgt)"],
+    ]);
+    expect(feld("p-tnc")).toBeNull();
+    expect(feld("p-radio-baud")).toBeNull();
+    expect(feld("p-hint-ext-modem").textContent).toContain("PTT");
+    unmount(c);
+  });
+
+  it("Vorgaben werden so gespeichert; PTT „keine“", async () => {
+    const c = await neu();
+    expect(feld("p-em-host").value).toBe("127.0.0.1");
+    expect(feld("p-em-port").value).toBe("8515");
+    expect(feld<HTMLSelectElement>("p-sc-ptt").value).toBe("none");
+    expect(feld("p-sc-ptt-device")).toBeNull();
+    absenden(ziel);
+    await warten();
+    expect(saveSettings).toHaveBeenCalledTimes(1);
+    expect(gespeichert()[0].kind).toEqual({
+      type: "external_modem", modem: "ardop", host: "127.0.0.1", port: 8515, bandwidth: 500, attempts: 5, listen: false,
+      ptt: "none", ptt_device: "", civ_address: 164, civ_baud: 115200, ptt_gpio: 3, program: "", args: "",
+    });
+    expect(ziel.querySelector(".portcard [data-kind-tag]")?.textContent).toBe("Externes Modem");
+    expect(ziel.querySelector(".portcard small")?.textContent).toBe("ARDOP 127.0.0.1:8515 · 500 Hz");
+    unmount(c);
+  });
+
+  it("Datenport-Hinweis folgt dem Befehlsport", async () => {
+    const c = await neu();
+    expect(feld("p-em-data-port").textContent).toBe("Datenport 8516");
+    tippen(ziel, "p-em-port", "9000");
+    await tick();
+    expect(feld("p-em-data-port").textContent).toBe("Datenport 9001");
+    unmount(c);
+  });
+
+  it("Befehlszeile zeigt Programm und Argumente mit eingesetztem Port", async () => {
+    const c = await neu();
+    expect(feld("p-em-cmdline")).toBeNull();
+    tippen(ziel, "p-em-program", String.raw` "C:\Program Files\ardop\ardopcf.exe" `);
+    tippen(ziel, "p-em-args", '{port}  "USB Audio" x={port} ""');
+    await tick();
+    const z = feld("p-em-cmdline");
+    expect(z.readOnly).toBe(true);
+    expect(z.value).toBe(String.raw`"C:\Program Files\ardop\ardopcf.exe" 8515 "USB Audio" x=8515 ""`);
+    tippen(ziel, "p-em-port", "8600");
+    await tick();
+    expect(feld("p-em-cmdline").value).toContain(" 8600 ");
+    absenden(ziel);
+    await warten();
+    expect(gespeichert()[0].kind).toMatchObject({
+      program: String.raw`"C:\Program Files\ardop\ardopcf.exe"`,
+      args: '{port}  "USB Audio" x={port} ""',
+    });
+    unmount(c);
+  });
+
+  it("Laden eines gespeicherten Modemports füllt alle Felder", async () => {
+    mitPorts(modem(1, {
+      host: "192.168.0.5", port: 8600, bandwidth: 2000, attempts: 9, listen: true, ptt: "civ", ptt_device: "COM5",
+      civ_address: 0x94, civ_baud: 19200, program: "ardopcf", args: "{port} 0 0",
+    }));
+    const c = mount(PortsPanel, { target: ziel });
+    (ziel.querySelector("[data-edit='1']") as HTMLButtonElement).click();
+    await warten();
+    expect(feld<HTMLSelectElement>("p-kind").value).toBe("external_modem");
+    expect(["p-em-modem", "p-em-host", "p-em-port", "p-em-bw", "p-em-attempts", "p-sc-ptt", "p-sc-ptt-device", "p-sc-civ-addr", "p-sc-civ-baud", "p-em-program", "p-em-args"].map((i) => feld(i).value))
+      .toEqual(["ardop", "192.168.0.5", "8600", "2000", "9", "civ", "COM5", "94", "19200", "ardopcf", "{port} 0 0"]);
+    expect(feld("p-em-listen").checked).toBe(true);
+    absenden(ziel);
+    await warten();
+    expect(gespeichert()[0].kind).toEqual(modem(1, {
+      host: "192.168.0.5", port: 8600, bandwidth: 2000, attempts: 9, listen: true, ptt: "civ", ptt_device: "COM5",
+      civ_address: 0x94, civ_baud: 19200, program: "ardopcf", args: "{port} 0 0",
+    }).kind);
+    unmount(c);
+  });
+
+  it("PTT wie bei der Soundkarte: CM108 wählt das einzige Gerät, Wechsel leert es", async () => {
+    const c = await neu();
+    waehlen("p-sc-ptt", "cm108");
+    await warten();
+    expect(feld<HTMLSelectElement>("p-sc-ptt-hid").value).toBe("hid-a");
+    waehlen("p-sc-gpio", "4");
+    absenden(ziel);
+    await warten();
+    expect(gespeichert()[0].kind).toMatchObject({ ptt: "cm108", ptt_device: "hid-a", ptt_gpio: 4 });
+    waehlen("p-kind", "external_modem");
+    await warten();
+    tippen(ziel, "p-name", "Zwei");
+    tippen(ziel, "p-em-port", "8600");
+    await warten();
+    waehlen("p-sc-ptt", "cm108");
+    await warten();
+    waehlen("p-sc-ptt", "rts");
+    await warten();
+    expect(feld<HTMLSelectElement>("p-sc-ptt-device").value).toBe("");
+    vi.mocked(saveSettings).mockClear();
+    absenden(ziel);
+    await warten();
+    expect(ziel.querySelector(".form-error")?.textContent).toContain("PTT");
+    expect(saveSettings).not.toHaveBeenCalled();
+    unmount(c);
+  });
+
+  it("PTT-Vorgabe folgt der Art: Soundkarte RTS, Modem keine", async () => {
+    const c = mount(PortsPanel, { target: ziel });
+    waehlen("p-kind", "soundcard");
+    await warten();
+    expect(feld<HTMLSelectElement>("p-sc-ptt").value).toBe("rts");
+    waehlen("p-kind", "external_modem");
+    await warten();
+    expect(feld<HTMLSelectElement>("p-sc-ptt").value).toBe("none");
+    waehlen("p-kind", "soundcard");
+    await warten();
+    expect(feld<HTMLSelectElement>("p-sc-ptt").value).toBe("rts");
+    unmount(c);
+  });
+
+  it("prüft Host, Befehlsport, Versuche und Überschneidung mit anderem Modem", async () => {
+    mitPorts(modem(1));
+    const c = await neu();
+    const fehler = async () => {
+      absenden(ziel);
+      await warten();
+      return ziel.querySelector(".form-error")?.textContent ?? "";
+    };
+    expect(await fehler()).toContain("ARDOP1");
+    tippen(ziel, "p-em-port", "8516");
+    expect(await fehler()).toContain("ARDOP1");
+    tippen(ziel, "p-em-port", "65535");
+    expect(await fehler()).toContain("65534");
+    tippen(ziel, "p-em-port", "8600");
+    tippen(ziel, "p-em-attempts", "1");
+    expect(await fehler()).toContain("15");
+    tippen(ziel, "p-em-attempts", "5");
+    tippen(ziel, "p-em-host", " ");
+    expect(await fehler()).toContain("Host");
+    expect(saveSettings).not.toHaveBeenCalled();
+    unmount(c);
+  });
+
+  it("PTT-Schnittstelle: nicht doppelt mit KISS seriell oder anderem Modem", async () => {
+    mitPorts(modem(1, { ptt: "rts", ptt_device: "COM5" }));
+    const c = await neu();
+    tippen(ziel, "p-em-port", "8600");
+    waehlen("p-sc-ptt", "rts");
+    await warten();
+    waehlen("p-sc-ptt-device", "COM5");
+    absenden(ziel);
+    await warten();
+    expect(ziel.querySelector(".form-error")?.textContent).toContain("COM5");
+    waehlen("p-kind", "kiss_serial");
+    await warten();
+    tippen(ziel, "p-device", "com5");
+    absenden(ziel);
+    await warten();
+    expect(ziel.querySelector(".form-error")?.textContent).toContain("ARDOP1");
+    expect(saveSettings).not.toHaveBeenCalled();
+    unmount(c);
+  });
+
+  it("Änderung am Modemport fragt bei offener Verbindung nach", async () => {
+    mitPorts(modem(1));
+    applyEvent({ type: "SessionOpened", id: 1, local: "OE2WAO", remote: "N1CALL", port: 1, via: [], incoming: false, ssid_auto: false, port_name: "ARDOP1" });
+    applyEvent({ type: "SessionState", id: 1, state: "Connected", reason: null });
+    const c = mount(PortsPanel, { target: ziel });
+    (ziel.querySelector("[data-edit='1']") as HTMLButtonElement).click();
+    await warten();
+    waehlen("p-em-bw", "1000");
+    absenden(ziel);
+    await warten();
+    expect(ziel.querySelector("#p-warn")).not.toBeNull();
+    expect(saveSettings).not.toHaveBeenCalled();
+    absenden(ziel);
+    await warten();
+    expect(saveSettings).toHaveBeenCalledTimes(1);
+    unmount(c);
+  });
+});
