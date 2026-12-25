@@ -44,9 +44,10 @@ const PORT_CLOSE_WAIT_SERIAL: Duration =
 const PORT_CLOSE_WAIT_SOUNDCARD: Duration =
     Duration::from_millis(hamterm_transport::SOUNDCARD_DRAIN_MAX.as_millis() as u64 + 1_000);
 
-/// Externes Modem: `ABORT`, PTT aus, ein selbst gestartetes Programm erst
-/// ausreden lassen und dann beenden (je bis 1 s für Schreiben, Ruhe des
-/// Modems, Schließen und Programmende).
+/// Externes Modem: PTT aus, `ABORT`, ein selbst gestartetes Programm erst
+/// ausreden lassen (sendet es noch: bis 2 s) und dann beenden (unter Unix
+/// erst `SIGTERM`); zusammen höchstens `EXT_MODEM_CLOSE_MAX`, dazu Reserve
+/// für das Schalten der PTT (Test `ext_modem_close_fits_exit_wait`).
 const PORT_CLOSE_WAIT_EXT_MODEM: Duration = Duration::from_secs(5);
 
 /// Wartezeit nach `DisconnectAll`, damit die DISC-Frames gesendet werden.
@@ -828,6 +829,17 @@ mod tests {
     /// Programmende: Die PTT einer Soundkarte ist sicher aus, bevor die
     /// Engine aufhört zu warten (danach endet der Prozess ohne `Drop`, ein
     /// per CI-V getastetes Funkgerät bliebe auf Senden).
+    /// Modemports schließen beim Programmende mit den seriellen Ports
+    /// (`holds_device`): Auch sie müssen in `EXIT_SERIAL_WAIT` fertig sein.
+    #[test]
+    fn ext_modem_close_fits_exit_wait() {
+        use hamterm_transport::{EXT_MODEM_CLOSE_MAX, PTT_SERIAL_TIMEOUT};
+        let needed = EXT_MODEM_CLOSE_MAX + PTT_SERIAL_TIMEOUT;
+        assert!(needed <= PORT_CLOSE_WAIT_EXT_MODEM, "{needed:?}");
+        assert!(PORT_CLOSE_WAIT_EXT_MODEM <= EXIT_SERIAL_WAIT);
+        assert!(EXIT_SERIAL_WAIT + EXIT_FLUSH < Duration::from_secs(6));
+    }
+
     #[test]
     fn soundcard_exit_keyed_time_fits_exit_wait() {
         use hamterm_transport::{
@@ -1212,7 +1224,14 @@ mod tests {
     struct FakeExt {
         opened: Arc<Mutex<Vec<ExtModemConfig>>>,
         #[allow(clippy::type_complexity)]
-        ends: Arc<Mutex<Vec<(mpsc::Receiver<ExtModemCmd>, mpsc::Sender<PortEvent>)>>>,
+        ends: Arc<
+            Mutex<
+                Vec<(
+                    mpsc::UnboundedReceiver<ExtModemCmd>,
+                    mpsc::Sender<PortEvent>,
+                )>,
+            >,
+        >,
     }
 
     impl FakeExt {
@@ -1221,7 +1240,7 @@ mod tests {
             Box::new(move |cfg| {
                 let me = me.clone();
                 Box::pin(async move {
-                    let (tx, crx) = mpsc::channel(64);
+                    let (tx, crx) = mpsc::unbounded_channel();
                     let (etx, rx) = mpsc::channel(64);
                     let id = cfg.id;
                     me.opened.lock().unwrap().push(cfg);

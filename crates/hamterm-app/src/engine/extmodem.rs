@@ -17,7 +17,6 @@
 
 use hamterm_ax25::{Callsign, DisconnectReason, LinkState};
 use hamterm_transport::{ExtModemCmd, ExtModemEvent, PortId};
-use tokio::sync::mpsc;
 
 use super::session_link::SessionLink;
 use super::state::{Engine, PortTx, MAX_LIVE_SESSIONS, MODEM_DISCONNECT_MS, MSG_RESTORING};
@@ -100,21 +99,16 @@ impl Engine {
             let until = self.now_ms() + ABORT_HOLD_MS;
             self.ext.entry(port).or_default().hold_until = Some(until);
         }
+        // Die Schlange ist unbegrenzt: Nur ein beendeter Treiber verwirft.
         let res = match self.ports.get(&port).map(|p| &p.tx) {
-            Some(PortTx::ExtModem(tx)) => tx.try_send(cmd),
+            Some(PortTx::ExtModem(tx)) => tx.send(cmd),
             Some(PortTx::Frames(_)) | None => {
                 self.debug(port, "Kein Modemport – Auftrag an das Modem verworfen");
                 return;
             }
         };
-        match res {
-            Ok(()) => {}
-            Err(mpsc::error::TrySendError::Full(_)) => {
-                self.debug(port, "Auftragspuffer des Modems voll – Auftrag verworfen")
-            }
-            Err(mpsc::error::TrySendError::Closed(_)) => {
-                self.debug(port, "Modem nicht offen – Auftrag verworfen")
-            }
+        if res.is_err() {
+            self.debug(port, "Modem nicht offen – Auftrag verworfen");
         }
     }
 
@@ -207,7 +201,12 @@ impl Engine {
                 self.ext_forward(port, &ExtModemEvent::Buffer(n));
             }
             ExtModemEvent::Busy(b) => self.ext_update(port, |s| s.busy = b),
-            ExtModemEvent::NewState(st) => self.debug(port, format!("Modem: Zustand {st}")),
+            ExtModemEvent::NewState(st) => {
+                self.debug(port, format!("Modem: Zustand {st}"));
+                // `DISC` beendet einen eigenen Aufbau (ardopcf meldet einen
+                // gescheiterten Ruf womöglich nur so).
+                self.ext_forward(port, &ExtModemEvent::NewState(st));
+            }
             ExtModemEvent::Fault(t) => self.debug(port, format!("Modem meldet Fehler: {t}")),
             ExtModemEvent::Info(t) => self.debug(port, format!("Modem: {t}")),
             ExtModemEvent::Id(raw) => {
@@ -410,6 +409,20 @@ impl Engine {
                 greeting
             }
         };
+        // Zur Sicherheit: Ein Port, der nicht annimmt, bekommt keine Sitzung,
+        // auch wenn das Modem trotzdem eine Verbindung meldet.
+        if !self
+            .settings
+            .ext_modem_config(port)
+            .is_some_and(|c| c.listen)
+        {
+            self.debug(
+                port,
+                format!("Verbindungswunsch von {remote} abgewiesen: Port nimmt keine Rufe an"),
+            );
+            self.ext_send(port, ExtModemCmd::Abort);
+            return;
+        }
         let (link, out) =
             super::modem_link::ModemLink::new_incoming(local, remote.clone(), params, session);
         let id = self.add_session(port, SessionLink::Modem(link), Vec::new(), true, false, out);

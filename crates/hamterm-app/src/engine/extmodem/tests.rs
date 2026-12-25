@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use hamterm_ax25::{Address, Control, Frame};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc};
 
 use super::*;
 use crate::engine::state::Port;
@@ -22,7 +22,7 @@ const P1: PortId = PortId(1);
 fn ext_port() -> PortSettings {
     serde_json::from_value(serde_json::json!({
         "id": 1, "name": "KW",
-        "kind": {"type": "external_modem", "modem": "ardop", "ptt": "none"}
+        "kind": {"type": "external_modem", "modem": "ardop", "ptt": "none", "listen": true}
     }))
     .unwrap()
 }
@@ -53,7 +53,7 @@ struct T {
     e: Engine,
     events: broadcast::Receiver<Event>,
     journal: std::sync::mpsc::Receiver<JournalMsg>,
-    cmds: mpsc::Receiver<ExtModemCmd>,
+    cmds: mpsc::UnboundedReceiver<ExtModemCmd>,
     dir: tempfile::TempDir,
 }
 
@@ -70,7 +70,7 @@ impl T {
         let (jtx, journal) = std::sync::mpsc::channel();
         let d: Option<Box<dyn Directory>> = directory.then(|| Box::new(NoOne) as _);
         let mut e = Engine::new(s, tx, Some(jtx), d);
-        let (ctx, cmds) = mpsc::channel(1024);
+        let (ctx, cmds) = mpsc::unbounded_channel();
         e.ports.insert(
             P1,
             Port {
@@ -630,7 +630,7 @@ fn drain(sim: &mut dyn BoxLink, out: &mut String) -> bool {
 /// Daten an die Box (bzw. erst an einen Knoten `node`, der `C OE0BOX-8`
 /// beantwortet) und spielt deren Antwort als Datenport-Empfang zurück.
 fn modem_peer(
-    mut cmds: mpsc::Receiver<ExtModemCmd>,
+    mut cmds: mpsc::UnboundedReceiver<ExtModemCmd>,
     ev: mpsc::Sender<PortEvent>,
     sim: BcmSim,
     node: Option<&'static str>,
@@ -721,7 +721,7 @@ fn modem_peer(
 fn mail_over_modem(via: &str, node: Option<&'static str>) -> Vec<String> {
     let tmp = tempfile::tempdir().unwrap();
     let s = settings(AcceptMode::All, tmp.path());
-    let (ctx, crx) = mpsc::channel(64);
+    let (ctx, crx) = mpsc::unbounded_channel();
     let (etx, erx) = mpsc::channel(64);
     let slot = Arc::new(Mutex::new(Some(ExtModemHandle {
         id: P1,
@@ -948,9 +948,8 @@ async fn slow_yapp_send_survives_long_transfer() {
     let mut ef = false;
     for _ in 0..500 {
         let cmds = t.cmds();
-        ef |= cmds
-            .iter()
-            .any(|c| matches!(c, ExtModemCmd::Data { bytes, .. } if bytes == &[3, 1]));
+        // EF steht womöglich am Ende eines zusammengefassten Auftrags.
+        ef |= data_of(&cmds).ends_with(&[3, 1]);
         handed += data_of(&cmds).len();
         if ef && aired >= handed {
             break;
@@ -972,4 +971,77 @@ async fn slow_yapp_send_survives_long_transfer() {
     let states = transfer_states(&t.events());
     assert!(!states.contains(&TransferState::Failed), "{states:?}");
     assert_eq!(states.last(), Some(&TransferState::Done));
+}
+
+// ---- Abschlussrunde ----
+
+/// //COMP an: 20 KB werden in Stücken zu höchstens 255 Byte gepackt. Sie
+/// gehen zusammengefasst als ein Auftrag ans Modem (kein Überlauf), alle
+/// Bytes in Reihenfolge; ein sofortiges Trennen danach kommt an.
+#[tokio::test]
+async fn large_compressed_send_is_one_command_and_abort_follows() {
+    let mut t = T::new(AcceptMode::All, false);
+    let id = t.outgoing("N1BOX");
+    t.e.set_compression(id, true).unwrap();
+    let first = t.cmds();
+    assert_eq!(data_of(&first), b"//COMP 1\r");
+    let text: String = (0..20_000u32)
+        .map(|i| char::from(b'a' + (i * 7 % 26) as u8))
+        .collect();
+    t.e.send_user(id, &text).unwrap();
+    let cmds = t.cmds();
+    assert_eq!(cmds.len(), 1, "ein Auftrag statt vieler Stücke");
+    let wire = data_of(&cmds);
+    let SessionLink::Modem(m) = &t.e.sessions[&id].link else {
+        panic!("keine Modemsitzung");
+    };
+    assert_eq!(
+        m.stats().tx_bytes,
+        (9 + wire.len()) as u64,
+        "alle Bytes übergeben"
+    );
+    // Erst sanft (wartet auf die Daten), dann sofort.
+    t.e.disconnect(id).unwrap();
+    t.e.disconnect(id).unwrap();
+    assert_eq!(t.cmds().last(), Some(&ExtModemCmd::Abort));
+}
+
+/// ardopcf meldet einen gescheiterten Ruf womöglich nur mit `NEWSTATE DISC`.
+#[tokio::test]
+async fn newstate_disc_ends_a_connect_attempt_as_refused() {
+    let mut t = T::new(AcceptMode::All, false);
+    let id = t.connect("N1BOX", &[]).unwrap();
+    t.cmds();
+    t.events();
+    t.ev(ExtModemEvent::NewState(" disc ".into()));
+    assert_eq!(
+        states(&t.events(), id),
+        vec![(LinkState::Disconnected, Some(DisconnectReason::Refused))]
+    );
+    assert_eq!(t.cmds(), vec![ExtModemCmd::Abort]);
+    // Bei bestehender Verbindung nur eine Zustandsmeldung.
+    let id = {
+        t.ev(ExtModemEvent::Disconnected);
+        t.outgoing("N1BOX")
+    };
+    t.ev(ExtModemEvent::NewState("DISC".into()));
+    assert!(states(&t.events(), id).is_empty());
+    assert!(t.cmds().is_empty());
+}
+
+/// Eingehend abgeschaltet: Ein Ruf, den das Modem trotzdem meldet, wird
+/// sofort abgebrochen.
+#[tokio::test]
+async fn incoming_is_aborted_when_the_port_does_not_listen() {
+    let mut t = T::with(AcceptMode::All, false, |s| {
+        if let crate::settings::PortKind::ExternalModem { listen, .. } = &mut s.ports[0].kind {
+            *listen = false;
+        }
+    });
+    t.connected("N5CAL", 2);
+    assert_eq!(t.cmds(), vec![ExtModemCmd::Abort]);
+    let ev = t.events();
+    assert!(opened(&ev).is_empty());
+    assert!(debug_texts(&ev)
+        .contains(&"Verbindungswunsch von N5CAL abgewiesen: Port nimmt keine Rufe an".to_string()));
 }

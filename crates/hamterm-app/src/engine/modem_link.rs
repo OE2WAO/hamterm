@@ -160,10 +160,17 @@ impl ModemLink {
         self.stats.tx_bytes += data.len() as u64;
         self.sent_total += data.len() as u64;
         self.pending.push_back((id, self.sent_total));
-        self.cmds.push(ExtModemCmd::Data {
-            session: self.session,
-            bytes: data.to_vec(),
-        });
+        // Noch nicht abgeholt: an den letzten Auftrag anhängen. //COMP sendet
+        // je Stück von höchstens 255 Byte; so wird daraus ein Auftrag.
+        match self.cmds.last_mut() {
+            Some(ExtModemCmd::Data { session, bytes }) if *session == self.session => {
+                bytes.extend_from_slice(data)
+            }
+            _ => self.cmds.push(ExtModemCmd::Data {
+                session: self.session,
+                bytes: data.to_vec(),
+            }),
+        }
         (id, Vec::new())
     }
 
@@ -185,6 +192,11 @@ impl ModemLink {
                 self.state = LinkState::Connected;
                 self.deadline = None;
                 out.push(LinkOutput::State(LinkState::Connected));
+            }
+            ExtModemEvent::NewState(st) if !up && st.trim().eq_ignore_ascii_case("DISC") => {
+                // Wie `Disconnected` im Aufbau.
+                self.cmds.push(ExtModemCmd::Abort);
+                self.close(DisconnectReason::Refused, &mut out);
             }
             ExtModemEvent::Disconnected => {
                 if !up {
@@ -419,10 +431,8 @@ mod tests {
                 id
             })
             .collect();
-        assert_eq!(
-            l.take_cmds(),
-            vec![data_cmd(7, b"a"), data_cmd(7, b"b"), data_cmd(7, b"c")]
-        );
+        // Noch nicht abgeholt: ein Auftrag.
+        assert_eq!(l.take_cmds(), vec![data_cmd(7, b"abc")]);
         assert!(l.has_pending_data());
         assert!(l.on_event(&ExtModemEvent::Buffer(5), 30).is_empty());
         assert_eq!(l.tx_buffer(), 5);
@@ -453,6 +463,48 @@ mod tests {
             vec![LinkOutput::Delivered(b)]
         );
         assert!(!l.has_pending_data());
+    }
+
+    #[test]
+    fn sends_are_merged_only_while_queued() {
+        let mut l = connected();
+        l.send(b"ab", 20);
+        l.send(b"cd", 20);
+        assert_eq!(l.take_cmds(), vec![data_cmd(7, b"abcd")]);
+        l.send(b"ef", 21);
+        assert_eq!(l.take_cmds(), vec![data_cmd(7, b"ef")]);
+        // Nach einem anderen Auftrag nicht mehr.
+        l.send(b"g", 22);
+        l.disconnect(23);
+        l.send(b"h", 24);
+        assert_eq!(
+            l.take_cmds(),
+            vec![data_cmd(7, b"g"), ExtModemCmd::Disconnect]
+        );
+    }
+
+    #[test]
+    fn new_state_disc_ends_a_connect_attempt() {
+        let mut l = outgoing();
+        l.connect(0);
+        l.take_cmds();
+        assert_eq!(
+            l.on_event(&ExtModemEvent::NewState(" Disc ".into()), 20),
+            closed(Refused)
+        );
+        assert_eq!(l.take_cmds(), vec![ExtModemCmd::Abort]);
+        // Andere Zustände bzw. bestehende Verbindung: nichts.
+        let mut l = outgoing();
+        l.connect(0);
+        l.take_cmds();
+        assert!(l
+            .on_event(&ExtModemEvent::NewState("DISCONNECTING".into()), 20)
+            .is_empty());
+        let mut l = connected();
+        assert!(l
+            .on_event(&ExtModemEvent::NewState("DISC".into()), 20)
+            .is_empty());
+        assert!(l.take_cmds().is_empty());
     }
 
     #[test]

@@ -58,7 +58,8 @@ pub(super) const NO_PORT: PortId = PortId(0);
 /// Sendeweg eines Ports: AX.25-Frames oder Aufträge an ein externes Modem.
 pub(super) enum PortTx {
     Frames(mpsc::Sender<Vec<u8>>),
-    ExtModem(mpsc::Sender<ExtModemCmd>),
+    /// Unbegrenzt wie im Treiber: Kein Auftrag (vor allem `Abort`) geht verloren.
+    ExtModem(mpsc::UnboundedSender<ExtModemCmd>),
 }
 
 pub(super) struct Port {
