@@ -117,6 +117,12 @@ impl Engine {
             return Err(MSG_RESTORING.into());
         }
         let cfg = self.port_ready(spec.port)?;
+        if self.is_modem_port(spec.port) {
+            return Err(format!(
+                "Port {} ist ein Modemport: keine Bake möglich",
+                cfg.name
+            ));
+        }
         let (entry, prof) = self
             .settings
             .profile(spec.profile)

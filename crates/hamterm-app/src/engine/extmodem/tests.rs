@@ -1075,3 +1075,31 @@ async fn incoming_is_aborted_when_the_port_does_not_listen() {
     // Die Portanzeige zeigt den Abgewiesenen nicht als verbunden.
     assert!(port_states(&ev).iter().all(|s| s.remote.is_none()));
 }
+
+/// Bake und APRS gehen nie über einen Modemport, auch wenn eine ältere
+/// Einstellung ihn noch nennt.
+#[tokio::test]
+async fn no_beacon_or_aprs_on_a_modem_port() {
+    let mut t = T::new(AcceptMode::All, false);
+    let profile = t.e.settings.calls[0].profiles[0].id;
+    let spec = crate::engine::BeaconSpec {
+        port: P1,
+        profile,
+        ssid: 0,
+        dest: "BEACON".into(),
+        via: Vec::new(),
+        text: "Test".into(),
+    };
+    assert_eq!(
+        t.e.beacon(spec, None).unwrap_err(),
+        "Port KW ist ein Modemport: keine Bake möglich"
+    );
+    assert!(t.cmds().is_empty());
+
+    t.e.settings.aprs.profile = profile;
+    t.e.settings.aprs.ssid = 0;
+    t.e.settings.aprs.tx_ports = vec![P1.0];
+    t.e.settings.aprs.net_enabled = false;
+    let what = t.e.aprs_setup().unwrap_err();
+    assert!(what.contains(&"port_not_assigned".to_string()), "{what:?}");
+}

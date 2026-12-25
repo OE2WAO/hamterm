@@ -206,7 +206,12 @@ impl Engine {
         let mut ports: Vec<PortId> = Vec::new();
         for &id in &a.tx_ports {
             let id = PortId(id);
-            if prof.is_some_and(|(_, p)| p.has_port(id)) && !ports.contains(&id) {
+            // Modemports senden keine AX.25-Frames (die Oberfläche bietet
+            // sie nicht an; eine ältere Einstellung kann sie noch nennen).
+            if prof.is_some_and(|(_, p)| p.has_port(id))
+                && !self.is_modem_port(id)
+                && !ports.contains(&id)
+            {
                 ports.push(id);
             }
         }

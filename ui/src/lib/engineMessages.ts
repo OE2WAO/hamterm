@@ -2952,6 +2952,13 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Le port {a} est un port modem : aucun digipeater possible",
   ],
   [
+    "Port {a} ist ein Modemport: keine Bake möglich",
+    "Port {a} is a modem port: no beacon possible",
+    "La porta {a} è una porta modem: nessun beacon possibile",
+    "El puerto {a} es un puerto de módem: no admite balizas",
+    "Le port {a} est un port modem : aucune balise possible",
+  ],
+  [
     "Das Modem an Port {a} hat schon eine Verbindung",
     "The modem on port {a} already has a connection",
     "Il modem sulla porta {a} ha già una connessione",

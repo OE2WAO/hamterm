@@ -53,6 +53,13 @@ impl Engine {
             .map(|(id, _)| *id)
     }
 
+    /// Ist `port` laut Einstellungen ein externes Modem?
+    pub(super) fn is_modem_port(&self, port: PortId) -> bool {
+        self.settings.ports.iter().any(|p| {
+            p.id == port && matches!(p.kind, crate::settings::PortKind::ExternalModem { .. })
+        })
+    }
+
     /// Nummer der Modemverbindung, an die die verbundene Sitzung des Ports
     /// gebunden ist.
     fn modem_session_bound(&self, port: PortId) -> Option<u64> {
