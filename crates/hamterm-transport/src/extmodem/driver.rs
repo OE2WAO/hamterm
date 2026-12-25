@@ -7,9 +7,15 @@
 //! über TCP). Schließen (Sender oder Empfänger verworfen) → `ABORT`, PTT aus.
 //!
 //! Sicherheit: PTT darf nie an bleiben. Sie geht aus bei Abbruch, beim
-//! Schließen, nach [`EXT_MODEM_MAX_TX`] und im `Drop` des PTT-Objekts. Die
-//! Schleife wartet deshalb nie auf das Modem oder auf den Leser der
-//! Ereignisse: Beides läuft über Puffer.
+//! Schließen, nach [`EXT_MODEM_MAX_TX`], spätestens 3 s nach `DISCONNECTED`
+//! und im `Drop` des PTT-Objekts. Die Schleife wartet deshalb nie auf das
+//! Modem oder auf den Leser der Ereignisse: Beides läuft über Puffer. Das
+//! Schalten selbst (CI-V bis etwa 100 ms) läuft auf einem Thread für
+//! blockierende Aufrufe; die Schleife wartet darauf, damit die Reihenfolge
+//! bleibt, hält aber die übrigen Tasks der Laufzeit nicht an.
+//!
+//! Aufträge laufen über eine unbegrenzte Schlange: Steuerbefehle (`Abort`)
+//! dürfen nie verloren gehen. Den Speicher begrenzt `DATA_MAX`.
 
 use std::collections::VecDeque;
 use std::future::Future;
@@ -36,10 +42,24 @@ pub const EXT_MODEM_MAX_TX: Duration = Duration::from_secs(30);
 const PROGRAM_WAIT: Duration = Duration::from_secs(15);
 /// Frist für die letzten Befehle beim Schließen.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
-/// So lange darf ein selbst gestartetes Modem nach `ABORT` das Senden beenden
-/// und sich danach selbst beenden, bevor hamterm es hart beendet. Tastet es
+/// So lange wartet ein selbst gestartetes Modem beim Schließen höchstens auf
+/// `DISCONNECTED` (Verbindung) bzw. `PTT FALSE` (es sendet noch).
+const QUIET_WAIT: Duration = Duration::from_secs(1);
+const QUIET_WAIT_SENDING: Duration = Duration::from_secs(2);
+/// Höchstdauer des Schließens der Verbindung zum Modem (Befehle schreiben,
+/// auf Ruhe warten, Verbindung beenden).
+const CLOSE_TOTAL: Duration = Duration::from_millis(3_500);
+/// So lange darf sich ein selbst gestartetes Modem danach selbst beenden
+/// (unter Unix nach `SIGTERM`), bevor hamterm es hart beendet. Tastet es
 /// selbst, bliebe der Sender sonst womöglich an.
 const PROGRAM_GRACE: Duration = Duration::from_secs(1);
+/// Höchstdauer, bis der Port-Task nach dem Schließen endet (ohne das
+/// Schalten der PTT): Verbindung beenden, dann das Programm.
+pub const EXT_MODEM_CLOSE_MAX: Duration =
+    Duration::from_millis(CLOSE_TOTAL.as_millis() as u64 + PROGRAM_GRACE.as_millis() as u64);
+/// Schaltet das Modem nach `DISCONNECTED` die PTT nicht binnen dieser Frist
+/// aus, tut es hamterm.
+const DISC_PTT_WAIT: Duration = Duration::from_secs(3);
 /// So viele Ereignisse dürfen warten, bevor nicht weiter gelesen wird.
 const QUEUE_MAX: usize = 64;
 /// Bis hierher wird trotz voller Ereignis-Schlange noch der Befehlsport
@@ -76,7 +96,8 @@ pub struct ExtModemConfig {
 /// Verbindung zum Treiber.
 pub struct ExtModemHandle {
     pub id: PortId,
-    pub tx: mpsc::Sender<ExtModemCmd>,
+    /// Unbegrenzt: Kein Auftrag geht verloren.
+    pub tx: mpsc::UnboundedSender<ExtModemCmd>,
     pub rx: mpsc::Receiver<PortEvent>,
 }
 
@@ -91,6 +112,8 @@ pub struct ExtModemTiming {
     /// So lange darf ein gestartetes Modemprogramm bis zum ersten Antworten
     /// brauchen.
     pub program_wait: Duration,
+    /// Frist für `PTT FALSE` nach `DISCONNECTED`.
+    pub disc_ptt: Duration,
 }
 
 impl Default for ExtModemTiming {
@@ -101,6 +124,7 @@ impl Default for ExtModemTiming {
             connect_timeout: CONNECT_TIMEOUT,
             max_tx: EXT_MODEM_MAX_TX,
             program_wait: PROGRAM_WAIT,
+            disc_ptt: DISC_PTT_WAIT,
         }
     }
 }
@@ -126,7 +150,7 @@ pub async fn spawn_ext_modem_with(
     timing: ExtModemTiming,
     ptt_open: PttOpener,
 ) -> ExtModemHandle {
-    let (tx, cmds) = mpsc::channel(64);
+    let (tx, cmds) = mpsc::unbounded_channel();
     let (ev, rx) = mpsc::channel(64);
     let id = cfg.id;
     let driver = Driver {
@@ -158,7 +182,7 @@ enum Session {
 struct Driver {
     cfg: ExtModemConfig,
     timing: ExtModemTiming,
-    cmds: mpsc::Receiver<ExtModemCmd>,
+    cmds: mpsc::UnboundedReceiver<ExtModemCmd>,
     ev: mpsc::Sender<PortEvent>,
     /// Noch nicht abgenommene Ereignisse.
     queue: VecDeque<PortEvent>,
@@ -199,6 +223,8 @@ struct Link {
     ptt_deadline: Option<Instant>,
     /// Höchstsendezeit erreicht: erst nach `PTT FALSE` wieder tasten.
     ptt_blocked: bool,
+    /// Nach `DISCONNECTED` mit eigener PTT an: bis dahin `PTT FALSE`.
+    disc_ptt_deadline: Option<Instant>,
 }
 
 impl Link {
@@ -268,6 +294,16 @@ impl Driver {
         self.serve(ptt_open).await;
         // Erst nach den letzten Befehlen beenden und abholen.
         if let Some(mut child) = self.child.take() {
+            // Unter Unix zuerst höflich: Das Programm gibt seine PTT frei.
+            #[cfg(unix)]
+            if let Some(pid) = child.id() {
+                let _ = std::process::Command::new("kill")
+                    .args(["-TERM", &pid.to_string()])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+            }
             if tokio::time::timeout(PROGRAM_GRACE, child.wait())
                 .await
                 .is_err()
@@ -279,9 +315,7 @@ impl Driver {
 
     async fn serve(&mut self, ptt_open: PttOpener) {
         if self.cfg.modem != ExtModemType::Ardop {
-            return self
-                .fail("VARA kommt in einem späteren Schritt".into())
-                .await;
+            return self.fail("Modemtyp wird nicht unterstützt".into()).await;
         }
         if let Err(e) = self.init_lines() {
             return self.fail(e).await;
@@ -483,7 +517,7 @@ impl Driver {
         self.queue.push_back(PortEvent::Up);
         let end = self.exchange(&mut link, &mut ctrl, &mut data).await;
         // PTT aus – vor allem anderen.
-        let off = self.ptt_off();
+        let off = self.ptt_set(false).await;
         if link.transmitting {
             self.queue.push_back(PortEvent::Transmit(false));
         }
@@ -491,17 +525,25 @@ impl Driver {
         self.lost_session = lost;
         // Beim Schließen immer, nach Verlust nur mit laufender Verbindung.
         if !lost || link.connected {
+            let total = Instant::now() + CLOSE_TOTAL;
+            let step = |limit: Duration| (Instant::now() + limit).min(total);
             link.lines(&["ABORT".to_string()]);
             if link.connected {
                 link.end_data();
             }
-            let _ = tokio::time::timeout(CLOSE_TIMEOUT, ctrl.write_all(&link.ctrl_out)).await;
-            // Ein eigenes Programm wird gleich beendet: erst ausreden lassen.
+            let write = ctrl.write_all(&link.ctrl_out);
+            let _ = tokio::time::timeout_at(step(CLOSE_TIMEOUT), write).await;
+            // Ein eigenes Programm wird gleich beendet: erst ausreden lassen,
+            // ein sendendes etwas länger.
             if !lost && self.child.is_some() && (link.connected || link.transmitting) {
+                let wait = match link.transmitting {
+                    true => QUIET_WAIT_SENDING,
+                    false => QUIET_WAIT,
+                };
                 let quiet = modem_quiet(&mut ctrl, link.transmitting);
-                let _ = tokio::time::timeout(PROGRAM_GRACE, quiet).await;
+                let _ = tokio::time::timeout_at(step(wait), quiet).await;
             }
-            let _ = tokio::time::timeout(CLOSE_TIMEOUT, ctrl.shutdown()).await;
+            let _ = tokio::time::timeout_at(step(CLOSE_TIMEOUT), ctrl.shutdown()).await;
         }
         // Kein `Disconnected` nach Verlust: Das Modem hat nicht getrennt. Die
         // Engine beendet die Sitzung auf das folgende `Down` hin (Verbindung
@@ -543,7 +585,13 @@ impl Driver {
                 biased;
                 _ = ev.closed() => return Session::End,
                 _ = sleep_to(link.ptt_deadline) => {
-                    if let Err(reason) = self.ptt_timeout(link) {
+                    if let Err(reason) = self.ptt_timeout(link).await {
+                        return Session::Lost(reason);
+                    }
+                    continue;
+                }
+                _ = sleep_to(link.disc_ptt_deadline) => {
+                    if let Err(reason) = self.ptt_after_disconnect(link).await {
                         return Session::Lost(reason);
                     }
                     continue;
@@ -587,7 +635,7 @@ impl Driver {
                 }
             };
             for event in events {
-                if let Err(reason) = self.modem_event(link, event) {
+                if let Err(reason) = self.modem_event(link, event).await {
                     return Session::Lost(reason);
                 }
             }
@@ -642,7 +690,11 @@ impl Driver {
     }
 
     /// `Err`: Die PTT lässt sich nicht schalten; die Verbindung endet.
-    fn modem_event(&mut self, link: &mut Link, mut event: ExtModemEvent) -> Result<(), String> {
+    async fn modem_event(
+        &mut self,
+        link: &mut Link,
+        mut event: ExtModemEvent,
+    ) -> Result<(), String> {
         match &mut event {
             ExtModemEvent::Connected {
                 remote, session, ..
@@ -663,14 +715,16 @@ impl Driver {
                 link.connected = true;
             }
             ExtModemEvent::Disconnected => self.disconnected(link),
-            ExtModemEvent::Ptt(on) => self.ptt_request(link, *on)?,
+            ExtModemEvent::Ptt(on) => self.ptt_request(link, *on).await?,
             _ => {}
         }
         self.event(event);
         Ok(())
     }
 
-    /// Nur nach echtem Wechsel: Wiederholte Meldungen füllen nichts.
+    /// Nur nach echtem Wechsel: Wiederholte Meldungen füllen nichts. Tastet
+    /// hamterm noch, muss `PTT FALSE` binnen [`ExtModemTiming::disc_ptt`]
+    /// folgen.
     fn disconnected(&mut self, link: &mut Link) {
         let was_connected = std::mem::take(&mut link.connected);
         if was_connected {
@@ -679,19 +733,22 @@ impl Driver {
         if was_connected || link.mycall_changed {
             self.restore_mycall(link);
         }
+        if self.ptt.is_some() && link.transmitting && link.disc_ptt_deadline.is_none() {
+            link.disc_ptt_deadline = Some(Instant::now() + self.timing.disc_ptt);
+        }
     }
 
-    fn ptt_request(&mut self, link: &mut Link, on: bool) -> Result<(), String> {
+    async fn ptt_request(&mut self, link: &mut Link, on: bool) -> Result<(), String> {
+        if !on {
+            link.disc_ptt_deadline = None;
+        }
         if on && link.ptt_blocked {
             return Ok(());
         }
         link.ptt_blocked = false;
-        if let Some(ptt) = self.ptt.as_mut() {
-            if let Err(e) = ptt.set(on) {
-                return Err(format!(
-                    "PTT an {} lässt sich nicht schalten: {e}",
-                    self.cfg.ptt.label()
-                ));
+        if self.ptt.is_some() {
+            if let Err(e) = self.ptt_set(on).await {
+                return Err(self.ptt_error(e));
             }
             // Ein wiederholtes `TRUE` verlängert die Frist nicht.
             link.ptt_deadline = match on {
@@ -706,25 +763,54 @@ impl Driver {
         Ok(())
     }
 
-    fn ptt_timeout(&mut self, link: &mut Link) -> Result<(), String> {
+    async fn ptt_timeout(&mut self, link: &mut Link) -> Result<(), String> {
         link.ptt_deadline = None;
+        link.disc_ptt_deadline = None;
         link.ptt_blocked = true;
         link.transmitting = false;
-        let off = self.ptt_off();
+        let off = self.ptt_set(false).await;
         self.queue.push_back(PortEvent::Transmit(false));
         self.event(ExtModemEvent::Fault("PTT nach 30 s abgeschaltet".into()));
-        off.map_err(|e| {
-            format!(
-                "PTT an {} lässt sich nicht schalten: {e}",
-                self.cfg.ptt.label()
-            )
-        })
+        off.map_err(|e| self.ptt_error(e))
     }
 
-    fn ptt_off(&mut self) -> io::Result<()> {
-        match self.ptt.as_mut() {
-            Some(ptt) => ptt.set(false),
-            None => Ok(()),
+    /// Kein `PTT FALSE` nach `DISCONNECTED`: hamterm schaltet selbst aus.
+    async fn ptt_after_disconnect(&mut self, link: &mut Link) -> Result<(), String> {
+        link.disc_ptt_deadline = None;
+        link.ptt_deadline = None;
+        link.transmitting = false;
+        let off = self.ptt_set(false).await;
+        self.queue.push_back(PortEvent::Transmit(false));
+        self.event(ExtModemEvent::Info(
+            "PTT nach Verbindungsende abgeschaltet".into(),
+        ));
+        off.map_err(|e| self.ptt_error(e))
+    }
+
+    fn ptt_error(&self, e: io::Error) -> String {
+        format!(
+            "PTT an {} lässt sich nicht schalten: {e}",
+            self.cfg.ptt.label()
+        )
+    }
+
+    /// Schaltet die eigene PTT (falls vorhanden) auf einem Thread für
+    /// blockierende Aufrufe und wartet darauf. Geht dabei etwas schief, ist
+    /// das PTT-Objekt weg (sein `Drop` schaltet aus) und wird neu geöffnet.
+    async fn ptt_set(&mut self, on: bool) -> io::Result<()> {
+        let Some(mut ptt) = self.ptt.take() else {
+            return Ok(());
+        };
+        let switch = tokio::task::spawn_blocking(move || {
+            let r = ptt.set(on);
+            (ptt, r)
+        });
+        match switch.await {
+            Ok((ptt, r)) => {
+                self.ptt = Some(ptt);
+                r
+            }
+            Err(e) => Err(io::Error::other(e.to_string())),
         }
     }
 }
@@ -743,10 +829,13 @@ mod tests {
     struct FakePtt {
         log: Arc<Mutex<Vec<bool>>>,
         opened: Arc<Mutex<u32>>,
+        /// So lange blockiert jedes Schalten (wie CI-V).
+        delay: Duration,
     }
 
     impl Ptt for FakePtt {
         fn set(&mut self, on: bool) -> io::Result<()> {
+            std::thread::sleep(self.delay);
             self.log.lock().unwrap().push(on);
             Ok(())
         }
@@ -874,6 +963,7 @@ mod tests {
             connect_timeout: Duration::from_secs(3),
             max_tx: WAIT * 2,
             program_wait: WAIT,
+            disc_ptt: WAIT * 2,
         }
     }
 
@@ -920,7 +1010,7 @@ mod tests {
             local: "N0CALL-7".into(),
             remote: "N0BOX".into(),
         };
-        h.tx.send(connect).await.unwrap();
+        h.tx.send(connect).unwrap();
         assert_eq!(c.lines(2).await, ["MYCALL N0CALL-7", "ARQCALL N0BOX 5"]);
         c.send("CONNECTED N0BOX 500\r").await;
         assert_eq!(
@@ -940,7 +1030,6 @@ mod tests {
             session: 1,
             bytes: b"hallo".to_vec(),
         })
-        .await
         .unwrap();
         let mut buf = [0u8; 7];
         timeout(WAIT, c.data.read_exact(&mut buf))
@@ -961,13 +1050,13 @@ mod tests {
             local: "N0CALL".into(),
             remote: "N0BOX\rABORT".into(),
         };
-        h.tx.send(connect).await.unwrap();
+        h.tx.send(connect).unwrap();
         let e = next(&mut h).await;
         assert!(
             matches!(&e, PortEvent::ExtModem(ExtModemEvent::Fault(t)) if t.contains("ungültig")),
             "{e:?}"
         );
-        h.tx.send(ExtModemCmd::Listen(true)).await.unwrap();
+        h.tx.send(ExtModemCmd::Listen(true)).unwrap();
         assert_eq!(c.line().await, "LISTEN TRUE");
     }
 
@@ -1101,7 +1190,6 @@ mod tests {
                     session: 1,
                     bytes: vec![7; BLOCK],
                 })
-                .await
                 .unwrap();
             }
         });
@@ -1138,15 +1226,20 @@ mod tests {
         });
         for _ in 0..3 {
             let tx = h.tx.clone();
+            // Schübe mit kurzer Pause: Die Schlange ist unbegrenzt.
             tokio::spawn(async move {
-                while tx
-                    .send(ExtModemCmd::Data {
-                        session: 1,
-                        bytes: vec![7; 16],
-                    })
-                    .await
-                    .is_ok()
-                {}
+                'send: loop {
+                    for _ in 0..100 {
+                        let data = ExtModemCmd::Data {
+                            session: 1,
+                            bytes: vec![7; 16],
+                        };
+                        if tx.send(data).is_err() {
+                            break 'send;
+                        }
+                    }
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
             });
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -1165,18 +1258,13 @@ mod tests {
 
     /// Schickt `blocks` Datenblöcke zu 60 000 Bytes an einen TNC, der den
     /// Datenport nie liest.
-    async fn flood(h: &ExtModemHandle, blocks: usize) {
+    fn flood(h: &ExtModemHandle, blocks: usize) {
         for _ in 0..blocks {
-            timeout(
-                WAIT,
-                h.tx.send(ExtModemCmd::Data {
-                    session: 1,
-                    bytes: vec![7; 60_000],
-                }),
-            )
-            .await
-            .expect("Aufträge werden nicht mehr angenommen")
-            .unwrap();
+            h.tx.send(ExtModemCmd::Data {
+                session: 1,
+                bytes: vec![7; 60_000],
+            })
+            .expect("Aufträge werden nicht mehr angenommen");
         }
     }
 
@@ -1187,13 +1275,13 @@ mod tests {
         c.send("PTT TRUE\r").await;
         ptt_reaches(&ptt, &[true], WAIT).await;
         // 12 MB: weit über dem, was die Puffer des Betriebssystems aufnehmen.
-        flood(&h, 200).await;
-        h.tx.send(ExtModemCmd::Abort).await.unwrap();
+        flood(&h, 200);
+        h.tx.send(ExtModemCmd::Abort).unwrap();
         assert_eq!(c.line().await, "ABORT");
         assert_eq!(c.line().await, "MYCALL N0CALL");
-        h.tx.send(ExtModemCmd::Listen(true)).await.unwrap();
+        h.tx.send(ExtModemCmd::Listen(true)).unwrap();
         assert_eq!(c.line().await, "LISTEN TRUE");
-        flood(&h, 100).await;
+        flood(&h, 100);
         drop(h.tx);
         assert_eq!(c.lines(2).await, ["ABORT", "PURGEBUFFER"]);
         while timeout(WAIT, h.rx.recv())
@@ -1208,7 +1296,7 @@ mod tests {
     async fn endless_backlog_ends_the_session() {
         let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
         connected(&mut c, &mut h).await;
-        flood(&h, 500).await;
+        flood(&h, 500);
         let e = next(&mut h).await;
         assert!(
             matches!(&e, PortEvent::Down { reason } if reason == "Modem nimmt keine Daten an"),
@@ -1223,18 +1311,18 @@ mod tests {
         for _ in 0..3 {
             assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
         }
-        h.tx.send(ExtModemCmd::Listen(true)).await.unwrap();
+        h.tx.send(ExtModemCmd::Listen(true)).unwrap();
         assert_eq!(c.line().await, "LISTEN TRUE");
         // Erfolgloser Ruf: `DISCONNECTED` ohne `CONNECTED`.
         let connect = ExtModemCmd::Connect {
             local: "N0CALL-7".into(),
             remote: "N0BOX".into(),
         };
-        h.tx.send(connect).await.unwrap();
+        h.tx.send(connect).unwrap();
         c.lines(2).await;
         c.send("DISCONNECTED\r").await;
         assert_eq!(c.line().await, "MYCALL N0CALL");
-        h.tx.send(ExtModemCmd::Disconnect).await.unwrap();
+        h.tx.send(ExtModemCmd::Disconnect).unwrap();
         assert_eq!(c.lines(2).await, ["DISCONNECT", "MYCALL N0CALL"]);
     }
 
@@ -1244,17 +1332,20 @@ mod tests {
         let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
         connected(&mut c, &mut h).await;
         // Der Datenport wird erst später gelesen.
-        flood(&h, BLOCKS).await;
+        flood(&h, BLOCKS);
         c.send("DISCONNECTED\r").await;
         assert_eq!(c.lines(2).await, ["PURGEBUFFER", "MYCALL N0CALL"]);
         assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
         c.send("CONNECTED N0OTHR 500\r").await;
-        next(&mut h).await;
+        // Davor womöglich: Daten der beendeten Verbindung verworfen.
+        while !matches!(
+            next(&mut h).await,
+            PortEvent::ExtModem(ExtModemEvent::Connected { .. })
+        ) {}
         h.tx.send(ExtModemCmd::Data {
             session: 2,
             bytes: b"neu".to_vec(),
         })
-        .await
         .unwrap();
         let mut old = 0;
         loop {
@@ -1301,7 +1392,7 @@ mod tests {
         const BLOCKS: usize = 200;
         let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
         connected(&mut c, &mut h).await;
-        flood(&h, BLOCKS).await;
+        flood(&h, BLOCKS);
         c.send("CONNECTED N0OTHR 500\r").await;
         assert_eq!(c.lines(2).await, ["PURGEBUFFER", "MYCALL N0CALL"]);
         assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
@@ -1317,7 +1408,6 @@ mod tests {
             session: 2,
             bytes: b"neu".to_vec(),
         })
-        .await
         .unwrap();
         assert!(
             old_frames(&mut c).await < BLOCKS,
@@ -1330,17 +1420,16 @@ mod tests {
         const BLOCKS: usize = 200;
         let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
         connected(&mut c, &mut h).await;
-        flood(&h, BLOCKS).await;
+        flood(&h, BLOCKS);
         // `connected` prüft, dass als Nächstes wieder `Connected` kommt.
         connected(&mut c, &mut h).await;
         h.tx.send(ExtModemCmd::Data {
             session: 1,
             bytes: b"neu".to_vec(),
         })
-        .await
         .unwrap();
         assert_eq!(old_frames(&mut c).await, BLOCKS);
-        h.tx.send(ExtModemCmd::Listen(true)).await.unwrap();
+        h.tx.send(ExtModemCmd::Listen(true)).unwrap();
         assert_eq!(c.line().await, "LISTEN TRUE", "kein PURGEBUFFER");
     }
 
@@ -1364,7 +1453,6 @@ mod tests {
                 session,
                 bytes: bytes.to_vec(),
             })
-            .await
             .unwrap();
         }
         let mut buf = [0u8; 5];
@@ -1409,10 +1497,9 @@ mod tests {
                 session: 0,
                 bytes: b"alt".to_vec(),
             })
-            .await
             .unwrap();
         }
-        h.tx.send(ExtModemCmd::Listen(true)).await.unwrap();
+        h.tx.send(ExtModemCmd::Listen(true)).unwrap();
         assert_eq!(c.line().await, "LISTEN TRUE");
         assert_eq!(
             next(&mut h).await,
@@ -1425,7 +1512,6 @@ mod tests {
             session: 1,
             bytes: b"neu".to_vec(),
         })
-        .await
         .unwrap();
         let mut buf = [0u8; 5];
         timeout(WAIT, c.data.read_exact(&mut buf))
@@ -1472,7 +1558,7 @@ mod tests {
             local: "N0CALL".into(),
             remote: "N0BOX".into(),
         };
-        h.tx.send(connect).await.unwrap();
+        h.tx.send(connect).unwrap();
         loop {
             if next(&mut h).await == modem(ExtModemEvent::Disconnected) {
                 break;
@@ -1513,19 +1599,105 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn vara_not_yet() {
+    async fn unsupported_modem_type_is_reported() {
         for modem in [ExtModemType::VaraHf, ExtModemType::VaraFm] {
             let mut config = cfg(1);
             config.modem = modem;
             let mut h = spawn_ext_modem(config).await;
             assert_eq!(
                 next(&mut h).await,
-                PortEvent::Error(PortError::Modem(
-                    "VARA kommt in einem späteren Schritt".into()
-                ))
+                PortEvent::Error(PortError::Modem("Modemtyp wird nicht unterstützt".into()))
             );
             assert_eq!(h.rx.recv().await, None);
         }
+    }
+
+    /// Aufträge gehen nie verloren, auch viele auf einmal, ohne dass der
+    /// Treiber dazwischen läuft; ein `Abort` danach kommt an.
+    #[tokio::test]
+    async fn commands_are_never_dropped() {
+        let (_tnc, mut c, mut h, _ptt) = up(fast()).await;
+        connected(&mut c, &mut h).await;
+        for _ in 0..1000 {
+            let data = ExtModemCmd::Data {
+                session: 1,
+                bytes: vec![7; 16],
+            };
+            h.tx.send(data).expect("Auftrag verworfen");
+        }
+        h.tx.send(ExtModemCmd::Abort).expect("Abort verworfen");
+        assert_eq!(c.line().await, "ABORT");
+    }
+
+    #[tokio::test]
+    async fn ptt_goes_off_after_disconnected_without_ptt_false() {
+        let timing = ExtModemTiming {
+            disc_ptt: Duration::from_millis(300),
+            ..fast()
+        };
+        let (_tnc, mut c, mut h, ptt) = up(timing).await;
+        connected(&mut c, &mut h).await;
+        c.send("PTT TRUE\r").await;
+        assert_eq!(next(&mut h).await, PortEvent::Transmit(true));
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Ptt(true)));
+        c.send("DISCONNECTED\r").await;
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
+        let t0 = Instant::now();
+        assert_eq!(next(&mut h).await, PortEvent::Transmit(false));
+        assert!(
+            t0.elapsed() >= Duration::from_millis(200),
+            "{:?}",
+            t0.elapsed()
+        );
+        assert_eq!(
+            next(&mut h).await,
+            modem(ExtModemEvent::Info(
+                "PTT nach Verbindungsende abgeschaltet".into()
+            ))
+        );
+        assert_eq!(ptt.log(), [true, false]);
+        // Mit `PTT FALSE` rechtzeitig: kein weiteres Ausschalten.
+        c.send("PTT TRUE\r").await;
+        next(&mut h).await;
+        next(&mut h).await;
+        c.send("DISCONNECTED\rPTT FALSE\r").await;
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Disconnected));
+        assert_eq!(next(&mut h).await, PortEvent::Transmit(false));
+        assert_eq!(next(&mut h).await, modem(ExtModemEvent::Ptt(false)));
+        assert!(timeout(Duration::from_millis(600), h.rx.recv())
+            .await
+            .is_err());
+        assert_eq!(ptt.log(), [true, false, true, false]);
+    }
+
+    /// Eine langsame PTT (CI-V) hält die übrigen Tasks der Laufzeit nicht an.
+    #[tokio::test]
+    async fn slow_ptt_does_not_block_the_runtime() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let tnc = Tnc::bind().await;
+        let ptt = FakePtt {
+            delay: Duration::from_millis(300),
+            ..FakePtt::default()
+        };
+        let mut h = spawn_ext_modem_with(cfg(tnc.port), fast(), ptt.opener()).await;
+        let mut c = tnc.accept().await;
+        c.lines(7).await;
+        up_event(&mut h).await;
+        let ticks = Arc::new(AtomicUsize::new(0));
+        let count = ticks.clone();
+        let ticker = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                count.fetch_add(1, Ordering::Relaxed);
+            }
+        });
+        let before = ticks.load(Ordering::Relaxed);
+        c.send("PTT TRUE\r").await;
+        assert_eq!(next(&mut h).await, PortEvent::Transmit(true));
+        let n = ticks.load(Ordering::Relaxed) - before;
+        ticker.abort();
+        assert!(n >= 10, "nur {n} Takte während des Schaltens");
+        assert_eq!(ptt.log(), [false, true]);
     }
 
     /// Gebundenes Portpaar, an dem (noch) niemand lauscht: Verbindungen werden
@@ -1788,6 +1960,8 @@ mod tests {
                 format!("echo x>\"{d}\""),
             ],
             &[
+                // `SIGTERM` übergehen: Geprüft wird die Frist vor `SIGKILL`.
+                "trap '' TERM".into(),
                 format!("echo x>\"{s}\""),
                 format!("while [ ! -e \"{g}\" ]; do sleep 0.05; done"),
                 format!("echo x>\"{d}\""),
@@ -1833,6 +2007,70 @@ mod tests {
         for f in [&started, &done, &path] {
             let _ = std::fs::remove_file(f);
         }
+    }
+
+    /// Sendet das Modem beim Schließen noch, wartet hamterm bis 2 s auf
+    /// `PTT FALSE`, bevor es das Programm beendet.
+    #[tokio::test]
+    async fn close_waits_up_to_2_s_while_the_modem_sends() {
+        let reserved = Reserved::new();
+        let port = reserved.port;
+        let started = marker(port, "started");
+        let done = marker(port, "done");
+        let path = long_script(port, &started, &done);
+        let (_tnc, mut c, mut h) = up_with_script(reserved, &path, &started).await;
+        c.send("CONNECTED OE1XAB 500\rPTT TRUE\r").await;
+        while next(&mut h).await != modem(ExtModemEvent::Ptt(true)) {}
+        drop(h);
+        assert_eq!(c.lines(2).await, ["ABORT", "PURGEBUFFER"]);
+        let t0 = Instant::now();
+        let mut buf = [0u8; 64];
+        let n = timeout(Duration::from_secs(4), c.ctrl.read(&mut buf))
+            .await
+            .expect("Port schließt nicht")
+            .unwrap();
+        let waited = t0.elapsed();
+        for f in [&started, &done, &path] {
+            let _ = std::fs::remove_file(f);
+        }
+        assert_eq!(n, 0);
+        assert!(
+            waited >= Duration::from_millis(1700) && waited < Duration::from_secs(3),
+            "{waited:?}"
+        );
+    }
+
+    /// Unter Unix bekommt ein selbst gestartetes Programm erst `SIGTERM`.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn started_program_gets_sigterm_first() {
+        let reserved = Reserved::new();
+        let port = reserved.port;
+        let started = marker(port, "started");
+        let term = marker(port, "term");
+        let (s, t) = (started.display(), term.display());
+        let path = script(
+            port,
+            &[],
+            &[
+                format!("trap 'echo x>\"{t}\"; exit 0' TERM"),
+                format!("echo x>\"{s}\""),
+                "while true; do sleep 0.05; done".into(),
+            ],
+        );
+        let (_tnc, _c, h) = up_with_script(reserved, &path, &started).await;
+        drop(h);
+        let got = timeout(WAIT, async {
+            while !term.exists() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .is_ok();
+        for f in [&started, &term, &path] {
+            let _ = std::fs::remove_file(f);
+        }
+        assert!(got, "kein SIGTERM");
     }
 
     #[tokio::test]
