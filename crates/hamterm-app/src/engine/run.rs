@@ -289,7 +289,7 @@ impl Runner {
             Some(PortConfig::KissTcp(c)) => spawn_kiss_tcp(c).await,
             Some(PortConfig::KissSerial(c)) => spawn_kiss_serial(c).await,
             // Soundkanäle öffnen oben als Ganzes.
-            Some(PortConfig::Soundcard(_)) | None => return,
+            Some(PortConfig::Soundcard(_) | PortConfig::ExtModem(_)) | None => return,
         };
         self.insert_port(cfg, h);
     }

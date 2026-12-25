@@ -4,11 +4,13 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
-use hamterm_ax25::LinkParams;
+use hamterm_ax25::{Callsign, LinkParams};
 use hamterm_modem::{ModemMode, ModemParams};
 use hamterm_transport::{
-    AudioChannel, AxudpConfig, KissInit, KissSerialConfig, KissTcpConfig, ModemPortConfig, PortId,
-    PttConfig, PttKind, SoundcardConfig, TncParams, CM108_GPIO_MAX, TNC_TIME_MAX_MS,
+    AudioChannel, AxudpConfig, ExtModemConfig, ExtModemType, KissInit, KissSerialConfig,
+    KissTcpConfig, ModemPortConfig, PortId, PttConfig, PttKind, SoundcardConfig, TncParams,
+    ARDOP_ATTEMPTS_MAX, ARDOP_ATTEMPTS_MIN, ARDOP_BANDWIDTHS, ARDOP_DEFAULT_PORT, CM108_GPIO_MAX,
+    TNC_TIME_MAX_MS,
 };
 use serde::{Deserialize, Serialize};
 
@@ -430,7 +432,8 @@ pub const FSK_BAUD_MAX: u32 = 9600;
 pub const AFSK_TONE_MIN_HZ: u32 = 100;
 pub const AFSK_TONE_MAX_HZ: u32 = 6000;
 
-/// Art des Ports. JSON/TOML: `{"type": "axudp" | "kiss_tcp" | "kiss_serial" | "soundcard" | "soundcard_modem", ...}`.
+/// Art des Ports. JSON/TOML: `{"type": "axudp" | "kiss_tcp" | "kiss_serial" |
+/// "soundcard" | "soundcard_modem" | "external_modem", ...}`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PortKind {
@@ -526,6 +529,40 @@ pub enum PortKind {
         #[serde(default = "default_modem_txtail_ms")]
         txtail_ms: u16,
     },
+    /// Externes Modem (ARDOP, VARA): eigenes TNC-Programm, über TCP bedient.
+    ExternalModem {
+        modem: ExtModemType,
+        #[serde(default = "default_kiss_host")]
+        host: String,
+        /// Befehlsport; der Datenport ist der nächste.
+        #[serde(default = "default_ext_modem_port")]
+        port: u16,
+        /// Bandbreite in Hz.
+        #[serde(default = "default_bandwidth")]
+        bandwidth: u32,
+        /// Verbindungsversuche.
+        #[serde(default = "default_attempts")]
+        attempts: u8,
+        /// Eingehende Rufe annehmen.
+        #[serde(default)]
+        listen: bool,
+        #[serde(default)]
+        ptt: PttKind,
+        /// Wie bei der Soundkarte.
+        #[serde(default)]
+        ptt_device: String,
+        #[serde(default = "default_civ_address")]
+        civ_address: u8,
+        #[serde(default = "default_civ_baud")]
+        civ_baud: u32,
+        #[serde(default = "default_ptt_gpio")]
+        ptt_gpio: u8,
+        /// Modemprogramm, das hamterm startet; leer: keines.
+        #[serde(default)]
+        program: String,
+        #[serde(default)]
+        args: String,
+    },
 }
 
 /// Vorgaben der Port-Arten.
@@ -552,6 +589,15 @@ fn default_serial_baud() -> u32 {
     DEFAULT_SERIAL_BAUD
 }
 
+fn default_ext_modem_port() -> u16 {
+    ARDOP_DEFAULT_PORT
+}
+fn default_bandwidth() -> u32 {
+    500
+}
+fn default_attempts() -> u8 {
+    5
+}
 fn default_tx_level() -> u8 {
     50
 }
@@ -631,6 +677,8 @@ pub enum PortConfig {
     KissTcp(KissTcpConfig),
     KissSerial(KissSerialConfig),
     Soundcard(SoundcardConfig),
+    /// Braucht die ganzen Einstellungen: [`Settings::ext_modem_config`].
+    ExtModem(ExtModemConfig),
 }
 
 impl PortSettings {
@@ -640,7 +688,8 @@ impl PortSettings {
     /// Soundkarte: ein Kanal nur mit dem Modem dieses Ports (ohne weitere
     /// Modems; den ganzen Kanal liefert [`Settings::sound_channels`]).
     /// Weiteres Modem: `None`, es hat keinen eigenen Port-Task und läuft im
-    /// Kanal seines Grundports.
+    /// Kanal seines Grundports. Externes Modem: ebenfalls `None`, die
+    /// Rufzeichen kennt nur [`Settings::ext_modem_config`].
     pub fn port_config(&self) -> Option<PortConfig> {
         let id = self.id;
         Some(match &self.kind {
@@ -691,7 +740,7 @@ impl PortSettings {
                 tnc: tnc.params(),
             }),
             PortKind::Soundcard { .. } => PortConfig::Soundcard(self.sound_channel_config()?),
-            PortKind::SoundcardModem { .. } => return None,
+            PortKind::SoundcardModem { .. } | PortKind::ExternalModem { .. } => return None,
         })
     }
 
@@ -798,25 +847,36 @@ impl PortSettings {
 
     /// Port, der ein Gerät hält und beim Schließen etwas Zeit braucht
     /// (seriell: Ausstiegsfolge; Soundkarte: wartende Frames senden, PTT aus).
-    /// Ein weiteres Modem zählt dazu: Sein Kanal hält die Geräte.
+    /// Ein weiteres Modem zählt dazu: Sein Kanal hält die Geräte. Externes
+    /// Modem: PTT aus und selbst gestartetes Programm beenden.
     pub fn holds_device(&self) -> bool {
         matches!(
             self.kind,
             PortKind::KissSerial { .. }
                 | PortKind::Soundcard { .. }
                 | PortKind::SoundcardModem { .. }
+                | PortKind::ExternalModem { .. }
         )
+    }
+
+    /// Port eines externen Modems.
+    pub fn is_ext_modem(&self) -> bool {
+        matches!(self.kind, PortKind::ExternalModem { .. })
     }
 
     /// Gleiche Konfiguration des Port-Tasks (sonst ist ein Neustart nötig).
     /// Der Name gehört bei AXUDP dazu (wie bisher), bei KISS nicht.
     ///
-    /// Nur für Ports ohne Soundkanal: Bei Soundkarte und weiterem Modem sähe
-    /// diese Prüfung nur den Port selbst, nicht den ganzen Kanal; sie liefert
-    /// dort immer `false`. Die Engine verwendet
+    /// Nur für Ports, deren Konfiguration aus dem Port allein folgt: Bei
+    /// Soundkarte und weiterem Modem (ganzer Kanal) sowie beim externen Modem
+    /// (Rufzeichen, Annahme-Regel) liefert sie immer `false`. Die Engine verwendet
     /// [`Settings::same_port_transport`].
     fn same_transport(&self, other: &PortSettings) -> bool {
-        if self.sound_base().is_some() || other.sound_base().is_some() {
+        if self.sound_base().is_some()
+            || other.sound_base().is_some()
+            || self.is_ext_modem()
+            || other.is_ext_modem()
+        {
             return false;
         }
         self.port_config() == other.port_config()
@@ -862,6 +922,82 @@ impl Settings {
             .find(|c| c.modems.first().is_some_and(|m| m.id == base))
     }
 
+    /// Eigene Rufzeichen für den Modemport `port`: aus den ihm zugeordneten
+    /// Unterkonfigurationen zuerst die Rufzeichen selbst (ohne SSID), dann
+    /// die SSIDs ihrer Pools; gültige, ohne Doppelte.
+    pub fn ext_modem_calls(&self, port: PortId) -> Vec<String> {
+        let assigned = || {
+            self.calls.iter().flat_map(move |c| {
+                c.profiles
+                    .iter()
+                    .filter(move |p| p.has_port(port))
+                    .map(move |p| (c.call.trim(), p))
+            })
+        };
+        let main = assigned().map(|(call, _)| call.to_string());
+        let pool = assigned().flat_map(|(call, p)| {
+            let mut ssids = p.ssids.clone();
+            ssids.sort_unstable();
+            ssids.into_iter().map(move |s| format!("{call}-{s}"))
+        });
+        let mut calls: Vec<String> = Vec::new();
+        for call in main.chain(pool) {
+            let Ok(call) = Callsign::parse(&call) else {
+                continue;
+            };
+            let call = call.to_string();
+            if !calls.contains(&call) {
+                calls.push(call);
+            }
+        }
+        calls
+    }
+
+    /// Konfiguration des Port-Tasks eines externen Modems; `None` bei anderen
+    /// Port-Arten. Nimmt hamterm keine Verbindungen an ([`AcceptMode::None`]),
+    /// hört auch das Modem nicht.
+    pub fn ext_modem_config(&self, port: PortId) -> Option<ExtModemConfig> {
+        let p = self.ports.iter().find(|p| p.id == port)?;
+        let PortKind::ExternalModem {
+            modem,
+            host,
+            port: tcp_port,
+            bandwidth,
+            attempts,
+            listen,
+            ptt,
+            ptt_device,
+            civ_address,
+            civ_baud,
+            ptt_gpio,
+            program,
+            args,
+        } = &p.kind
+        else {
+            return None;
+        };
+        Some(ExtModemConfig {
+            id: p.id,
+            name: p.name.clone(),
+            modem: *modem,
+            host: host.trim().to_string(),
+            port: *tcp_port,
+            calls: self.ext_modem_calls(p.id),
+            bandwidth: *bandwidth,
+            attempts: *attempts,
+            listen: *listen && self.incoming.accept != AcceptMode::None,
+            ptt: PttConfig {
+                kind: *ptt,
+                device: ptt_device.trim().to_string(),
+                civ_address: *civ_address,
+                civ_baud: *civ_baud,
+                gpio: *ptt_gpio,
+            },
+            program: program.trim().to_string(),
+            args: args.clone(),
+        })
+    }
+
     /// Bleibt der Transport von Port `id` beim Wechsel von `self` (alt) zu
     /// `new` gleich? Sonst muss die Engine ihn neu starten. Bei Ports eines
     /// Soundkanals (Grundport und weitere Modems) zählt der ganze Kanal:
@@ -869,7 +1005,8 @@ impl Settings {
     /// aller Mitglieder. Ändert sich ein Mitglied, wird es ein- oder
     /// ausgeschaltet, kommt eines dazu oder fällt weg, startet der ganze Kanal
     /// neu. Läuft der Kanal auf beiden Seiten nicht (Grundport aus), gilt er
-    /// als gleich. Fehlt der Port auf einer Seite: nicht gleich. Übrige
+    /// als gleich. Fehlt der Port auf einer Seite: nicht gleich. Externes
+    /// Modem: gleiche [`Settings::ext_modem_config`]. Übrige
     /// Port-Arten wie [`PortSettings::same_transport`].
     pub fn same_port_transport(&self, new: &Settings, id: PortId) -> bool {
         let a = self.ports.iter().find(|p| p.id == id);
@@ -877,6 +1014,10 @@ impl Settings {
         let (Some(a), Some(b)) = (a, b) else {
             return false;
         };
+        if a.is_ext_modem() || b.is_ext_modem() {
+            let old = self.ext_modem_config(id);
+            return old.is_some() && old == new.ext_modem_config(id);
+        }
         match (a.sound_base(), b.sound_base()) {
             (None, None) => a.same_transport(b),
             (Some(x), Some(y)) => x == y && self.sound_channel(x) == new.sound_channel(y),
@@ -944,18 +1085,43 @@ pub fn validate_ports(ports: &[PortSettings]) -> Result<(), String> {
             if output_device.trim().is_empty() {
                 return Err(format!("Port „{}“: kein Ausgangsgerät gewählt", shown(p)));
             }
-            if *ptt != PttKind::None && ptt_device.trim().is_empty() {
+            check_ptt(*ptt, ptt_device, *ptt_gpio, &shown(p))?;
+        }
+        if let PortKind::ExternalModem {
+            modem,
+            host,
+            port,
+            bandwidth,
+            attempts,
+            ptt,
+            ptt_device,
+            ptt_gpio,
+            ..
+        } = &p.kind
+        {
+            if host.trim().is_empty() {
+                return Err(format!("Port „{}“: Host fehlt", shown(p)));
+            }
+            // Der Datenport ist der nächste.
+            if !(1..u16::MAX).contains(port) {
                 return Err(format!(
-                    "Port „{}“: keine Schnittstelle für die PTT angegeben",
+                    "Port „{}“: Port {port} ungültig (1 bis 65534)",
                     shown(p)
                 ));
             }
-            if *ptt == PttKind::Cm108 && !(1..=CM108_GPIO_MAX).contains(ptt_gpio) {
+            if *modem == ExtModemType::Ardop && !ARDOP_BANDWIDTHS.contains(bandwidth) {
                 return Err(format!(
-                    "Port „{}“: GPIO {ptt_gpio} ungültig (1 bis {CM108_GPIO_MAX})",
+                    "Port „{}“: Bandbreite {bandwidth} gibt es bei ARDOP nicht",
                     shown(p)
                 ));
             }
+            if !(ARDOP_ATTEMPTS_MIN..=ARDOP_ATTEMPTS_MAX).contains(attempts) {
+                return Err(format!(
+                    "Port „{}“: Verbindungsversuche {attempts} ungültig ({ARDOP_ATTEMPTS_MIN} bis {ARDOP_ATTEMPTS_MAX})",
+                    shown(p)
+                ));
+            }
+            check_ptt(*ptt, ptt_device, *ptt_gpio, &shown(p))?;
         }
         if let PortKind::SoundcardModem { base, .. } = &p.kind {
             // Ein ausgeschalteter Grundport ist kein Fehler (das Modem bleibt
@@ -1020,6 +1186,13 @@ pub fn validate_ports(ports: &[PortSettings]) -> Result<(), String> {
             ));
         }
         for q in &ports[..i] {
+            if let Some((host, port)) = same_modem(q, p) {
+                return Err(format!(
+                    "Ports „{}“ und „{}“ nutzen dasselbe Modem ({host}:{port})",
+                    shown(q),
+                    shown(p)
+                ));
+            }
             if let Some(why) = clash(q, p) {
                 return Err(format!("Ports „{}“ und „{}“: {why}", shown(q), shown(p)));
             }
@@ -1045,6 +1218,39 @@ pub fn validate_ports(ports: &[PortSettings]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Schnittstelle und GPIO einer PTT (Soundkarte, externes Modem).
+fn check_ptt(ptt: PttKind, device: &str, gpio: u8, name: &str) -> Result<(), String> {
+    if ptt != PttKind::None && device.trim().is_empty() {
+        return Err(format!(
+            "Port „{name}“: keine Schnittstelle für die PTT angegeben"
+        ));
+    }
+    if ptt == PttKind::Cm108 && !(1..=CM108_GPIO_MAX).contains(&gpio) {
+        return Err(format!(
+            "Port „{name}“: GPIO {gpio} ungültig (1 bis {CM108_GPIO_MAX})"
+        ));
+    }
+    Ok(())
+}
+
+/// Adresse, wenn zwei eingeschaltete Modemports dasselbe Modem bedienen.
+fn same_modem<'a>(q: &PortSettings, p: &'a PortSettings) -> Option<(&'a str, u16)> {
+    if !q.enabled || !p.enabled || q.id == p.id {
+        return None;
+    }
+    match (&q.kind, &p.kind) {
+        (
+            PortKind::ExternalModem {
+                host: h1, port: p1, ..
+            },
+            PortKind::ExternalModem {
+                host: h2, port: p2, ..
+            },
+        ) if same_host(h1, h2) && p1 == p2 => Some((h2.trim(), *p2)),
+        _ => None,
+    }
 }
 
 /// Kennwerte eines Modems: Baud 50–19200; AFSK-Töne (Mitte ± Shift/2)
@@ -1141,23 +1347,27 @@ fn clash(q: &PortSettings, p: &PortSettings) -> Option<String> {
     }
 }
 
-/// Die serielle Schnittstelle der PTT einer Soundkarte (nur bei PTT-Steuerung).
+/// Die Schnittstelle der PTT einer Soundkarte oder eines externen Modems (nur
+/// bei PTT-Steuerung).
 fn ptt_port(kind: &PortKind) -> Option<&str> {
     match kind {
         PortKind::Soundcard {
+            ptt, ptt_device, ..
+        }
+        | PortKind::ExternalModem {
             ptt, ptt_device, ..
         } if *ptt != PttKind::None && !ptt_device.trim().is_empty() => Some(ptt_device),
         _ => None,
     }
 }
 
-/// PTT-Schnittstelle von `a` (Soundkarte) gleich dem Gerät von `b`
-/// (KISS seriell) oder der PTT-Schnittstelle einer anderen Soundkarte.
+/// PTT-Schnittstelle von `a` (Soundkarte, externes Modem) gleich dem Gerät
+/// von `b` (KISS seriell) oder der PTT-Schnittstelle von `b`.
 fn ptt_clash(a: &PortKind, b: &PortKind) -> Option<String> {
     let dev = ptt_port(a)?;
     let other = match b {
         PortKind::KissSerial { device, .. } => device.as_str(),
-        PortKind::Soundcard { .. } => ptt_port(b)?,
+        PortKind::Soundcard { .. } | PortKind::ExternalModem { .. } => ptt_port(b)?,
         _ => return None,
     };
     same_device(dev, other).then(|| format!("PTT-Schnittstelle {} doppelt belegt", dev.trim()))
@@ -3562,6 +3772,345 @@ paclen = 128
         }
         let e = validate_ports(&[p, b]).unwrap_err();
         assert!(e.contains("doppelt"), "{e}");
+    }
+
+    fn ext_modem(id: u32, port: u16) -> PortSettings {
+        let kind =
+            format!(r#"{{"type":"external_modem","modem":"ardop","port":{port},"ptt":"none"}}"#);
+        PortSettings {
+            id: PortId(id),
+            name: format!("ardop{id}"),
+            enabled: true,
+            kind: serde_json::from_str(&kind).unwrap(),
+            link: LinkParams::default(),
+            tx_charset: Charset::default(),
+        }
+    }
+
+    #[test]
+    fn ext_modem_defaults_and_roundtrip() {
+        let j = r#"{"id":5,"name":"x","kind":{"type":"external_modem","modem":"ardop"}}"#;
+        let d: PortSettings = serde_json::from_str(j).unwrap();
+        assert_eq!(
+            d.kind,
+            PortKind::ExternalModem {
+                modem: ExtModemType::Ardop,
+                host: "127.0.0.1".into(),
+                port: 8515,
+                bandwidth: 500,
+                attempts: 5,
+                listen: false,
+                ptt: PttKind::Rts,
+                ptt_device: String::new(),
+                civ_address: 0xA4,
+                civ_baud: 115_200,
+                ptt_gpio: 3,
+                program: String::new(),
+                args: String::new(),
+            }
+        );
+        assert!(d.port_config().is_none());
+        assert!(d.holds_device());
+        assert!(!d.is_serial());
+        let mut p = ext_modem(4, 8600);
+        if let PortKind::ExternalModem {
+            listen,
+            program,
+            args,
+            bandwidth,
+            ..
+        } = &mut p.kind
+        {
+            *listen = true;
+            *program = r"C:\ardop\ardopcf.exe".into();
+            *args = "{port} -G 8514".into();
+            *bandwidth = 2000;
+        }
+        let j = serde_json::to_string(&p).unwrap();
+        assert!(j.contains(r#""type":"external_modem""#), "{j}");
+        assert!(j.contains(r#""modem":"ardop""#), "{j}");
+        assert_eq!(serde_json::from_str::<PortSettings>(&j).unwrap(), p);
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = sample();
+        s.ports.push(p);
+        s.save(dir.path()).unwrap();
+        assert_eq!(Settings::load(dir.path()), s);
+    }
+
+    #[test]
+    fn validate_ext_modem() {
+        let with = |f: &dyn Fn(&mut PortKind)| {
+            let mut p = ext_modem(1, 8515);
+            f(&mut p.kind);
+            validate_ports(&[p])
+        };
+        assert_eq!(with(&|_| {}), Ok(()));
+        let err = |f: &dyn Fn(&mut PortKind)| with(f).unwrap_err();
+        assert_eq!(
+            err(&|k| if let PortKind::ExternalModem { host, .. } = k {
+                *host = "  ".into();
+            }),
+            "Port „ardop1“: Host fehlt"
+        );
+        for n in [0u16, 65535] {
+            assert_eq!(
+                err(&|k| if let PortKind::ExternalModem { port, .. } = k {
+                    *port = n;
+                }),
+                format!("Port „ardop1“: Port {n} ungültig (1 bis 65534)")
+            );
+        }
+        assert_eq!(
+            err(&|k| if let PortKind::ExternalModem { bandwidth, .. } = k {
+                *bandwidth = 2300;
+            }),
+            "Port „ardop1“: Bandbreite 2300 gibt es bei ARDOP nicht"
+        );
+        for n in [1u8, 16] {
+            assert_eq!(
+                err(&|k| if let PortKind::ExternalModem { attempts, .. } = k {
+                    *attempts = n;
+                }),
+                format!("Port „ardop1“: Verbindungsversuche {n} ungültig (2 bis 15)")
+            );
+        }
+        // Die Bandbreiten gelten nur für ARDOP.
+        assert_eq!(
+            with(&|k| if let PortKind::ExternalModem {
+                modem, bandwidth, ..
+            } = k
+            {
+                *modem = ExtModemType::VaraHf;
+                *bandwidth = 2300;
+            }),
+            Ok(())
+        );
+        assert_eq!(
+            err(&|k| if let PortKind::ExternalModem { ptt, .. } = k {
+                *ptt = PttKind::Rts;
+            }),
+            "Port „ardop1“: keine Schnittstelle für die PTT angegeben"
+        );
+        assert_eq!(
+            err(&|k| if let PortKind::ExternalModem {
+                ptt,
+                ptt_device,
+                ptt_gpio,
+                ..
+            } = k
+            {
+                *ptt = PttKind::Cm108;
+                *ptt_device = "hid".into();
+                *ptt_gpio = 9;
+            }),
+            "Port „ardop1“: GPIO 9 ungültig (1 bis 8)"
+        );
+    }
+
+    #[test]
+    fn ext_modem_same_host_and_port_clash() {
+        let a = ext_modem(1, 8515);
+        let mut b = ext_modem(2, 8515);
+        if let PortKind::ExternalModem { host, .. } = &mut b.kind {
+            *host = "localhost".into();
+        }
+        assert_eq!(
+            validate_ports(&[a.clone(), b.clone()]).unwrap_err(),
+            "Ports „ardop1“ und „ardop2“ nutzen dasselbe Modem (localhost:8515)"
+        );
+        // Ausgeschaltet belegt nichts; anderer Port ist frei.
+        b.enabled = false;
+        assert_eq!(validate_ports(&[a.clone(), b]), Ok(()));
+        assert_eq!(validate_ports(&[a, ext_modem(2, 8525)]), Ok(()));
+    }
+
+    #[test]
+    fn ext_modem_ptt_device_conflict() {
+        let with_ptt = |mut p: PortSettings, dev: &str| {
+            if let PortKind::ExternalModem {
+                ptt, ptt_device, ..
+            } = &mut p.kind
+            {
+                *ptt = PttKind::Rts;
+                *ptt_device = dev.into();
+            }
+            p
+        };
+        let a = with_ptt(ext_modem(1, 8515), "COM5");
+        for other in [
+            with_ptt(ext_modem(2, 8525), "com5"),
+            soundcard(2, "In", "Out", "COM5"),
+            kiss_serial(2, "COM5"),
+        ] {
+            for ports in [[a.clone(), other.clone()], [other.clone(), a.clone()]] {
+                let e = validate_ports(&ports).unwrap_err();
+                assert!(e.contains("PTT-Schnittstelle"), "{e}");
+            }
+        }
+    }
+
+    fn ext_modem_settings() -> Settings {
+        let mut s = Settings::default();
+        s.ports.push(ext_modem(7, 8515));
+        let profile = |id, ssids: &[u8], ports: &[u32]| SsidProfile {
+            id,
+            ssids: ssids.to_vec(),
+            ports: ports.to_vec(),
+            ..Default::default()
+        };
+        s.calls = vec![
+            CallSettings {
+                call: "oe2wao".into(),
+                profiles: vec![profile(1, &[2, 0], &[7]), profile(2, &[9], &[1])],
+                ..Default::default()
+            },
+            CallSettings {
+                call: "kein rufzeichen".into(),
+                profiles: vec![profile(3, &[1], &[7])],
+                ..Default::default()
+            },
+            CallSettings {
+                call: "N0CALL".into(),
+                profiles: vec![profile(4, &[5], &[7]), profile(5, &[5, 6], &[7])],
+                ..Default::default()
+            },
+        ];
+        s
+    }
+
+    #[test]
+    fn ext_modem_calls_main_first_then_pool() {
+        let s = ext_modem_settings();
+        assert_eq!(
+            s.ext_modem_calls(PortId(7)),
+            ["OE2WAO", "N0CALL", "OE2WAO-2", "N0CALL-5", "N0CALL-6"]
+        );
+        assert!(s.ext_modem_calls(PortId(99)).is_empty());
+    }
+
+    #[test]
+    fn ext_modem_config_passed_on() {
+        let mut s = ext_modem_settings();
+        if let PortKind::ExternalModem {
+            host,
+            listen,
+            ptt,
+            ptt_device,
+            ptt_gpio,
+            program,
+            args,
+            ..
+        } = &mut s.ports[0].kind
+        {
+            *host = " 127.0.0.1 ".into();
+            *listen = true;
+            *ptt = PttKind::Cm108;
+            *ptt_device = " hid ".into();
+            *ptt_gpio = 4;
+            *program = " ardopcf ".into();
+            *args = "{port}".into();
+        }
+        s.incoming.accept = AcceptMode::All;
+        let c = s.ext_modem_config(PortId(7)).unwrap();
+        assert_eq!(c.id, PortId(7));
+        assert_eq!(c.name, "ardop7");
+        assert_eq!(c.modem, ExtModemType::Ardop);
+        assert_eq!((c.host.as_str(), c.port), ("127.0.0.1", 8515));
+        assert_eq!(c.calls, s.ext_modem_calls(PortId(7)));
+        assert_eq!((c.bandwidth, c.attempts, c.listen), (500, 5, true));
+        assert_eq!(
+            c.ptt,
+            PttConfig {
+                kind: PttKind::Cm108,
+                device: "hid".into(),
+                civ_address: 0xA4,
+                civ_baud: 115_200,
+                gpio: 4,
+            }
+        );
+        assert_eq!((c.program.as_str(), c.args.as_str()), ("ardopcf", "{port}"));
+        s.incoming.accept = AcceptMode::Known;
+        assert!(s.ext_modem_config(PortId(7)).unwrap().listen);
+        s.incoming.accept = AcceptMode::None;
+        assert!(!s.ext_modem_config(PortId(7)).unwrap().listen);
+        assert_eq!(validate_ports(&s.ports), Ok(()), "listen bleibt erlaubt");
+        // Andere Port-Arten haben keine.
+        assert!(sample().ext_modem_config(PortId(1)).is_none());
+    }
+
+    #[test]
+    fn ext_modem_restart_on_change() {
+        let mut s = ext_modem_settings();
+        s.incoming.accept = AcceptMode::All;
+        assert!(s.same_port_transport(&s.clone(), PortId(7)));
+        let changes: [fn(&mut PortKind); 10] = [
+            |k| set_ext(k, |e| *e.listen = true),
+            |k| set_ext(k, |e| *e.program = "x".into()),
+            |k| set_ext(k, |e| *e.args = "x".into()),
+            |k| set_ext(k, |e| *e.host = "10.0.0.1".into()),
+            |k| set_ext(k, |e| *e.port = 9000),
+            |k| set_ext(k, |e| *e.bandwidth = 200),
+            |k| set_ext(k, |e| *e.attempts = 3),
+            |k| set_ext(k, |e| *e.ptt = PttKind::Dtr),
+            |k| set_ext(k, |e| *e.ptt_device = "COM9".into()),
+            |k| *k = sample().ports[0].kind.clone(),
+        ];
+        for (i, change) in changes.iter().enumerate() {
+            let mut n = s.clone();
+            change(&mut n.ports[0].kind);
+            assert!(!s.same_port_transport(&n, PortId(7)), "Änderung {i}");
+            assert!(!n.same_port_transport(&s, PortId(7)), "Änderung {i}");
+        }
+        // Rufzeichen und Annahme-Regel wirken auf das Modem.
+        let mut n = s.clone();
+        n.calls[0].profiles[0].ssids.push(3);
+        assert!(!s.same_port_transport(&n, PortId(7)));
+        let mut a = s.clone();
+        set_ext(&mut a.ports[0].kind, |e| *e.listen = true);
+        let mut b = a.clone();
+        b.incoming.accept = AcceptMode::None;
+        assert!(!a.same_port_transport(&b, PortId(7)));
+    }
+
+    struct ExtFields<'a> {
+        host: &'a mut String,
+        port: &'a mut u16,
+        bandwidth: &'a mut u32,
+        attempts: &'a mut u8,
+        listen: &'a mut bool,
+        ptt: &'a mut PttKind,
+        ptt_device: &'a mut String,
+        program: &'a mut String,
+        args: &'a mut String,
+    }
+
+    fn set_ext(k: &mut PortKind, f: impl FnOnce(ExtFields)) {
+        let PortKind::ExternalModem {
+            host,
+            port,
+            bandwidth,
+            attempts,
+            listen,
+            ptt,
+            ptt_device,
+            program,
+            args,
+            ..
+        } = k
+        else {
+            panic!("kein Modemport")
+        };
+        f(ExtFields {
+            host,
+            port,
+            bandwidth,
+            attempts,
+            listen,
+            ptt,
+            ptt_device,
+            program,
+            args,
+        });
     }
 
     #[test]
