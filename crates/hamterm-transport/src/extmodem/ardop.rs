@@ -24,30 +24,58 @@ fn listen_line(listen: bool) -> String {
     format!("LISTEN {}", if listen { "TRUE" } else { "FALSE" })
 }
 
+/// Rufzeichen, das gefahrlos in eine Befehlszeile darf: 1–6 Buchstaben oder
+/// Ziffern, wahlweise `-` und SSID 0–15.
+pub fn valid_call(s: &str) -> bool {
+    let (base, ssid) = match s.split_once('-') {
+        Some((base, ssid)) => (base, Some(ssid)),
+        None => (s, None),
+    };
+    (1..=6).contains(&base.len())
+        && base.bytes().all(|b| b.is_ascii_alphanumeric())
+        && ssid.is_none_or(|n| {
+            (1..=2).contains(&n.len())
+                && n.bytes().all(|b| b.is_ascii_digit())
+                && n.parse::<u8>().is_ok_and(|n| n <= 15)
+        })
+}
+
+fn check_call(call: &str) -> Result<(), String> {
+    if valid_call(call) {
+        Ok(())
+    } else {
+        Err(format!("Rufzeichen „{call}“ für das Modem ungültig"))
+    }
+}
+
 /// Befehle nach dem Aufbau der TCP-Verbindung. `calls`: eigene Rufzeichen,
 /// das erste wird `MYCALL`, die weiteren `MYAUX`.
-pub fn init_lines(calls: &[String], bandwidth: u32, listen: bool) -> Vec<String> {
+pub fn init_lines(calls: &[String], bandwidth: u32, listen: bool) -> Result<Vec<String>, String> {
+    let Some((first, others)) = calls.split_first() else {
+        return Err("Kein eigenes Rufzeichen für das Modem".into());
+    };
+    calls.iter().try_for_each(|call| check_call(call))?;
     let mut lines = vec![
         "INITIALIZE".to_string(),
         "PROTOCOLMODE ARQ".to_string(),
         "ARQTIMEOUT 90".to_string(),
     ];
-    if let Some((first, others)) = calls.split_first() {
-        lines.push(format!("MYCALL {first}"));
-        if !others.is_empty() {
-            lines.push(format!("MYAUX {}", others.join(",")));
-        }
+    lines.push(format!("MYCALL {first}"));
+    if !others.is_empty() {
+        lines.push(format!("MYAUX {}", others.join(",")));
     }
     lines.push(format!("ARQBW {bandwidth}MAX"));
     lines.push(listen_line(listen));
-    lines
+    Ok(lines)
 }
 
 /// Befehlszeilen (ohne `\r`) für einen Auftrag. `Data` geht über den
 /// Datenport (siehe [`encode_data`]) und liefert hier nichts.
-pub fn cmd_lines(cmd: &ExtModemCmd, attempts: u8) -> Vec<String> {
-    match cmd {
+pub fn cmd_lines(cmd: &ExtModemCmd, attempts: u8) -> Result<Vec<String>, String> {
+    let lines = match cmd {
         ExtModemCmd::Connect { local, remote } => {
+            check_call(local)?;
+            check_call(remote)?;
             let attempts = attempts.clamp(ARDOP_ATTEMPTS_MIN, ARDOP_ATTEMPTS_MAX);
             vec![
                 format!("MYCALL {local}"),
@@ -58,7 +86,8 @@ pub fn cmd_lines(cmd: &ExtModemCmd, attempts: u8) -> Vec<String> {
         ExtModemCmd::Abort => vec!["ABORT".to_string()],
         ExtModemCmd::Listen(listen) => vec![listen_line(*listen)],
         ExtModemCmd::Data(_) => Vec::new(),
-    }
+    };
+    Ok(lines)
 }
 
 /// Rahmen für den Datenport (Host → TNC).
@@ -208,7 +237,7 @@ mod tests {
     fn init_sequence() {
         let calls = ["N0CALL".to_string(), "N0CALL-7".to_string()];
         assert_eq!(
-            init_lines(&calls, 500, false),
+            init_lines(&calls, 500, false).unwrap(),
             [
                 "INITIALIZE",
                 "PROTOCOLMODE ARQ",
@@ -219,11 +248,13 @@ mod tests {
                 "LISTEN FALSE"
             ]
         );
-        let one = init_lines(&calls[..1], 2000, true);
+        let one = init_lines(&calls[..1], 2000, true).unwrap();
         assert!(!one.iter().any(|l| l.starts_with("MYAUX")));
         assert_eq!(one.last().unwrap(), "LISTEN TRUE");
         let three = ["A".to_string(), "B".to_string(), "C".to_string()];
-        assert!(init_lines(&three, 500, false).contains(&"MYAUX B,C".to_string()));
+        assert!(init_lines(&three, 500, false)
+            .unwrap()
+            .contains(&"MYAUX B,C".to_string()));
     }
 
     #[test]
@@ -233,16 +264,68 @@ mod tests {
             remote: "N0BOX".into(),
         };
         assert_eq!(
-            cmd_lines(&connect, 5),
+            cmd_lines(&connect, 5).unwrap(),
             ["MYCALL N0CALL-1", "ARQCALL N0BOX 5"]
         );
-        assert_eq!(cmd_lines(&connect, 0)[1], "ARQCALL N0BOX 2");
-        assert_eq!(cmd_lines(&connect, 99)[1], "ARQCALL N0BOX 15");
-        assert_eq!(cmd_lines(&ExtModemCmd::Disconnect, 5), ["DISCONNECT"]);
-        assert_eq!(cmd_lines(&ExtModemCmd::Abort, 5), ["ABORT"]);
-        assert_eq!(cmd_lines(&ExtModemCmd::Listen(true), 5), ["LISTEN TRUE"]);
-        assert_eq!(cmd_lines(&ExtModemCmd::Listen(false), 5), ["LISTEN FALSE"]);
-        assert!(cmd_lines(&ExtModemCmd::Data(b"x".to_vec()), 5).is_empty());
+        assert_eq!(cmd_lines(&connect, 0).unwrap()[1], "ARQCALL N0BOX 2");
+        assert_eq!(cmd_lines(&connect, 99).unwrap()[1], "ARQCALL N0BOX 15");
+        assert_eq!(
+            cmd_lines(&ExtModemCmd::Disconnect, 5).unwrap(),
+            ["DISCONNECT"]
+        );
+        assert_eq!(cmd_lines(&ExtModemCmd::Abort, 5).unwrap(), ["ABORT"]);
+        assert_eq!(
+            cmd_lines(&ExtModemCmd::Listen(true), 5).unwrap(),
+            ["LISTEN TRUE"]
+        );
+        assert_eq!(
+            cmd_lines(&ExtModemCmd::Listen(false), 5).unwrap(),
+            ["LISTEN FALSE"]
+        );
+        assert!(cmd_lines(&ExtModemCmd::Data(b"x".to_vec()), 5)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn call_check() {
+        for ok in ["N0CALL", "n0call-7", "N0BOX-15"] {
+            assert!(valid_call(ok), "{ok:?}");
+        }
+        for bad in [
+            "",
+            "N0CALL\r",
+            "N0CALL\n",
+            "N0 CALL",
+            "A,B",
+            "N0CALL-16",
+            "N0CALL-",
+            "N0CALL-+1",
+            "-1",
+            "TOOLONGCALL",
+        ] {
+            assert!(!valid_call(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn invalid_calls_are_rejected() {
+        for (local, remote) in [("N0CALL", "N0BOX\rABORT"), ("N0 CALL", "N0BOX")] {
+            let connect = ExtModemCmd::Connect {
+                local: local.into(),
+                remote: remote.into(),
+            };
+            assert!(cmd_lines(&connect, 5).is_err(), "{local:?} {remote:?}");
+        }
+        let calls = ["N0CALL".to_string(), "X,Y".to_string()];
+        assert_eq!(
+            init_lines(&calls, 500, false),
+            Err("Rufzeichen „X,Y“ für das Modem ungültig".to_string())
+        );
+        assert_eq!(
+            init_lines(&[], 500, false),
+            Err("Kein eigenes Rufzeichen für das Modem".to_string())
+        );
     }
 
     #[test]
