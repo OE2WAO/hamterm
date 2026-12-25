@@ -7,7 +7,7 @@
   import { buildSuggestions, recentOutgoing, suggestPort, type CallSuggestion } from "../lib/callSuggest";
   import { activateWhenOpen, dialog, lastError, replaceSession, sessions, settings } from "../lib/stores";
   import { engineText, errText } from "../lib/engineText";
-  import { firstHop, hasDigis } from "../lib/path";
+  import { firstHop, firstHopHasDigis } from "../lib/path";
 
   let {
     onconnected,
@@ -75,10 +75,10 @@
   let portId = $derived(
     gibtPort(portWahl) ? portWahl : gibtPort(portVorschlag) ? portVorschlag : (ports[0]?.id ?? null),
   );
-  // Externes Modem: im Pfad nur Knoten, keine Digipeater (wie die Engine).
+  // Externes Modem: der erste Schritt ohne Digipeater (wie die Engine).
   let modemPort = $derived(ports.find((p) => p.id === portId && p.kind?.type === "external_modem"));
   let digiFehler = $derived(
-    modemPort && hasDigis(pfad) ? engineText(`Port ${modemPort.name} ist ein Modemport: keine Digipeater möglich`, $t) : "",
+    modemPort && firstHopHasDigis(pfad) ? engineText(`Port ${modemPort.name} ist ein Modemport: keine Digipeater möglich`, $t) : "",
   );
   let remoteNorm = $derived(remote.trim().toUpperCase());
   let zuletzt = $derived(

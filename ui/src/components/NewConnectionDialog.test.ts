@@ -609,8 +609,18 @@ describe("NewConnectionDialog: externes Modem", () => {
     unmount(app);
   });
 
+  it("Digipeater eines späteren Schritts (hinter einem Knoten) sind erlaubt", async () => {
+    const { target, app } = await oeffne("OE3XNR V OE3XLR", 2);
+    expect(q(target, "[data-nc-digis]")).toBeNull();
+    expect(knopf(target).disabled).toBe(false);
+    abschicken(target);
+    await warten();
+    expect(connect).toHaveBeenCalledWith(2, 1, "N1CALL", "OE3XNR V OE3XLR");
+    unmount(app);
+  });
+
   it("Digipeater auf dem Modemport: Meldung wie die Engine, kein Verbinden", async () => {
-    const { target, app } = await oeffne("V OE3XLR, OE3XNR", 2);
+    const { target, app } = await oeffne(" v OE3XLR, OE3XNR", 2);
     expect(q(target, "[data-nc-digis]").textContent).toBe("Port KW ist ein Modemport: keine Digipeater möglich");
     expect(knopf(target).disabled).toBe(true);
     abschicken(target);
