@@ -53,6 +53,16 @@ impl Engine {
             .map(|(id, _)| *id)
     }
 
+    /// Nummer der Modemverbindung, an die die verbundene Sitzung des Ports
+    /// gebunden ist.
+    fn modem_session_bound(&self, port: PortId) -> Option<u64> {
+        let s = self.sessions.get(&self.modem_session(port)?)?;
+        match &s.link {
+            SessionLink::Modem(m) if m.state() == LinkState::Connected => Some(m.session()),
+            _ => None,
+        }
+    }
+
     /// Prüft einen Verbindungswunsch auf dem Modemport `port` (Name `name`).
     pub(super) fn ext_connect_check(
         &self,
@@ -162,12 +172,16 @@ impl Engine {
                 session,
             } => {
                 let remote = remote.trim().to_string();
-                self.ext_update(port, |s| {
-                    s.remote = Some(remote.clone());
-                    s.bandwidth = bandwidth;
-                });
                 let target = self.ext.get_mut(&port).and_then(|e| e.target.take());
-                self.ext_connected(port, remote, bandwidth, session, target);
+                self.ext_connected(port, remote.clone(), bandwidth, session, target);
+                // Die Portanzeige nennt nur eine Verbindung mit Sitzung, nie
+                // einen abgewiesenen Anrufer.
+                if self.modem_session_bound(port) == Some(session) {
+                    self.ext_update(port, |s| {
+                        s.remote = Some(remote);
+                        s.bandwidth = bandwidth;
+                    });
+                }
             }
             ExtModemEvent::Target(call) => {
                 self.ext.entry(port).or_default().target = Some(call.trim().to_string());

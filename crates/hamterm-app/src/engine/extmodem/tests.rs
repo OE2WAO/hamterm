@@ -337,6 +337,10 @@ async fn incoming_accepted_with_greeting_as_data() {
     });
     t.connected("N5CAL", 9);
     let ev = t.events();
+    assert_eq!(
+        port_states(&ev).last().and_then(|s| s.remote.clone()),
+        Some("N5CAL".into())
+    );
     let o = opened(&ev);
     assert_eq!(o.len(), 1, "{ev:?}");
     let (id, local, remote, incoming) = o[0].clone();
@@ -1051,4 +1055,6 @@ async fn incoming_is_aborted_when_the_port_does_not_listen() {
     assert!(opened(&ev).is_empty());
     assert!(debug_texts(&ev)
         .contains(&"Verbindungswunsch von N5CAL abgewiesen: Port nimmt keine Rufe an".to_string()));
+    // Die Portanzeige zeigt den Abgewiesenen nicht als verbunden.
+    assert!(port_states(&ev).iter().all(|s| s.remote.is_none()));
 }
