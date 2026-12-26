@@ -21,6 +21,29 @@ function sidebar(lang: Lang) {
       ],
     },
   ];
+  // Englisch folgt nach Abnahme der deutschen Seiten.
+  const drafts = [
+    {
+      text: label(lang, "nav_mail"),
+      items: [
+        page("Überblick", "mail/"),
+        page("Einrichten", "mail/setup"),
+        page("Schreiben und Anhänge", "mail/compose"),
+        page("Rubriken", "mail/boards"),
+        page("Mail über Funk", "mail/radio"),
+      ],
+    },
+    {
+      text: label(lang, "nav_aprs"),
+      items: [
+        page("Überblick", "aprs/"),
+        page("Einrichten", "aprs/setup"),
+        page("Karte bedienen", "aprs/map"),
+        page("Nachrichten", "aprs/messages"),
+        page("Kartenquellen", "aprs/sources"),
+      ],
+    },
+  ];
   return [
     {
       text: de ? "Erste Schritte" : "Getting started",
@@ -47,6 +70,7 @@ function sidebar(lang: Lang) {
       ],
     },
     ...terminal,
+    ...(de ? drafts : []),
   ];
 }
 

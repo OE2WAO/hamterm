@@ -1,0 +1,146 @@
+// Beispieldaten für Mail und APRS: erfundene Stationen (OE0, nicht vergeben) und Orte.
+const NOW = Date.now();
+const MIN = 60_000;
+
+const mailSettings = {
+  tcp_enabled: true,
+  host: "oe0xbb.example",
+  user: "",
+  pop3_port: 8110,
+  smtp_port: 8025,
+  nntp_port: 8119,
+  home_bbs: "OE0XBB",
+  interval_min: 15,
+  charset: "latin1",
+  radio: { enabled: true, port: 2, box_call: "OE0XBB-8", via: "", box_type: "auto", interval_min: 30, board_titles: 30 },
+};
+
+const mail = (id, o) => ({
+  id, own_call: "OE0AAA", account: "prbox", folder: "inbox", board: "", remote_id: String(id), article_no: null,
+  from_addr: "OE0BBB@OE0XBB", to_addr: "OE0AAA@OE0XBB", subject: "", date_ms: NOW - id * 97 * MIN, size: 900, lines: 12,
+  body: null, unread: false, delete_pending: false, gone: false, error: null, created_ms: NOW, held: false, has_raw: false, ...o,
+});
+
+function mails(de) {
+  return [
+    mail(1, { subject: de ? "Treffen am Samstag" : "Meeting on Saturday", unread: true }),
+    mail(2, { subject: de ? "Foto der neuen Antenne" : "Photo of the new antenna", unread: true, has_attachment: true }),
+    mail(3, { subject: de ? "Re: Skedzeit am Abend" : "Re: Evening sked" }),
+    mail(4, { from_addr: "OE0XBB@OE0XBB", subject: de ? "Willkommen in der Mailbox" : "Welcome to the mailbox" }),
+  ];
+}
+
+const route = (state, last) => ({ configured: true, enabled: true, state, detail: null, last_ok_ms: last });
+
+export function mailData(lang) {
+  const de = lang === "de";
+  const list = mails(de);
+  const body = de
+    ? "Hallo Max,\n\nwir treffen uns am Samstag um 14 Uhr beim Klubheim.\nBring bitte dein Handfunkgerät mit, wir probieren\ndie neue Strecke zu OE0XBB-8 aus.\n\n73 de Anna, OE0BBB\n"
+    : "Hello Max,\n\nwe meet on Saturday at 2 pm at the club house.\nPlease bring your handheld, we are going to try\nthe new path to OE0XBB-8.\n\n73 de Anna, OE0BBB\n";
+  return {
+    commands: {
+      mail_status: {
+        call: "OE0AAA", running: false, last_ok_ms: NOW - 4 * MIN, last_report: null,
+        counts: { inbox_unread: 2, outbox: 0, drafts: 1, boards: [["IT", 3], ["TECHNIK", 0]] },
+        enabled: true, has_password: true, note: null, next_ms: NOW + 11 * MIN,
+        tcp: route("active", NOW - 4 * MIN), radio: route("idle", null), radio_box: "OE0XBB-8",
+      },
+      mail_overview: [{ call: "OE0AAA", configured: true, unread: 2, running: false }],
+      mail_list: list,
+      winlink_status: { account: "winlink", call: "OE0AAA", running: false, enabled: false, has_password: false, last_ok_ms: null, last_report: null, counts: { inbox_unread: 0, outbox: 0, boards: [] }, note: null },
+      render_text_preview: { text: "73 de Max, OE0AAA\n", unknown: [] },
+      mail_get: { ...list[0], body, unread: false, attachments: [] },
+      mail_mark_read: null,
+      mail_gaps: [],
+      mail_last_dist: "OE",
+      mail_groups: [["ALLE", 412], ["ANTENNEN", 96], ["APRS", 58], ["DIGITAL", 133], ["IT", 204], ["TECHNIK", 187], ["WETTER", 75]].map(([name, n]) => ({
+        name, subscribed: name === "IT" || name === "TECHNIK", since_ms: 0, max_age_days: 30, last_article: n, article_count: n, unread: name === "IT" ? 3 : 0,
+      })),
+      vault_status: { login: false, sysop: false, mail: true },
+      station_logins: [],
+    },
+    mail: mailSettings,
+  };
+}
+
+const HOME = { lat: 47.8, lon: 13.05 };
+const at = (n, e) => ({ lat: HOME.lat + n, lon: HOME.lon + e });
+const wx = (t, wind) => `!4748.00N/01303.00E_${wind}g012t${String(Math.round(t * 1.8 + 32)).padStart(3, "0")}r000p000P000h78b10132`;
+
+/** Position wie im APRS-Paket (Grad, Minuten). */
+function aprsPos({ lat, lon }, symbol) {
+  const dm = (v, w) => String(Math.floor(v)).padStart(w, "0") + ((v % 1) * 60).toFixed(2).padStart(5, "0");
+  return `=${dm(lat, 2)}N${symbol[0]}${dm(lon, 3)}E${symbol[1]}`;
+}
+const station = (key, symbol, pos, age, o = {}) => ({
+  key, name: key, kind: { type: "Station" }, symbol: { table: symbol[0], code: symbol[1] }, pos, pos_implausible: false,
+  track: [], speed_kmh: null, last_ms: NOW - age * MIN, port: 2, via: { type: "Direct" }, last_rf_ms: NOW - age * MIN, last_net_ms: null,
+  path: "WIDE1-1", comment: "", status: "", weather: null, raw: [`${key}>APRS,WIDE1-1:${aprsPos(pos, symbol)}`], echo_by: null, ...o,
+});
+/** Stationen vom Server: Port-Kennung wie `NET_PORT` in ui/src/lib/aprs.ts. */
+const net = (age) => ({ port: 4294967295, via: { type: "Net" }, last_rf_ms: null, last_net_ms: NOW - age * MIN, path: "TCPIP*" });
+const track = (points) => points.map(([n, e], i) => ({ pos: at(n, e), ms: NOW - (points.length - i) * 4 * MIN }));
+
+export function aprsData(lang) {
+  const de = lang === "de";
+  const car = track([[-0.09, -0.16], [-0.07, -0.12], [-0.055, -0.07], [-0.03, -0.045], [-0.012, 0.01], [0.02, 0.035], [0.045, 0.06], [0.05, 0.11]]);
+  const stations = [
+    station("OE0AAA", "/-", at(0, 0), 6, { comment: "hamterm", echo_by: "OE0XBB-10" }),
+    station("OE0BBB-9", "/>", car.at(-1).pos, 2, { track: car, speed_kmh: 62, comment: de ? "Anna unterwegs" : "Anna on the road", via: { type: "Digi", call: "OE0XBB-10" } }),
+    station("OE0BBB-7", "/[", at(-0.06, 0.09), 14, { comment: de ? "Wanderung" : "Hiking" }),
+    station("OE0XBB-10", "/#", at(0.085, -0.1), 9, { comment: "Digipeater" }),
+    station("OE0XBB-6", "/_", at(-0.05, -0.2), 5, { weather: wx(4, "270/008"), ...net(5) }),
+    station("OE0XBB-13", "/_", at(0.06, 0.21), 7, { weather: wx(-2, "310/014"), ...net(7) }),
+    station("OE0BBB-6", "/_", at(-0.1, 0.18), 11, { weather: wx(7, "240/005"), ...net(11) }),
+  ];
+  const msg = (id, outgoing, text, age, o = {}) => ({
+    id, own_call: "OE0AAA", peer: "OE0BBB-9", outgoing, text, number: String(id), state: outgoing ? "acked" : null, tries: outgoing ? 1 : 0,
+    created_ms: NOW - age * MIN, last_tx_ms: outgoing ? NOW - age * MIN : null, done_ms: outgoing ? NOW - age * MIN + 9000 : null, port: 2, read: true, bulletin: false, ...o,
+  });
+  return {
+    commands: {
+      aprs_stations: stations,
+      aprs_messages: [
+        msg(1, true, de ? "Hallo Anna, wann bist du da?" : "Hi Anna, when will you arrive?", 21),
+        msg(2, false, de ? "In etwa 20 Minuten" : "In about 20 minutes", 18),
+        msg(3, true, de ? "Gut, ich warte beim Klubheim" : "Good, I am waiting at the club house", 2, { state: "waiting", tries: 2, done_ms: null }),
+      ],
+      aprs_beacon_status: { state: "running", from: "OE0AAA", every_min: 30, last_ms: NOW - 6 * MIN, next_ms: NOW + 24 * MIN, ports: [2] },
+      aprs_net_status: { state: "connected", addr: "aprs.example:14580", verified: true, retry_ms: null, missing: [], since_ms: NOW - 60 * MIN },
+      aprs_passcode_check: true,
+      reveal_station_secret: "00000",
+      aprs_track_frames: car.map((p) => ({ ms: p.ms, raw: `OE0BBB-9>APRS,OE0XBB-10*:${aprsPos(p.pos, "/>")}` })),
+      aprs_heard_paths: [],
+      aprs_net_view: null,
+      aprs_mark_read: null,
+      aprs_elevation: null,
+      aprs_elevations: [],
+      aprs_wx_history: [],
+      tile_status: { map: "standard", source: "karte.example", pending: 0, offline: false },
+      tile_usage: 48_234_496,
+      map_folders: { tiles: "C:\\hamterm\\tiles", srtm: "C:\\hamterm\\srtm", srtm_files: 0 },
+      vault_status: { login: false, sysop: false, mail: true },
+    },
+    aprs: {
+      enabled: true, profile: 1, ssid: 0, lat: HOME.lat, lon: HOME.lon, symbol: "/-", comment: "hamterm", path: "WIDE2-1", interval_min: 30,
+      rx_ports: [2], tx_ports: [2], keep_hours: 24, net_enabled: true,
+      net_servers: [{ addr: "aprs.oe2xzr.hamnet.radio:14580", enabled: true }, { addr: "euro.aprs2.net:14580", enabled: true }],
+      net_radius_km: 150, net_filter: "", net_beacon: true,
+    },
+  };
+}
+
+const src = (url) => ({ url, enabled: true });
+/** Vorgaben des Programms (ui/src/lib/aprs.ts `defaultMaps`), Karten heller für die Bilder. */
+export const mapSettings = (attribution = "© OpenStreetMap-Mitwirkende") => ({
+  maps: [
+    { id: "standard", name: "Standard", ext: "png", max_zoom: 19, attribution, sources: [src("http://osm.oe2xzr.hamnet.radio/osm/tiles/{z}/{x}/{y}.png"), src("https://tile.openstreetmap.org/{z}/{x}/{y}.png")] },
+    { id: "topo", name: "Topo", ext: "png", max_zoom: 16, attribution, sources: [src("http://osm.oe2xzr.hamnet.radio/osm/tiles_topo/{z}/{x}/{y}.png")] },
+    { id: "sat", name: "Satellit", ext: "jpg", max_zoom: 14, attribution, sources: [src("http://osm.oe2xzr.hamnet.radio/osm/tiles_sat/{z}/{x}/{y}.jpg")] },
+  ],
+  active: "standard",
+  cache_max_mb: 1024,
+  refresh_days: 0,
+  track_filter: true,
+});

@@ -1,5 +1,26 @@
 // Liste der Bilder: `setup` bringt die Oberfläche in den gezeigten Zustand, `clip` (Element) oder `region` (Bereich) schneidet zu.
 
+import { aprsData, mailData, mapSettings } from "./examples.mjs";
+
+/** Beispieldaten für Mail in Antworten und Einstellungen eintragen. */
+function withMail(data, lang) {
+  const m = mailData(lang);
+  Object.assign(data, m.commands);
+  data.get_settings.calls[0].mail = m.mail;
+}
+/** Dasselbe für APRS samt Karte; die Kartenbilder nennen die erfundene Karte beim Namen. */
+function withAprs(data, lang) {
+  const a = aprsData(lang);
+  Object.assign(data, a.commands);
+  data.get_settings.aprs = a.aprs;
+  data.get_settings.map = mapSettings(lang === "de" ? "Erfundene Beispielkarte" : "Invented sample map");
+}
+
+/** Bereich über seinen Eintrag in der Hauptleiste öffnen. */
+const openView = (page, index) => page.locator("nav.rail button").nth(index).click();
+const MAIL = 2;
+const APRS = 3;
+
 /** Portzustände wie von der Engine gemeldet, dazu „gerade empfangen“. */
 async function portsUp(page) {
   await page.evaluate(() => {
@@ -241,6 +262,117 @@ export const SHOTS = [
       await portsUp(page);
       await page.keyboard.press("Control+n");
       await page.fill("#nc-call", "OE0XBB-8");
+    },
+  },
+  {
+    name: "mail",
+    dock: false,
+    adjust: withMail,
+    async setup(page) {
+      await portsUp(page);
+      await openView(page, MAIL);
+      await page.locator('[data-mail="1"]').click();
+      await page.waitForSelector(".mbody");
+    },
+  },
+  {
+    name: "mail-compose",
+    height: 1000,
+    dock: false,
+    adjust: withMail,
+    async setup(page, lang) {
+      await portsUp(page);
+      await openView(page, MAIL);
+      await page.locator('[data-action="compose"]').click();
+      await page.fill("#mc-to", "OE0BBB @ OE0XBB");
+      await page.fill("#mc-subject", lang === "de" ? "Treffen am Samstag" : "Meeting on Saturday");
+      await page.fill("#mc-body", lang === "de" ? "Hallo Anna,\n\nich komme gern und bringe das Funkgerät mit." : "Hello Anna,\n\nI will be there and bring the radio.");
+    },
+  },
+  {
+    name: "mail-boards",
+    dock: false,
+    adjust: withMail,
+    async setup(page) {
+      await portsUp(page);
+      await openView(page, MAIL);
+      await page.locator('[data-action="groups"]').click();
+      await page.waitForFunction(() => document.body.innerText.includes("ANTENNEN"));
+    },
+  },
+  {
+    name: "mail-setup",
+    height: 920,
+    dock: false,
+    adjust: withMail,
+    async setup(page) {
+      await portsUp(page);
+      await openPanel(page, "mail");
+      await page.waitForTimeout(300);
+      // Nur Gemeinsames und TCP: Der Hinweistext beim Funkweg nennt ein echtes Rufzeichen.
+      await page.evaluate(() => [...document.querySelectorAll("small")].filter((e) => /OE2XZR/.test(e.textContent)).forEach((e) => e.closest("section").remove()));
+    },
+  },
+  {
+    name: "aprs",
+    dock: false,
+    adjust: withAprs,
+    async setup(page) {
+      await portsUp(page);
+      await openView(page, APRS);
+      await page.locator(".leaflet-marker-icon").filter({ hasText: "OE0BBB-9" }).first().click({ position: { x: 12, y: 12 } });
+      await page.waitForLoadState("networkidle");
+    },
+  },
+  {
+    name: "aprs-weather",
+    dock: false,
+    adjust: withAprs,
+    async setup(page) {
+      await portsUp(page);
+      await openView(page, APRS);
+      await page.waitForSelector(".leaflet-marker-icon");
+      await page.keyboard.press("w");
+      await page.keyboard.press("w");
+      await page.waitForSelector('[data-testid="aprs-temp-legend"]');
+      await page.waitForLoadState("networkidle");
+    },
+  },
+  {
+    name: "aprs-messages",
+    dock: false,
+    adjust: withAprs,
+    async setup(page) {
+      await portsUp(page);
+      await openView(page, APRS);
+      await page.locator('[data-testid="aprs-tab-messages"]').click();
+      await page.locator('[data-testid="aprs-conv"]').first().click();
+      await page.waitForLoadState("networkidle");
+    },
+  },
+  {
+    name: "aprs-setup",
+    height: 1960,
+    dock: false,
+    adjust: withAprs,
+    async setup(page) {
+      await portsUp(page);
+      await openPanel(page, "aprs");
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    name: "map-sources",
+    height: 1200,
+    dock: false,
+    adjust(data, lang) {
+      withAprs(data, lang);
+      data.get_settings.map = mapSettings();
+    },
+    async setup(page) {
+      await portsUp(page);
+      await openPanel(page, "map");
+      await page.waitForTimeout(300);
     },
   },
 ];
