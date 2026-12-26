@@ -25,6 +25,9 @@ export function installBridge(data) {
         listeners.set(args.event, [...(listeners.get(args.event) ?? []), args.handler]);
         return args.handler;
       }
+      // Antwort je Rufzeichen, falls vorhanden („befehl:RUFZEICHEN“).
+      const own = `${cmd}:${args?.call}`;
+      if (own in data) return structuredClone(data[own]);
       if (cmd in data) return structuredClone(data[cmd]);
       window.__shots.unknown.push(cmd);
       throw new Error(`Befehl ohne Beispieldaten: ${cmd}`);

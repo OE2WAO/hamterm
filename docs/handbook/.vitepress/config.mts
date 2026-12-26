@@ -8,6 +8,20 @@ const label = (lang: Lang, key: string) => resolveLabels(`[[${key}]]`, lang, "co
 function sidebar(lang: Lang) {
   const de = lang === "de";
   const page = (text: string, link: string) => ({ text, link: `/${lang}/${link}` });
+  // Englisch folgt nach Abnahme der deutschen Texte.
+  const terminal = [
+    {
+      text: label(lang, "nav_terminal"),
+      items: [
+        page(de ? "Überblick" : "Overview", "terminal/"),
+        page(de ? "Verbindungen" : "Connections", "terminal/connections"),
+        page(label(lang, "set_incoming"), "terminal/incoming"),
+        page(de ? "Texte und Fernsteuerbefehle" : "Texts and remote commands", "terminal/texts"),
+        page(de ? "Dateien übertragen" : "Transferring files", "terminal/files"),
+        page(label(lang, "adv_hamterm"), "terminal/hamterm-mode"),
+      ],
+    },
+  ];
   return [
     {
       text: de ? "Erste Schritte" : "Getting started",
@@ -33,6 +47,7 @@ function sidebar(lang: Lang) {
         page(de ? "Fehlersuche" : "Troubleshooting", "ports/troubleshooting"),
       ],
     },
+    ...(de ? terminal : []),
   ];
 }
 
