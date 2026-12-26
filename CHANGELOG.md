@@ -2,7 +2,7 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
-## Noch nicht veröffentlicht
+## [0.9.7] – 2026-12-26
 
 ### Neu
 - **PTT über CM108-Soundkarten:** Bei der Port-Art Soundkarte gibt es die PTT-Art „CM108/CM119 (GPIO)“ für USB-Soundkarten, die den Sender über einen GPIO-Pin tasten (C-Media CM108, CM119, SSS1621/1623, AIOC), mit Auswahl des Geräts und des Pins (meist GPIO 3). Unter Linux bringt das Paket die nötige udev-Regel mit; danach den USB-Stecker einmal neu stecken.
