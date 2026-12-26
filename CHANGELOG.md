@@ -8,6 +8,15 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Externes Modem (ARDOP):** Neue Port-Art unter PORTS für Verbindungen über das Soundkarten-Modem ARDOP (ardopcf), das hamterm über das Netzwerk steuert und auf Wunsch selbst startet; Terminal, Mail über Funk und Dateiübertragung laufen darüber wie bei Packet Radio. Die PTT schaltet das Modem selbst oder hamterm (RTS, DTR, CI-V, CM108); eingehende Verbindungen nimmt hamterm nur an, wenn man es beim Port einschaltet. Ein neu eingetragenes Modemprogramm startet hamterm erst nach einer Rückfrage in einem eigenen Fenster. Noch nicht mit echtem Modem und Funkgerät erprobt.
 - **Externes Modem (VARA HF und VARA FM):** Unter PORTS → „Externes Modem“ gibt es die Modemtypen VARA HF (Bandbreite 500, 2300 oder 2750 Hz) und VARA FM; VARA ist eine Software von EA5HVK und braucht für die volle Geschwindigkeit eine Lizenz. Unter Linux lässt sich VARA über wine starten. Noch nicht mit echtem Modem und Funkgerät erprobt.
 
+### Geändert
+- **Sende-Zeichensatz:** Der Eintrag „Windows-1252“ trägt nicht mehr den Zusatz „(Standard)“; neue Ports beginnen mit UTF-8.
+- **Neue Verbindung:** Der Hinweis zum Pfad verwendet Beispielrufzeichen.
+
+### Behoben
+- **AXUDP:** Das Port-Formular lehnt IPv6-Adressen jetzt mit einer klaren Meldung ab; AXUDP kann nur IPv4, der Port ließ sich damit nicht öffnen.
+- **Soundkarte, PTT über CM108:** Wird nur der GPIO-Pin geändert, warnt hamterm jetzt auch vor dem Trennen offener Verbindungen.
+- **Port-Formular:** Bei Keep-Alive, G3RUH-Scrambler und „Eingehende Verbindungen annehmen“ klebte der Hilfstext an der Beschriftung.
+
 ## [0.9.7] – 2026-12-26
 
 ### Neu

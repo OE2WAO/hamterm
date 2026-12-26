@@ -407,7 +407,7 @@ describe("NewConnectionDialog", () => {
     const app = mount(NewConnectionDialog, { target });
     await tick();
     expect((target.querySelector("#nc-call") as HTMLInputElement).placeholder).toBe("z. B. OE2XZR-8");
-    expect((target.querySelector("#nc-via") as HTMLInputElement).placeholder).toBe("V DB0ABC, OE2XGR");
+    expect((target.querySelector("#nc-via") as HTMLInputElement).placeholder).toBe("V OE0BBB, OE0XBB");
     expect(target.querySelector("[data-nc-path-hint]")?.textContent).toContain("V vor einem Rufzeichen = Digipeater");
     unmount(app);
   });
@@ -596,7 +596,7 @@ describe("NewConnectionDialog: externes Modem", () => {
 
   it("gespeicherter Knotenpfad bleibt auf dem Modemport und wird übergeben", async () => {
     const { target, app } = await oeffne("OE3XNR");
-    expect(q<HTMLInputElement>(target, "#nc-via").placeholder).toBe("V DB0ABC, OE2XGR");
+    expect(q<HTMLInputElement>(target, "#nc-via").placeholder).toBe("V OE0BBB, OE0XBB");
     await portWahl(target, "2");
     const via = q<HTMLInputElement>(target, "#nc-via");
     expect(via.value).toBe("OE3XNR");
