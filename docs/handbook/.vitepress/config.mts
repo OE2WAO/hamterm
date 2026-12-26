@@ -49,11 +49,10 @@ function sidebar(lang: Lang) {
       ],
     },
   ];
-  // Englisch folgt nach Abnahme der deutschen Seiten.
   const contacts = [
     {
-      text: "Kontakte und Logbuch",
-      items: [page("Kontakte", "contacts/"), page("Automatisch anmelden", "contacts/login"), page("Logbuch", "contacts/log")],
+      text: de ? "Kontakte und Logbuch" : "Contacts and log",
+      items: [page(label(lang, "nav_stations"), "contacts/"), page(de ? "Automatisch anmelden" : "Logging in automatically", "contacts/login"), page(label(lang, "nav_log"), "contacts/log")],
     },
   ];
   return [
@@ -84,7 +83,7 @@ function sidebar(lang: Lang) {
     ...terminal,
     ...monitor,
     ...mailAndAprs,
-    ...(de ? contacts : []),
+    ...contacts,
   ];
 }
 
