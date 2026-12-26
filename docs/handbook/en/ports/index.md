@@ -16,6 +16,7 @@ You find this page under **[[nav_settings]] › [[set_station]] › [[set_ports]
 | Another TNC on USB or Bluetooth | [[po_kind_kiss_serial]] | [Serial KISS](./kiss-serial) |
 | Radio with USB audio or a USB sound card, no TNC | [[po_kind_soundcard]] | [Sound card](./soundcard) |
 | A working sound card port that should handle a second mode | [[po_kind_soundcard_modem]] | [Modes and additional modems](./modems) |
+| ARDOP or VARA on the computer | [[po_kind_ext_modem]] | [External modem](./external-modem) |
 
 Not sure? With a radio and a USB cable, **sound card** is usually right. With a Kenwood that has a built-in TNC, use **serial KISS**.
 

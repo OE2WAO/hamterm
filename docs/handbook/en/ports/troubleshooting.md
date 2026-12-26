@@ -140,6 +140,14 @@ These messages appear when you save. The port is only saved once everything is c
 | [[po_md_err_dup]] | Choose a different mode or speed. |
 | [[po_md_err_base_used]] | First change or delete the additional modem. |
 
+### External modem
+
+| Message | Remedy |
+|---|---|
+| [[po_em_err_port]] | ARDOP 8515, VARA 8300. |
+| [[po_em_err_attempts]] | Default: 5 |
+| [[po_em_err_dup]] | Each modem belongs to exactly one port. For a second modem, choose a command port at least 2 higher. |
+
 ## None of this helps?
 
 Report the problem on [GitHub](https://github.com/OE2WAO/hamterm/issues), in English or German. Please include the connection type, radio, operating system and the exact text of the message.

@@ -1,6 +1,6 @@
 # PTT: switching on the transmitter
 
-With a [sound card port](./soundcard), hamterm has to tell the radio when to transmit. You set this under **[[po_sc_ptt]]**.
+With a [sound card port](./soundcard), hamterm has to tell the radio when to transmit. You set this under **[[po_sc_ptt]]**. For an [external modem](./external-modem#ptt), this page only applies if hamterm should switch the transmitter.
 
 ::: danger Switch on the transmit timeout
 Enable the transmit timeout (TOT) on the radio, for example one minute. It ends the transmission even if the computer, cable or program fails.

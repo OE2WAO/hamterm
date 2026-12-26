@@ -14,7 +14,7 @@ Diese Port-Art wurde bisher nur mit einem nachgebildeten Modem geprüft, nicht m
 | **VARA HF** | Kurzwelle | Windows, unter Linux mit wine | ohne Lizenz langsamer |
 | **VARA FM** | UKW über FM | Windows, unter Linux mit wine | ohne Lizenz langsamer |
 
-VARA stammt von EA5HVK, du bekommst es auf der [Seite des Entwicklers](https://rosmodem.wordpress.com/).
+VARA stammt von EA5HVK, du bekommst es auf der [Seite des Entwicklers](https://rosmodem.wordpress.com/). Die Weiterentwicklung von ardopcf ist laut Projektseite eingestellt, das Programm gibt es aber weiterhin.
 
 Beide Seiten einer Verbindung brauchen dasselbe Modem. ARDOP und VARA verstehen weder einander noch gewöhnliches Packet Radio.
 
