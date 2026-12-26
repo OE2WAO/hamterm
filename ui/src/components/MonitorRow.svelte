@@ -3,6 +3,9 @@
   import { detail, hexOf, kindLabel, kindTitle } from "../lib/monitorFilter";
   import { t } from "../lib/i18n";
   import { timeOf, tncHead } from "../lib/monitorFormat";
+  import { aprsTrackPick } from "../lib/aprs";
+  import { view } from "../lib/stores";
+  import Icon from "./Icon.svelte";
 
   let {
     entry,
@@ -39,6 +42,12 @@
     return (debug ? l.slice(1) : l).join("\n");
   });
   let via = $derived(s ? s.via.map(([c, used]) => c + (used ? "*" : "")).join(",") : "");
+
+  /** Immer ein neues Objekt, damit die Karte auch beim zweiten Klick zentriert. */
+  function zurKarte(p: { key: string; ms: number }): void {
+    aprsTrackPick.set({ key: p.key, ms: p.ms });
+    view.set("aprs");
+  }
 </script>
 
 {#snippet extra()}
@@ -51,10 +60,22 @@
 {#if showHex && !debug && entry.raw.length}<div class="hex">{hexOf(entry.raw)}</div>{/if}
 {/snippet}
 
+<!-- Nur das Symbol ist klickbar: Text der Zeile lässt sich weiter markieren und kopieren. -->
+{#snippet karte()}
+{#if entry.aprs}<button
+    type="button"
+    class="mon-map"
+    data-action="aprs-map"
+    title={$t("mo_aprs_on_map")}
+    aria-label={$t("mo_aprs_on_map")}
+    onclick={() => zurKarte(entry.aprs!)}><Icon name="map" small /></button
+  >{/if}
+{/snippet}
+
 {#if format === "tnc"}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="fr tnc" class:dbg={debug} oncontextmenu={oncontext}>
-    <div class="tnc-head" class:tx={entry.dir === "Tx"} class:rx={entry.dir === "Rx"}>{tncKopf}</div>
+    <div class="tnc-head" class:tx={entry.dir === "Tx"} class:rx={entry.dir === "Rx"}>{tncKopf}{@render karte()}</div>
     {#if tncText}<div class="tnc-txt">{tncText}</div>{/if}
     {@render extra()}
   </div>
@@ -83,6 +104,7 @@
     >
   {/if}
   <span class="c-txt">{entry.text}</span>
+  {@render karte()}
   {#if showDetails && !debug}<span class="c-det">{s ? detail(s) : ""}</span>{/if}
   {@render extra()}
 </div>

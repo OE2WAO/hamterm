@@ -212,6 +212,7 @@
   "mon_time": "Time",
   "mon_plain": "Plain text (unpacked)",
   "mon_plain_missing": "packed – plain text readable from the next reload (history missing)",
+  "mo_aprs_on_map": "Show on the APRS map",
   "mon_hex": "Hex",
   "mon_details": "Details",
   "mon_info": "Info",

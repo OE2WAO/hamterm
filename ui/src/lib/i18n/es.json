@@ -212,6 +212,7 @@
   "mon_time": "Hora",
   "mon_plain": "Texto plano (descomprimido)",
   "mon_plain_missing": "comprimido: texto plano legible a partir de la próxima recarga (falta el historial)",
+  "mo_aprs_on_map": "Mostrar en el mapa APRS",
   "mon_hex": "Hex",
   "mon_details": "Detalles",
   "mon_info": "Info",

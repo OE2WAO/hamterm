@@ -13,10 +13,11 @@ vi.mock("../lib/api", () => ({
 import Monitor from "./Monitor.svelte";
 import { saveSettings, traceStart } from "../lib/api";
 import { monitorTab, traces } from "../lib/trace";
+import { aprsTrackPick } from "../lib/aprs";
 import { setLang } from "../lib/i18n";
 import { copyText, type FormatOpts } from "../lib/monitorFormat";
 import type { MonitorEntry } from "../lib/api";
-import { applyEvent, capturing, monitorEntries, monitorFrozen, notice, settings } from "../lib/stores";
+import { applyEvent, capturing, monitorEntries, monitorFrozen, notice, settings, view } from "../lib/stores";
 
 const frame = (text: string) =>
   applyEvent({ type: "Monitor", time_ms: 1, port: 1, dir: "Rx", summary: null, text, raw: [] });
@@ -44,6 +45,33 @@ describe("Monitor", () => {
     });
     document.body.innerHTML = "";
     ziel = document.body.appendChild(document.createElement("div"));
+  });
+
+  it.each(["hamterm", "tnc"] as const)("APRS-Position (%s): nur diese Zeile zeigt per Symbol auf die Karte", (format) => {
+    settings.update((s) => ({ ...s!, monitor: { ...s!.monitor, format } }));
+    view.set("monitor");
+    aprsTrackPick.set(null);
+    const c = mount(Monitor, { target: ziel, props: { mode: "full" } });
+    frame("ohne Position");
+    applyEvent({ type: "Monitor", time_ms: 2, port: 1, dir: "Rx", summary: null, text: "mit Position", raw: [], aprs: { key: "N0CALL-9", ms: 42 } });
+    flushSync();
+    const zeilen = [...ziel.querySelectorAll(".fr")];
+    expect(zeilen[0]!.querySelector('[data-action="aprs-map"]')).toBeNull();
+    // Klick auf die Zeile selbst (z. B. beim Markieren von Text) wechselt nicht.
+    (zeilen[1] as HTMLElement).click();
+    expect(get(view)).toBe("monitor");
+    const knopf = zeilen[1]!.querySelector('[data-action="aprs-map"]') as HTMLButtonElement;
+    expect(knopf.tagName).toBe("BUTTON");
+    expect(knopf.title).toBe("Auf der APRS-Karte zeigen");
+    expect(knopf.getAttribute("aria-label")).toBe("Auf der APRS-Karte zeigen");
+    knopf.click();
+    expect(get(view)).toBe("aprs");
+    const erste = get(aprsTrackPick);
+    expect(erste).toEqual({ key: "N0CALL-9", ms: 42 });
+    // Erneuter Klick: neues Objekt, damit die Karte wieder zentriert.
+    knopf.click();
+    expect(get(aprsTrackPick)).not.toBe(erste);
+    unmount(c);
   });
 
   it("Bild auf/ab blättert die Liste seitenweise", async () => {

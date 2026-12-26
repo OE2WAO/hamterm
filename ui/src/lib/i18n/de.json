@@ -212,6 +212,7 @@
   "mon_time": "Zeit",
   "mon_plain": "Klartext (entpackt)",
   "mon_plain_missing": "gepackt – Klartext ab dem nächsten Neuvorladen lesbar (Verlauf fehlt)",
+  "mo_aprs_on_map": "Auf der APRS-Karte zeigen",
   "mon_hex": "Hex",
   "mon_details": "Details",
   "mon_info": "Info",
