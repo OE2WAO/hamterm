@@ -4,9 +4,9 @@ import { pages, read } from "./pages.mjs";
 
 const LANGS = ["de", "en"];
 // Nicht veröffentlichte oder nur geplante Funktionen und private Angaben.
-const FORBIDDEN = /winlink|ardop|\bvara\b|agwpe|flexnet|192\.168\.|office@/i;
+const FORBIDDEN = /winlink|agwpe|flexnet|192\.168\.|office@/i;
 // Beispielrufzeichen nur aus dem nicht vergebenen Block OE0.
-const FOREIGN_CALL = /\b(?!OE0(?:AAA|BBB|XBB)\b|OE2WAO\b|G3RUH\b)[A-Z]{1,2}\d[A-Z]{2,3}\b/;
+const FOREIGN_CALL = /\b(?!OE0(?:AAA|BBB|XBB)\b|OE2WAO\b|G3RUH\b|EA5HVK\b)[A-Z]{1,2}\d[A-Z]{2,3}\b/;
 
 test("jede Seite gibt es in allen Sprachen", () => {
   assert.deepEqual(pages("en"), pages("de"));

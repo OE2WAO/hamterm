@@ -28,6 +28,7 @@ function sidebar(lang: Lang) {
         page(de ? "Soundkarte" : "Sound card", "ports/soundcard"),
         page("PTT", "ports/ptt"),
         page(de ? "Verfahren und weitere Modems" : "Modes and additional modems", "ports/modems"),
+        page(de ? "Externes Modem (ARDOP, VARA)" : "External modem (ARDOP, VARA)", "ports/external-modem"),
         page(de ? "Parameter" : "Parameters", "ports/parameters"),
         page(de ? "Fehlersuche" : "Troubleshooting", "ports/troubleshooting"),
       ],

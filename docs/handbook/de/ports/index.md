@@ -16,6 +16,7 @@ Du findest die Seite unter **[[nav_settings]] › [[set_station]] › [[set_port
 | Einen anderen TNC an USB oder Bluetooth | [[po_kind_kiss_serial]] | [KISS seriell](./kiss-serial) |
 | Funkgerät mit USB-Ton oder USB-Soundkarte, kein TNC | [[po_kind_soundcard]] | [Soundkarte](./soundcard) |
 | Einen fertigen Soundkarten-Port, der ein zweites Verfahren können soll | [[po_kind_soundcard_modem]] | [Verfahren und weitere Modems](./modems) |
+| ARDOP oder VARA auf dem Rechner | [[po_kind_ext_modem]] | [Externes Modem](./external-modem) |
 
 Du bist unsicher? Mit Funkgerät und USB-Kabel ist meist die **Soundkarte** richtig, mit einem Kenwood mit eingebautem TNC die Anbindung **KISS seriell**.
 

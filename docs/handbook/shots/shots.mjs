@@ -61,6 +61,8 @@ export const SHOTS = [
   },
   form("form-axudp", "axudp", "HAMNET", { "p-host": "44.143.40.90", "p-port": "10094", "p-lport": "10094" }),
   form("form-kiss-tcp", "kiss_tcp", "Direwolf"),
+  form("form-ardop", "external_modem", "ARDOP 80 m", { "p-em-program": "C:\\ardop\\ardopcf.exe", "p-em-args": "{port} 1 1" }),
+  form("form-vara", "external_modem", "VARA HF", { "p-em-modem": "vara_hf" }),
   form("form-kiss-serial", "kiss_serial", "TNC", { "p-device": "COM5" }),
   form("form-kenwood", "kiss_serial", "TH-D75", { "p-device": "COM5", "p-init": "kenwood_tn" }),
   form("form-soundcard", "soundcard", "IC-705", {

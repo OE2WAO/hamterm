@@ -7,7 +7,6 @@ import { pages, read } from "./pages.mjs";
 
 const EXCLUDED = [
   /^po_later/, // geplant, wird nicht beschrieben
-  /^po_em_|ext_modem/, // noch in keinem Release
   /_ph$/, // Platzhalter in leeren Feldern
   /^po_tag_|^po_target/, // Kurztexte der Portliste, im Bild zu sehen
   /^po_desc$|^po_none$/, // Einleitung und leere Liste

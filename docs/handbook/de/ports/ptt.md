@@ -1,6 +1,6 @@
 # PTT: den Sender einschalten
 
-Bei einem [Soundkarten-Port](./soundcard) muss hamterm dem Funkgerät sagen, wann es senden soll. Das stellst du bei **[[po_sc_ptt]]** ein.
+Bei einem [Soundkarten-Port](./soundcard) muss hamterm dem Funkgerät sagen, wann es senden soll. Das stellst du bei **[[po_sc_ptt]]** ein. Bei einem [externen Modem](./external-modem#ptt) gilt diese Seite nur, wenn hamterm den Sender schalten soll.
 
 ::: danger Sendezeitbegrenzer einschalten
 Schalte am Funkgerät den Sendezeitbegrenzer (TOT) ein, zum Beispiel auf eine Minute. Er beendet das Senden auch dann, wenn Rechner, Kabel oder Programm ausfallen.

@@ -140,6 +140,14 @@ Diese Meldungen erscheinen beim Speichern. Der Port wird erst gespeichert, wenn 
 | [[po_md_err_dup]] | Ein anderes Verfahren oder eine andere Geschwindigkeit wählen. |
 | [[po_md_err_base_used]] | Zuerst das weitere Modem ändern oder löschen. |
 
+### Externes Modem
+
+| Meldung | Abhilfe |
+|---|---|
+| [[po_em_err_port]] | ARDOP 8515, VARA 8300. |
+| [[po_em_err_attempts]] | Vorgabe: 5 |
+| [[po_em_err_dup]] | Jedes Modem gehört zu genau einem Port. Für ein zweites Modem wähle einen um mindestens 2 höheren Befehlsport. |
+
 ## Nichts davon hilft?
 
 Melde das Problem auf [GitHub](https://github.com/OE2WAO/hamterm/issues), auf Deutsch oder Englisch. Nenne dabei Anbindung, Funkgerät, Betriebssystem und den genauen Text der Meldung.

@@ -47,7 +47,7 @@ try {
         const foreign = await page.evaluate(() => {
           const fields = [...document.querySelectorAll("input,textarea")].flatMap((f) => [f.value, f.placeholder]);
           const text = [document.body.innerText, ...fields].join("\n");
-          return [...new Set(text.match(/\b(?!OE0(?:AAA|BBB|XBB)\b|G3RUH\b)[A-Z]{1,2}\d[A-Z]{2,3}\b/g) ?? [])];
+          return [...new Set(text.match(/\b(?!OE0(?:AAA|BBB|XBB)\b|G3RUH\b|EA5HVK\b)[A-Z]{1,2}\d[A-Z]{2,3}\b/g) ?? [])];
         });
         if (foreign.length) throw new Error(`fremde Rufzeichen im Bild: ${foreign.join(", ")}`);
         const path = join(HERE, `../public/shots/${lang}/${shot.name}.png`);
