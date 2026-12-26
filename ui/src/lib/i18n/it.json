@@ -1698,7 +1698,7 @@
   "aprs_keys_title": "Scorciatoie della mappa",
   "aprs_keys_more": "Una prima selezione da aprsmap; seguiranno altre scorciatoie.",
   "aprs_key_w": "Solo stazioni meteo, di nuovo: mappa temperature, di nuovo: off",
-  "aprs_key_esc": "Termina filtro (tutte le stazioni)",
+  "aprs_key_esc": "Annulla il punto di traccia scelto, termina filtro (tutte le stazioni)",
   "aprs_key_0": "Mostra tutte le stazioni",
   "aprs_key_dot": "Zoom sulla traccia della stazione selezionata, solo questa",
   "aprs_key_step": "Un frame della traccia indietro / avanti (punto evidenziato)",

@@ -1698,7 +1698,7 @@
   "aprs_keys_title": "Raccourcis de la carte",
   "aprs_keys_more": "Une première sélection d'aprsmap ; d'autres raccourcis suivront.",
   "aprs_key_w": "Stations météo seulement, encore : carte des températures, encore : désactivé",
-  "aprs_key_esc": "Terminer le filtre (toutes les stations)",
+  "aprs_key_esc": "Désélectionner le point de trace, terminer le filtre (toutes les stations)",
   "aprs_key_0": "Afficher toutes les stations",
   "aprs_key_dot": "Zoomer sur la trace de la station sélectionnée, n'afficher qu'elle",
   "aprs_key_step": "Trame précédente / suivante de la trace (point marqué)",

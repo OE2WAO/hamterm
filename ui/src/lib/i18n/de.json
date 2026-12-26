@@ -1698,7 +1698,7 @@
   "aprs_keys_title": "Tastenkürzel der Karte",
   "aprs_keys_more": "Eine erste Auswahl aus aprsmap; weitere Kürzel folgen.",
   "aprs_key_w": "Nur Wetterstationen, nochmals: Temperaturkarte, nochmals: aus",
-  "aprs_key_esc": "Filter beenden (alle Stationen)",
+  "aprs_key_esc": "Gewählten Spurpunkt aufheben, Filter beenden (alle Stationen)",
   "aprs_key_0": "Alle Stationen zeigen",
   "aprs_key_dot": "Auf die Spur der gewählten Station zoomen, nur sie zeigen",
   "aprs_key_step": "Einen Frame der Spur zurück / vor (Punkt markiert)",

@@ -37,6 +37,9 @@ export const aprsSelected = writable<string | null>(null);
 /**
  * Gewählter Spurpunkt (Station und Zeit). Wird er von außen gesetzt, wählt die Karte die
  * Station und zentriert auf den Punkt.
+ *
+ * Immer ein neues Objekt setzen: die Karte erkennt eine neue Auswahl an der Identität, ein
+ * erneut gesetztes altes Objekt zentriert nicht.
  */
 export const aprsTrackPick = writable<{ key: string; ms: number } | null>(null);
 /** Zuletzt von der Karte verarbeitete Auswahl; ein anderes Objekt kam von außen. */

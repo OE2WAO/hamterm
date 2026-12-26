@@ -1216,6 +1216,52 @@ describe("AprsView: Spurpunkte anklicken und durchgehen", () => {
     expect(get(aprsTrackPick)).toBeNull();
   });
 
+  it("von außen: ein Punkt vor dem Zeitfenster bleibt markiert; < bleibt, > zum ältesten gezeigten", async () => {
+    // Vorgabe: 390 min sichtbar; der erste Punkt ist älter.
+    const s = mitSpur("N0CALL-9");
+    const alt = { pos: { lat: 47.7, lon: 13 }, ms: jetzt - 500 * 60_000 };
+    applyStations({ stations: [{ ...s, track: [alt, ...s.track] }], removed: [] });
+    await warte();
+    aprsTrackPick.set({ key: "N0CALL-9", ms: alt.ms });
+    await warte();
+    expect(get(aprsSelected)).toBe("N0CALL-9");
+    expect(get(aprsTrackPick)?.ms).toBe(alt.ms);
+    expect(markiert().map((k) => k.pos)).toEqual([[47.7, 13]]);
+    await taste("<");
+    expect(get(aprsTrackPick)?.ms).toBe(alt.ms);
+    await taste(">");
+    expect(get(aprsTrackPick)?.ms).toBe(ms(0));
+    // Der Punkt verschwindet aus der Spur: Auswahl endet.
+    aprsTrackPick.set({ key: "N0CALL-9", ms: alt.ms });
+    await warte();
+    applyStations({ stations: [s], removed: [] });
+    await warte();
+    expect(get(aprsTrackPick)).toBeNull();
+    expect(markiert()).toHaveLength(0);
+  });
+
+  it("von einem ausgeblendeten Punkt gehen < und > zum nächsten gezeigten", async () => {
+    await waehle();
+    for (const [key, ziel3] of [["<", ms(1)], [">", ms(3)]] as const) {
+      aprsTrackPick.set({ key: "N0CALL-9", ms: ms(2) });
+      await warte();
+      expect(get(aprsTrackPick)?.ms).toBe(ms(2));
+      expect(markiert().map((k) => k.pos[0])).toEqual([47.805]);
+      await taste(key);
+      expect(get(aprsTrackPick)?.ms).toBe(ziel3);
+    }
+  });
+
+  it("neu geholte Frames rollen die gewählte Zeile wieder ins Bild", async () => {
+    await waehle();
+    await taste("<");
+    bilder.mockClear();
+    const s = mitSpur("N0CALL-9");
+    applyStations({ stations: [{ ...s, last_ms: s.last_ms + 1000 }], removed: [] });
+    await warte();
+    expect(bilder).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
   it("Fehler beim Holen der Frames: die Rohframes bleiben stehen", async () => {
     vi.mocked(aprsTrackFrames).mockRejectedValue("kaputt");
     await waehle();

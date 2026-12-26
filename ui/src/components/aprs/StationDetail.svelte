@@ -42,12 +42,11 @@
   /** Neueste zuerst; `null` = Rohpakete wie ohne Auswahl (auch solange geladen wird). */
   let lines = $derived(pickMs !== null && frames && frames.key === station?.key && frames.list.length ? [...frames.list].reverse() : null);
 
-  // Gewählte Zeile ins Bild rollen: bei anderer Auswahl und wenn die Liste erscheint.
+  // Gewählte Zeile ins Bild rollen: bei anderer Auswahl und nach jedem Holen der Frames.
   let box: HTMLDivElement | undefined = $state();
-  let listShown = $derived(lines !== null);
   $effect(() => {
     void pickMs;
-    if (!listShown) return;
+    if (!lines) return;
     box?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
   });
 

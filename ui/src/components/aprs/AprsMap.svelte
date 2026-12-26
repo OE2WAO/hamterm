@@ -690,22 +690,29 @@
     const tr = st ? shownTrack(st) : [];
     if (!tr.length) return false;
     const cur = $aprsTrackPick;
-    const i = cur?.key === key ? tr.findIndex((p) => p.ms === cur.ms) : -1;
-    const n = i < 0 ? tr.length - 1 : Math.max(0, Math.min(tr.length - 1, i + d));
-    pickPoint(key, tr[n]!.ms);
+    if (cur?.key !== key) {
+      pickPoint(key, tr[tr.length - 1]!.ms);
+      return true;
+    }
+    const i = tr.findIndex((p) => p.ms === cur.ms);
+    // Gewählter Punkt außerhalb der angezeigten Spur: zum nächsten gezeigten davor bzw. danach.
+    const p =
+      i >= 0
+        ? tr[Math.max(0, Math.min(tr.length - 1, i + d))]
+        : d < 0
+          ? tr.findLast((x) => x.ms < cur.ms)
+          : tr.find((x) => x.ms > cur.ms);
+    if (p) pickPoint(key, p.ms);
     return true;
   }
 
-  // Von außen gesetzte Auswahl übernehmen; Auswahl beenden bei anderer Station oder wenn der
-  // Punkt nicht mehr in der angezeigten Spur liegt.
+  // Von außen gesetzte Auswahl übernehmen; Auswahl beenden bei anderer Station oder wenn es den
+  // Punkt nicht mehr gibt. Außerhalb von Zeitfenster oder Spurfilter bleibt sie bestehen.
   $effect(() => {
     mapReady;
     const p = $aprsTrackPick;
     const sel = selected;
     const list = stations;
-    const tf = trackFilter;
-    const t0 = now;
-    const lk = look;
     if (!p || !map) return;
     untrack(() => {
       const st = list.find((x) => x.key === p.key);
@@ -726,7 +733,7 @@
         aprsTrackPick.set(null);
         return;
       }
-      if (!st || !trackWindow(visTrack(st, tf).points, t0, lk).some((x) => x.ms === p.ms)) aprsTrackPick.set(null);
+      if (!st?.track.some((x) => x.ms === p.ms)) aprsTrackPick.set(null);
     });
   });
 

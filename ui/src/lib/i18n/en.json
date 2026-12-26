@@ -1698,7 +1698,7 @@
   "aprs_keys_title": "Map shortcuts",
   "aprs_keys_more": "A first selection from aprsmap; more shortcuts will follow.",
   "aprs_key_w": "Weather stations only, again: temperature map, again: off",
-  "aprs_key_esc": "End filter (all stations)",
+  "aprs_key_esc": "Clear picked track point, end filter (all stations)",
   "aprs_key_0": "Show all stations",
   "aprs_key_dot": "Zoom to the selected station’s track, show only it",
   "aprs_key_step": "One track frame older / newer (point is marked)",

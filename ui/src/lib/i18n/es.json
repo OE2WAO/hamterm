@@ -1698,7 +1698,7 @@
   "aprs_keys_title": "Atajos del mapa",
   "aprs_keys_more": "Una primera selección de aprsmap; seguirán más atajos.",
   "aprs_key_w": "Solo estaciones meteorológicas; otra vez: mapa de temperatura; otra vez: desactivado",
-  "aprs_key_esc": "Terminar el filtro (todas las estaciones)",
+  "aprs_key_esc": "Quitar el punto de traza elegido, terminar el filtro (todas las estaciones)",
   "aprs_key_0": "Mostrar todas las estaciones",
   "aprs_key_dot": "Hacer zoom a la traza de la estación elegida y mostrar solo esa",
   "aprs_key_step": "Un frame de la traza atrás / adelante (punto marcado)",
