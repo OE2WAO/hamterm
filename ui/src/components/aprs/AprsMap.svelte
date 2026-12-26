@@ -455,6 +455,27 @@
     return f;
   }
 
+  /** Umschließendes Rechteck je Spur; die Punktzahl erkennt ein verschobenes Zeitfenster. */
+  const boxes = new WeakMap<AprsStation["track"], { n: number; north: number; south: number; east: number; west: number }>();
+
+  /** Rechteck der angezeigten Spur (ab zwei Punkten, sonst gibt es keine Linie). */
+  function trackBox(points: AprsStation["track"], nowMs: number, lk: MapLook) {
+    const tr = trackWindow(points, nowMs, lk);
+    if (tr.length < 2) return null;
+    let box = boxes.get(points);
+    if (box?.n !== tr.length) {
+      box = { n: tr.length, north: -90, south: 90, east: -180, west: 180 };
+      for (const { pos } of tr) {
+        box.north = Math.max(box.north, pos.lat);
+        box.south = Math.min(box.south, pos.lat);
+        box.east = Math.max(box.east, pos.lon);
+        box.west = Math.min(box.west, pos.lon);
+      }
+      boxes.set(points, box);
+    }
+    return box;
+  }
+
   /** Spur, wie sie auf der Karte steht: Spurfilter und Zeitfenster der Ansicht. */
   function shownTrack(s: AprsStation): AprsStation["track"] {
     return trackWindow(visTrack(s, trackFilter).points, now, look);
@@ -487,7 +508,7 @@
     viewTick;
     const age = showAge;
     if (!m) return;
-    // Nur Stationen im Ausschnitt (mit Rand) zeichnen: bei über tausend Stationen über NET
+    // Nur Stationen zeichnen, deren Standort oder Spur im Ausschnitt (mit Rand) liegt: bei über tausend Stationen über NET
     // spart das auf langsamen Rechnern den größten Teil der Arbeit.
     const b = m.getBounds();
     const padLat = (b.getNorth() - b.getSouth()) * 0.25;
@@ -506,7 +527,11 @@
         if (wx && !hasWeather(s.weather)) continue;
       }
       const istSel = s.key === sel;
-      if (!istSel && (s.pos.lat > north || s.pos.lat < south || s.pos.lon > east || s.pos.lon < west)) continue;
+      if (!istSel && (s.pos.lat > north || s.pos.lat < south || s.pos.lon > east || s.pos.lon < west)) {
+        // Standort außerhalb: trotzdem zeichnen, wenn die Spur durch den Ausschnitt laufen kann.
+        const box = tracks ? trackBox(visTrack(s, tf).points, t0, lk) : null;
+        if (!box || box.south > north || box.north < south || box.west > east || box.east < west) continue;
+      }
       // Ausblenden nach Alter; die gewählte Station und die Beteiligten ihrer Funkwege bleiben sichtbar.
       const fade = istSel || rfNames.has(s.key) ? Math.max(fadeLevel(t0 - s.last_ms, lk), 0.23) : fadeLevel(t0 - s.last_ms, lk);
       if (fade === 0) continue;

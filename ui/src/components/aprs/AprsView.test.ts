@@ -612,6 +612,40 @@ describe("AprsView", () => {
     unmount(c);
   });
 
+  it("Spur, die durch den Ausschnitt läuft, wird auch bei Standort außerhalb gezeichnet", async () => {
+    view.set("aprs");
+    const e = einstellungen();
+    e.map!.track_filter = false;
+    loadSettings(e);
+    const c = mount(AprsView, { target: ziel });
+    onTestFinished(() => void unmount(c));
+    vi.mocked(L.polyline).mockClear();
+    const jetzt = Date.now();
+    const mit = (key: string, lats: number[]) => ({
+      ...station(key, jetzt, lats[lats.length - 1]!),
+      track: lats.map((lat, i) => ({ pos: { lat, lon: 13 }, ms: jetzt - (lats.length - i) * 60_000 })),
+    });
+    // Ausschnitt mit Rand: Breite 36 bis 60.
+    applyStations({
+      stations: [
+        mit("OE2AAA-9", [47.8, 47.9, 10]),
+        // Beide Punkte außerhalb, die Linie dazwischen quert den Ausschnitt.
+        mit("OE2BBB-9", [70, 20]),
+        mit("ZS6FERN-9", [-26, -27]),
+      ],
+      removed: [],
+    });
+    flushSync();
+    await tick();
+    const linien = vi
+      .mocked(L.polyline)
+      .mock.calls.filter((a) => (a[1] as { className?: string }).className === "aprs-track")
+      .map((a) => (a[0] as number[][]).map((x) => x[0]));
+    expect(linien).toContainEqual([47.8, 47.9, 10]);
+    expect(linien).toContainEqual([70, 20]);
+    expect(linien).toHaveLength(2);
+  });
+
   it("Spur wird kürzer: Punkte älter als voll sichtbar + ausblenden fallen weg", async () => {
     view.set("aprs");
     loadSettings(einstellungen());
