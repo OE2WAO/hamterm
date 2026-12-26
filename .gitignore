@@ -37,3 +37,7 @@ CLAUDE.local.md
 /.superpowers/
 /temp/
 /pcap/
+
+# Handbuch-Website (docs/handbook)
+docs/handbook/.vitepress/dist/
+docs/handbook/.vitepress/cache/

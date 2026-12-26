@@ -1,0 +1,94 @@
+import { defineConfig } from "vitepress";
+import { labelsPlugin, resolveLabels } from "./labels.mjs";
+
+type Lang = "de" | "en";
+const label = (lang: Lang, key: string) => resolveLabels(`[[${key}]]`, lang, "config.mts");
+
+/** Seitenleiste: je Sprache dieselben Seiten, Bezeichnungen des Programms, wo es welche gibt. */
+function sidebar(lang: Lang) {
+  const de = lang === "de";
+  const page = (text: string, link: string) => ({ text, link: `/${lang}/${link}` });
+  return [
+    {
+      text: de ? "Erste Schritte" : "Getting started",
+      items: [],
+    },
+    {
+      text: label(lang, "set_ports"),
+      items: [],
+    },
+  ];
+}
+
+const REPO = "https://github.com/OE2WAO/hamterm";
+
+function theme(lang: Lang) {
+  const de = lang === "de";
+  return {
+    nav: [{ text: "Download", link: `${REPO}/releases` }],
+    sidebar: sidebar(lang),
+    outline: { label: de ? "Auf dieser Seite" : "On this page", level: [2, 3] as [number, number] },
+    docFooter: { prev: de ? "Zurück" : "Previous", next: de ? "Weiter" : "Next" },
+    darkModeSwitchLabel: de ? "Darstellung" : "Appearance",
+    lightModeSwitchTitle: de ? "Helle Darstellung" : "Switch to light theme",
+    darkModeSwitchTitle: de ? "Dunkle Darstellung" : "Switch to dark theme",
+    sidebarMenuLabel: de ? "Inhalt" : "Contents",
+    returnToTopLabel: de ? "Nach oben" : "Return to top",
+    langMenuLabel: de ? "Sprache wechseln" : "Change language",
+    notFound: de
+      ? { title: "Seite nicht gefunden", quote: "Diese Seite gibt es im Handbuch nicht.", linkText: "Zur Startseite" }
+      : { title: "Page not found", quote: "This page does not exist in the handbook.", linkText: "To the start page" },
+    footer: { message: "GPL-3.0 · OE2WAO Mike" },
+  };
+}
+
+export default defineConfig({
+  title: "hamterm",
+  base: "/hamterm/",
+  srcExclude: ["tests/**", "shots/**", "README.md"],
+  // Schriften aus der Oberfläche liegen außerhalb des Handbuchs.
+  vite: { server: { fs: { allow: ["../.."] } } },
+  head: [["link", { rel: "icon", type: "image/png", href: "/hamterm/icon.png" }]],
+  markdown: { config: labelsPlugin },
+  locales: {
+    de: {
+      label: "Deutsch",
+      lang: "de",
+      description: "Handbuch zu hamterm, dem Kommunikationsterminal für den Amateurfunk",
+      themeConfig: theme("de"),
+    },
+    en: {
+      label: "English",
+      lang: "en",
+      description: "Handbook for hamterm, the communication terminal for amateur radio",
+      themeConfig: theme("en"),
+    },
+  },
+  themeConfig: {
+    logo: "/icon.png",
+    socialLinks: [{ icon: "github", link: REPO }],
+    search: {
+      provider: "local",
+      options: {
+        locales: {
+          de: {
+            translations: {
+              button: { buttonText: "Suchen", buttonAriaLabel: "Handbuch durchsuchen" },
+              modal: {
+                displayDetails: "Ausführliche Treffer",
+                resetButtonTitle: "Suche leeren",
+                backButtonTitle: "Suche schließen",
+                noResultsText: "Keine Treffer für",
+                footer: {
+                  selectText: "öffnen",
+                  navigateText: "wechseln",
+                  closeText: "schließen",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+});
