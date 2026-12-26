@@ -979,6 +979,7 @@
   "wl_password_hint": "Password of the Winlink account of {call}; it is stored in the system's password store.",
   "wl_check": "Check account",
   "wl_check_ok": "Login successful",
+  "wl_test_mode_hint": "Test mode: Telnet only, to the test server cms-z.winlink.org",
   "wl_telnet_title": "Connection: Telnet",
   "wl_host": "Winlink server host",
   "wl_host_hint": "Default: cms.winlink.org",

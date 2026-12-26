@@ -979,6 +979,7 @@
   "wl_password_hint": "Mot de passe du compte Winlink de {call} ; il est enregistré dans le coffre à mots de passe du système.",
   "wl_check": "Vérifier le compte",
   "wl_check_ok": "Identification réussie",
+  "wl_test_mode_hint": "Mode d’essai : Telnet uniquement vers le serveur de test cms-z.winlink.org",
   "wl_telnet_title": "Connexion : Telnet",
   "wl_host": "Hôte du serveur Winlink",
   "wl_host_hint": "Par défaut : cms.winlink.org",

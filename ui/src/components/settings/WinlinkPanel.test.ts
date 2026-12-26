@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, tick, unmount } from "svelte";
 
 vi.mock("../../lib/api", () => ({
@@ -12,6 +12,7 @@ vi.mock("../../lib/api", () => ({
 import WinlinkPanel from "./WinlinkPanel.svelte";
 import { saveSettings, winlinkAbort, winlinkCheck, winlinkHasPassword, winlinkSetPassword, type Settings } from "../../lib/api";
 import { setLang } from "../../lib/i18n";
+import { setWinlinkTestModeForTests } from "../../lib/winlink";
 import { mailAnchor, mailSettingsCall } from "../../lib/mail";
 import { loadSettings, settings } from "../../lib/stores";
 import { get } from "svelte/store";
@@ -435,6 +436,41 @@ describe("WinlinkPanel", () => {
       await warten();
       expect(q<HTMLButtonElement>("#wl-check").disabled).toBe(true);
       expect(q<HTMLButtonElement>("#wl-packet-check").disabled).toBe(true);
+    });
+  });
+
+  describe("Testbetrieb", () => {
+    beforeEach(() => setWinlinkTestModeForTests(true));
+    afterEach(() => setWinlinkTestModeForTests(null));
+    const stored = () => ({
+      enabled: true,
+      host: "eigen.example",
+      port: 9000,
+      prefer: "packet" as const,
+      packet: { enabled: true, port: 1, gateway: "OE2XZR-11", via: "", interval_min: 0 },
+    });
+
+    it("Telnet fest auf den Test-Server, kein Packet, keine Wegwahl, Hinweis", async () => {
+      loadSettings(basis(stored()));
+      einhaengen();
+      await warten();
+      expect(q("#wl-host").value).toBe("cms-z.winlink.org");
+      expect(q("#wl-host").disabled).toBe(true);
+      expect(q("#wl-port").value).toBe("8772");
+      expect(q("#wl-port").disabled).toBe(true);
+      expect(q("#wl-packet")).toBeNull();
+      expect(q("#wl-prefer")).toBeNull();
+      expect(ziel.textContent).toContain("Testbetrieb: nur Telnet zum Test-Server cms-z.winlink.org");
+    });
+
+    it("Speichern lässt gespeicherten Host, Port und Packet unverändert", async () => {
+      loadSettings(basis(stored()));
+      einhaengen();
+      await warten();
+      aendern(q("#wl-interval"), "30");
+      await warten();
+      const w = gespeichert().calls[0].winlink!;
+      expect([w.interval_min, w.host, w.port, w.prefer, w.packet.gateway]).toEqual([30, "eigen.example", 9000, "packet", "OE2XZR-11"]);
     });
   });
 });
