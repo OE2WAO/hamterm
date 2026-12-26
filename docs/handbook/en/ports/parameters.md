@@ -55,8 +55,6 @@ This field exists for KISS. [[po_radio_baud_hint]] It does **not** change the TN
 | [[cs_Windows1252]] | if accented letters appear as two wrong characters at the other station |
 | [[cs_Cp437]] | older mailboxes and DOS programs |
 
-Do not be confused by the label "[[cs_Windows1252]]": new ports start with UTF-8.
-
 ## [[po_advanced]] {#ax25}
 
 Expand the section at the end of the form. These values control how connections transfer data and make up for errors.

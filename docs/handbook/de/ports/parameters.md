@@ -55,8 +55,6 @@ Dieses Feld gibt es bei KISS. [[po_radio_baud_hint]] Es stellt den TNC **nicht**
 | [[cs_Windows1252]] | wenn Umlaute bei der Gegenstelle als zwei falsche Zeichen erscheinen |
 | [[cs_Cp437]] | ältere Mailboxen und DOS-Programme |
 
-Lass dich vom Zusatz bei „[[cs_Windows1252]]“ nicht irritieren: Neue Ports beginnen mit UTF-8.
-
 ## [[po_advanced]] {#ax25}
 
 Klappe den Abschnitt am Ende des Formulars auf. Diese Werte steuern, wie Verbindungen Daten übertragen und Fehler ausgleichen.

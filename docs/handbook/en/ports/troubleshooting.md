@@ -100,6 +100,7 @@ These messages appear when you save. The port is only saved once everything is c
 |---|---|
 | [[po_err_host]] | Enter the address of the remote station or of the computer running Direwolf. |
 | [[po_err_host_invalid]] | Enter only the address, without `http://` and without a port number. |
+| [[po_err_host_ipv4]] | IPv6 addresses only work with KISS over TCP and the external modem. |
 | [[po_err_remote]] | The sysop of the remote station tells you the value. |
 | [[po_err_local]] | If nothing was agreed, use the same value as for the target. |
 | [[po_err_dup_local]] | Choose a different local port or switch off the other port. |

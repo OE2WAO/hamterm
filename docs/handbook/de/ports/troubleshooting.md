@@ -100,6 +100,7 @@ Diese Meldungen erscheinen beim Speichern. Der Port wird erst gespeichert, wenn 
 |---|---|
 | [[po_err_host]] | Adresse der Gegenstelle bzw. des Rechners mit Direwolf eintragen. |
 | [[po_err_host_invalid]] | Nur die Adresse eintragen, ohne `http://` und ohne Portnummer. |
+| [[po_err_host_ipv4]] | IPv6-Adressen gehen nur bei KISS über TCP und beim externen Modem. |
 | [[po_err_remote]] | Den Wert nennt der Sysop der Gegenstelle. |
 | [[po_err_local]] | Ohne Absprache denselben Wert wie beim Ziel nehmen. |
 | [[po_err_dup_local]] | Einen anderen lokalen Port wählen oder den anderen Port ausschalten. |
