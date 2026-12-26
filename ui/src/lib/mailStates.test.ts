@@ -53,4 +53,11 @@ describe("Mail-Stand je Rufzeichen", () => {
     expect(winlinkTabLabel(st, 4, wtr)).toBe("Winlink · OE2XZR-11");
     expect(winlinkTabLabel(st, 5, wtr)).toBeNull();
   });
+
+  it("Winlink über Funkmodem: Tab mit dem Gateway des Funkmodems", () => {
+    const st = {
+      OE2WAO: { packet_session: 4, packet_gateway: "OE2XZR-11", modem_gateway: "OE0RMS", routes: { modem: { state: "running" } } },
+    } as unknown as Record<string, WinlinkStatus>;
+    expect(winlinkTabLabel(st, 4, (k) => (k === "wl_tab" ? "Winlink · {gateway}" : k))).toBe("Winlink · OE0RMS");
+  });
 });

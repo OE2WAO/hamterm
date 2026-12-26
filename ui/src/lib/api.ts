@@ -424,9 +424,23 @@ export interface WinlinkSettings {
   prefer: WinlinkRoute;
   /** Weg über ein Packet-Gateway. */
   packet: WinlinkPacket;
+  /** Weg über ein Funkmodem (externer Modem-Port). */
+  modem: WinlinkModem;
 }
 
-export type WinlinkRoute = "telnet" | "packet";
+export type WinlinkRoute = "telnet" | "packet" | "modem";
+
+/** Abschnitt `[calls.winlink.modem]`: Winlink über ein Funkmodem (ARDOP, VARA). */
+export interface WinlinkModem {
+  /** „Funkmodem nutzen“. */
+  enabled: boolean;
+  /** Port-Kennung; 0 = keiner gewählt. */
+  port: number;
+  /** Gateway-Rufzeichen, SSID nicht nötig. */
+  gateway: string;
+  /** Abgleich-Intervall in Minuten; 0 = aus, sonst mindestens 10. */
+  interval_min: number;
+}
 
 /** Abschnitt `[calls.winlink.packet]`: Winlink über ein Packet-Gateway. */
 export interface WinlinkPacket {
@@ -1832,17 +1846,19 @@ export interface WinlinkStatus {
   counts: MailCounts;
   /** Warum zuletzt nicht abgeglichen wurde (kein Passwort, aus …). */
   note: string | null;
-  /** Nächster Abgleich nach Intervall (Telnet oder Packet, der frühere); `null` bei Intervall 0. */
+  /** Nächster Abgleich nach Intervall (der früheste aller Wege); `null` bei Intervall 0. */
   next_ms: number | null;
-  /** Weg-Knöpfe Telnet und Packet (wie `tcp`/`radio` der PR-Box). */
+  /** Weg-Knöpfe Telnet, Packet und Funkmodem (wie `tcp`/`radio` der PR-Box). */
   routes: WinlinkRoutes;
-  /** Sitzung des laufenden Abgleichs oder der Kontoprüfung über Packet (Tab wie beim PR-Box-Abruf über Funk). */
+  /** Sitzung des laufenden Abgleichs oder der Kontoprüfung über Funk (Tab wie beim PR-Box-Abruf über Funk). */
   packet_session: number | null;
   /** Gateway des Packet-Wegs (leer = nicht eingerichtet). */
   packet_gateway: string;
-  /** Der laufende Packet-Lauf ist „Konto prüfen“ (kein Abgleich). */
+  /** Gateway des Funkmodem-Wegs (leer = nicht eingerichtet). */
+  modem_gateway: string;
+  /** Der laufende Funk-Lauf ist „Konto prüfen“ (kein Abgleich). */
   checking: boolean;
-  /** Ergebnis der letzten Kontoprüfung über Packet (nur im Speicher). */
+  /** Ergebnis der letzten Kontoprüfung über Funk (nur im Speicher). */
   last_check: WinlinkCheckResult | null;
 }
 
@@ -1856,6 +1872,7 @@ export interface WinlinkCheckResult {
 export interface WinlinkRoutes {
   telnet: RouteStatus;
   packet: RouteStatus;
+  modem: RouteStatus;
 }
 
 /** Ereignis `mail`, nur Winlink-Stände. */
@@ -1872,7 +1889,7 @@ export const winlinkSyncNow = (call: string, route?: WinlinkRoute): Promise<void
 export const winlinkCheck = (call: string, route?: WinlinkRoute): Promise<void> =>
   invoke("winlink_check", route ? { call, route } : { call });
 
-/** Bricht den Winlink-Abgleich über Packet ab (Verbindung wird getrennt, Postausgang bleibt). */
+/** Bricht den Winlink-Abgleich über Funk ab (Verbindung wird getrennt, Postausgang bleibt). */
 export const winlinkAbort = (call: string): Promise<void> => invoke("winlink_abort", { call });
 
 /** Winlink-Passwort setzen; `null` oder leer entfernt es. */

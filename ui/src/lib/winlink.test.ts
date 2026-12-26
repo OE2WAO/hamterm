@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { splitWinlinkAddrs, winlinkAddressValid, winlinkAllowed, winlinkEnabled, winlinkGroupVisible, WINLINK_ATTACH_WARN, WINLINK_SUBJECT_MAX } from "./winlink";
-import { setWinlinkTestModeForTests, WINLINK_TEST_HOST, winlinkPacketAllowed, winlinkPacketOn, winlinkTestMode } from "./winlink";
+import { setWinlinkTestModeForTests, WINLINK_TEST_HOST, winlinkPacketAllowed, winlinkModemAllowed, winlinkModemGatewayValid, winlinkModemOn, winlinkPacketOn, winlinkTestMode } from "./winlink";
 
 describe("Winlink-Adressen (wie address::validate im Backend)", () => {
   it("gültig: Rufzeichen, …@winlink.org, Internet-Adresse, SMTP:-Präfix", () => {
@@ -88,5 +88,29 @@ describe("Winlink-Testbetrieb", () => {
     expect(winlinkPacketAllowed(s(true))).toBe(true);
     expect(winlinkPacketAllowed(s(false))).toBe(false);
     expect(winlinkPacketOn(s(true), "OE2WAO")).toBe(true);
+  });
+});
+
+describe("Winlink über Funkmodem", () => {
+  afterEach(() => setWinlinkTestModeForTests(null));
+  const s = (on: boolean, modem = true) =>
+    ({ advanced: { emergency: { enabled: on, legal_ack_at: 1 } }, calls: [{ call: "OE2WAO", winlink: { enabled: true, modem: { enabled: modem } } }] }) as never;
+
+  it("im Testbetrieb nie", () => {
+    setWinlinkTestModeForTests(true);
+    expect(winlinkModemAllowed(s(true))).toBe(false);
+    expect(winlinkModemOn(s(true), "OE2WAO")).toBe(false);
+  });
+
+  it("mit Notfallfunktionen und eingeschaltetem Weg", () => {
+    expect(winlinkModemAllowed(s(true))).toBe(true);
+    expect(winlinkModemOn(s(true), "OE2WAO")).toBe(true);
+    expect(winlinkModemOn(s(true, false), "OE2WAO")).toBe(false);
+    expect(winlinkModemOn(s(false), "OE2WAO")).toBe(false);
+  });
+
+  it("Gateway: Rufzeichen, SSID nicht nötig (wie modem_gateway_valid)", () => {
+    for (const g of ["OE0RMS", "OE0RMS-10", "oe0rms-15", "OE0RMS-0"]) expect(winlinkModemGatewayValid(g), g).toBe(true);
+    for (const g of ["", "OE 0RMS", "OE0RMS-16", "OE0RMS-", "OE0RMSXY", "OE0/RMS"]) expect(winlinkModemGatewayValid(g), g).toBe(false);
   });
 });

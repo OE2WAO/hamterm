@@ -178,10 +178,12 @@ export function mailTabLabel(
   return boxes.length > 1 && own ? fill(t("mail_tab_call"), { box: st.radio_box!, call: own }) : fill(t("mail_tab"), { box: st.radio_box! });
 }
 
-/** Beschriftung des Tabs eines Winlink-Laufs über Packet: „Winlink · <Gateway>“; `null`, wenn die Sitzung keinem gehört. */
+/** Beschriftung des Tabs eines Winlink-Laufs über Funk: „Winlink · <Gateway>“; `null`, wenn die Sitzung keinem gehört. */
 export function winlinkTabLabel(states: Record<string, WinlinkStatus>, session: number, t: (key: string) => string): string | null {
-  const st = Object.values(states).find((s) => s.packet_session === session && s.packet_gateway);
-  return st ? fill(t("wl_tab"), { gateway: st.packet_gateway }) : null;
+  const st = Object.values(states).find((s) => s.packet_session === session);
+  if (!st) return null;
+  const gateway = st.routes?.modem?.state === "running" ? st.modem_gateway : st.packet_gateway;
+  return gateway ? fill(t("wl_tab"), { gateway }) : null;
 }
 
 /** Zuletzt gewählter Ort, Filter und Mail der Mail-Ansicht: gilt wieder, wenn man aus einer anderen Ansicht zurückkehrt. */
@@ -258,7 +260,7 @@ export function mailEnabled(s: Settings | null | undefined, call: string = defau
 }
 
 /** Wunsch-Abschnitt beim Öffnen von Optionen → Mail bzw. → Winlink (aus den Weg-Knöpfen); `null` = keiner. */
-export const mailAnchor = writable<"tcp" | "radio" | "wl-telnet" | "wl-packet" | null>(null);
+export const mailAnchor = writable<"tcp" | "radio" | "wl-telnet" | "wl-packet" | "wl-modem" | null>(null);
 
 /** Wunsch beim Öffnen von Optionen → Mail: dieses Rufzeichen vorwählen (aus „Mail einrichten“); `null` = keins. */
 export const mailSettingsCall = writable<string | null>(null);

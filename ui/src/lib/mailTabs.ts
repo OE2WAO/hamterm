@@ -1,4 +1,4 @@
-// Tabs der Mail-Automatik (PR-Box-Abruf über Funk, Winlink über Packet): Während
+// Tabs der Mail-Automatik (PR-Box-Abruf über Funk, Winlink über Funk): Während
 // des Laufs ist die Sitzung als Tab zu sehen (Funkverkehr mitlesen, abbrechen).
 // Endet der Lauf ohne Fehler, schließt sich der Tab, sobald die Sitzung getrennt
 // ist; mit Fehler bleibt er zum Nachlesen stehen, bis der nächste Lauf beginnt.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Optionen → Winlink: Konto je eigenem Rufzeichen (Telnet zum Winlink-Server, Packet über ein Gateway).
+  // Optionen → Winlink: Konto je eigenem Rufzeichen (Telnet zum Winlink-Server, Packet oder Funkmodem über ein Gateway).
   import { errText } from "../../lib/engineText";
   import { onDestroy, tick, untrack } from "svelte";
   import SwitchRow from "./SwitchRow.svelte";
@@ -12,6 +12,7 @@
     winlinkHasPassword,
     winlinkSetPassword,
     type Settings,
+    type WinlinkModem,
     type WinlinkPacket,
     type WinlinkRoute,
     type WinlinkSettings,
@@ -26,10 +27,11 @@
   } from "../../lib/mail";
   import { callEntry, defaultCall, ownCallList } from "../../lib/ownCalls";
   import { RadioRouteForm } from "../../lib/radioRoute.svelte";
-  import { WINLINK_TEST_HOST, WINLINK_TEST_PORT, winlinkTestMode } from "../../lib/winlink";
+  import { routeNameKey, WINLINK_TEST_HOST, WINLINK_TEST_PORT, winlinkModemGatewayValid, winlinkTestMode } from "../../lib/winlink";
   import { changeSettings, settings } from "../../lib/stores";
 
   const PACKET_DEFAULTS: WinlinkPacket = { enabled: false, port: 0, gateway: "", via: "", interval_min: 0 };
+  const MODEM_DEFAULTS: WinlinkModem = { enabled: false, port: 0, gateway: "", interval_min: 0 };
   const WL_DEFAULTS: WinlinkSettings = {
     enabled: false,
     call: "",
@@ -39,17 +41,18 @@
     prefer: "telnet",
     telnet_enabled: true,
     packet: PACKET_DEFAULTS,
+    modem: MODEM_DEFAULTS,
   };
   const INTERVAL_MIN = 5;
   const INTERVAL_MAX = 1440;
-  const WEGE: WinlinkRoute[] = ["telnet", "packet"];
+  const WEGE: WinlinkRoute[] = ["telnet", "packet", "modem"];
 
-  /** Gespeicherte Winlink-Werte mit Vorgaben ergänzt (auch der Packet-Abschnitt). */
+  /** Gespeicherte Winlink-Werte mit Vorgaben ergänzt (auch die Abschnitte der Funkwege). */
   function mitVorgaben(w: Partial<WinlinkSettings> | undefined): WinlinkSettings {
-    return { ...WL_DEFAULTS, ...(w ?? {}), packet: { ...PACKET_DEFAULTS, ...(w?.packet ?? {}) } };
+    return { ...WL_DEFAULTS, ...(w ?? {}), packet: { ...PACKET_DEFAULTS, ...(w?.packet ?? {}) }, modem: { ...MODEM_DEFAULTS, ...(w?.modem ?? {}) } };
   }
 
-  /** Testbetrieb: Host und Port fest (nur Anzeige, Gespeichertes bleibt), kein Packet. */
+  /** Testbetrieb: Host und Port fest (nur Anzeige, Gespeichertes bleibt), kein Funkweg. */
   const testbetrieb = winlinkTestMode();
 
   // Gewähltes Rufzeichen: vorgewählt aus den Weg-Knöpfen in MAIL (einmal verbraucht).
@@ -93,7 +96,9 @@
   let pk = $derived(wl.packet);
   /** Telnet-Weg an (fehlender Wert zählt als an). */
   let telnetAn = $derived(wl.telnet_enabled !== false);
-  let ports = $derived(radioPorts($settings, eigenesRufzeichen));
+  let freiePorts = $derived(radioPorts($settings, eigenesRufzeichen));
+  /** Packet: ohne externe Modems (die gehören zum Weg „Funkmodem“). */
+  let ports = $derived(freiePorts.filter((p) => p.kind?.type !== "external_modem"));
   let portUngueltig = $derived(radioPortInvalid(ports, pk.port));
   let portWahl = $derived(radioPortChoice(ports, pk.port));
   /** Eingabe und Fehler des Packet-Wegs (gemeinsam mit MAIL → Funk); alle Fehler übersetzt. */
@@ -104,6 +109,34 @@
     },
     switchText: engineText,
   });
+
+  // ---- Funkmodem (externer Modem-Port; ohne Pfad) ----
+  let md = $derived(wl.modem);
+  let modemPorts = $derived(freiePorts.filter((p) => p.kind?.type === "external_modem"));
+  let modemPortUngueltig = $derived(radioPortInvalid(modemPorts, md.port));
+  let modemPortWahl = $derived(radioPortChoice(modemPorts, md.port));
+  const modem = new RadioRouteForm<WinlinkModem>({
+    save: (f, onError) => {
+      fehler = "";
+      return speichern((w) => ({ ...w, modem: f(w.modem) }), onError);
+    },
+    switchText: engineText,
+  });
+  /** Gateway prüft die Oberfläche selbst: das Backend entfernt Ungültiges beim Übernehmen nur still. */
+  function modemGateway(el: HTMLInputElement): void {
+    const v = el.value.trim().toUpperCase();
+    if (v && !winlinkModemGatewayValid(v)) {
+      el.value = md.gateway;
+      modem.error = "";
+      modem.pathError = engineText(`Ungültiges Rufzeichen „${v}“`, $t);
+      return;
+    }
+    modem.pathError = "";
+    modem.target("gateway", md.gateway, el);
+  }
+
+  /** Eingeschaltete Wege; „Bevorzugter Weg“ erst ab zweien. */
+  let wegeAn = $derived([telnetAn, pk.enabled, md.enabled].filter(Boolean).length);
 
   // Aus den Weg-Knöpfen in MAIL: zum Abschnitt springen und ihn fokussieren, Wunsch danach löschen.
   $effect(() => {
@@ -170,8 +203,9 @@
     untrack(() => {
       eingabe = "";
       pwFehler = "";
-      pruefung = { telnet: null, packet: null };
+      pruefung = { telnet: null, packet: null, modem: null };
       packet.reset();
+      modem.reset();
       void ladeStatus(c);
     });
   });
@@ -204,7 +238,7 @@
   }
 
   // ---- Konto prüfen (je Weg) ----
-  let pruefung = $state<Record<WinlinkRoute, { ok: boolean; text: string } | null>>({ telnet: null, packet: null });
+  let pruefung = $state<Record<WinlinkRoute, { ok: boolean; text: string } | null>>({ telnet: null, packet: null, modem: null });
   let prueft = $state<WinlinkRoute | null>(null);
   async function pruefen(weg: WinlinkRoute): Promise<void> {
     if (prueft) return;
@@ -222,7 +256,8 @@
   }
 
   function abbrechen(): void {
-    winlinkAbort(eigenesRufzeichen).catch((e) => (pruefung.packet = { ok: false, text: errText(e) }));
+    const weg = prueft ?? "packet";
+    winlinkAbort(eigenesRufzeichen).catch((e) => (pruefung[weg] = { ok: false, text: errText(e) }));
   }
 </script>
 
@@ -290,10 +325,10 @@
         <small>{fill($t("wl_password_hint"), { call: wl.call || ohneSsid })}</small>
         {#if pwFehler}<p class="form-error" role="alert">{pwFehler}</p>{/if}
       </div>
-      {#if !testbetrieb && wl.enabled && telnetAn && pk.enabled}
+      {#if !testbetrieb && wl.enabled && wegeAn >= 2}
         <label class="field"
           ><span>{$t("wl_prefer")}</span><select id="wl-prefer" value={wl.prefer} onchange={(e) => aendern((w) => ({ ...w, prefer: e.currentTarget.value as WinlinkRoute }))}
-            >{#each WEGE as r (r)}<option value={r}>{$t(`mail_route_${r}`)}</option>{/each}</select
+            >{#each WEGE as r (r)}<option value={r}>{$t(routeNameKey(r))}</option>{/each}</select
           ><small>{$t("wl_prefer_hint")}</small></label
         >
       {/if}
@@ -387,6 +422,57 @@
       >
       {#if prueft === "packet"}<button type="button" id="wl-packet-abort" class="btn ghost" onclick={abbrechen}>{$t("mail_radio_abort")}</button>{/if}
       {#if pruefung.packet}<span id="wl-packet-check-result" class={pruefung.packet.ok ? "wl-ok" : "wl-err"} role="status">{pruefung.packet.text}</span>{/if}
+    </div>
+    </fieldset>
+  </section>
+  <section class="msec" id="wl-modem" tabindex="-1">
+    <h3 class="sec-h">{$t("wl_modem_title")}</h3>
+    <fieldset id="wl-modem-fields" class="wl-fields" class:dim={!wl.enabled} disabled={!wl.enabled}>
+    <SwitchRow id="wl-modem-on" title={$t("wl_modem_use")} sub={$t("wl_modem_use_sub")} checked={md.enabled} onchange={(v) => modem.change((m) => ({ ...m, enabled: v }))} />
+    {#if modem.error}<p class="form-error" role="alert" data-error="wl-modem">{modem.error}</p>{/if}
+    <div class="form-grid">
+      <label class="field"
+        ><span>{$t("wl_modem_port")}</span><select id="wl-modem-port" disabled={modemPorts.length === 0} value={modemPortWahl} onchange={(e) => modem.change((m) => ({ ...m, port: Number(e.currentTarget.value) }))}
+          >{#each modemPorts as p (p.id)}<option value={p.id}>{p.name}</option>{:else}<option value="0">{$t("ml_radio_port_none")}</option>{/each}</select
+        >{#if modemPorts.length === 0}<small class="mhint warn" data-hint="wl-modem-no-port">{$t("wl_modem_no_port")}</small>{:else if modemPortUngueltig}<small
+            class="mhint warn"
+            data-hint="wl-modem-port-invalid">{fill($t("ml_radio_port_invalid"), { call: eigenesRufzeichen })}</small
+          >{/if}</label
+      >
+      <label class="field"
+        ><span>{$t("wl_modem_gateway")}</span><input
+          id="wl-modem-gateway"
+          type="text"
+          class="mono"
+          style="text-transform:uppercase"
+          spellcheck="false"
+          autocomplete="off"
+          aria-invalid={modem.pathError ? "true" : undefined}
+          value={md.gateway}
+          onchange={(e) => modemGateway(e.currentTarget)}
+        /><small>{$t("wl_modem_gateway_hint")}</small>
+        {#if modem.pathError}<small class="form-error" role="alert" data-error="wl-modem-gateway">{modem.pathError}</small>{/if}</label
+      >
+      <label class="field"
+        ><span>{$t("wl_interval")}</span><input
+          id="wl-modem-interval"
+          type="number"
+          class="mono"
+          min="0"
+          max={INTERVAL_MAX}
+          value={md.interval_min}
+          onchange={(e) => modem.interval(md.interval_min, e.currentTarget)}
+        /><small>{$t("wl_packet_interval_hint")}</small>
+        {#if modem.raised}<small class="mhint warn" data-hint="wl-modem-interval">{$t("ml_radio_interval_raised")}</small>{/if}</label
+      >
+    </div>
+    <div class="actions">
+      <button type="button" id="wl-modem-check" class="btn" disabled={prueft !== null || !md.enabled} onclick={() => pruefen("modem")}
+        ><Icon name="plug" small />{$t(prueft === "modem" ? "ml_checking" : "wl_check")}</button
+      >
+      {#if prueft === "modem"}<button type="button" id="wl-modem-abort" class="btn ghost" onclick={abbrechen}>{$t("mail_radio_abort")}</button>{/if}
+      <small class="mhint" data-hint="wl-modem-check">{$t("wl_modem_check_hint")}</small>
+      {#if pruefung.modem}<span id="wl-modem-check-result" class={pruefung.modem.ok ? "wl-ok" : "wl-err"} role="status">{pruefung.modem.text}</span>{/if}
     </div>
     </fieldset>
   </section>

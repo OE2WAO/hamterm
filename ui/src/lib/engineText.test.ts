@@ -66,3 +66,14 @@ describe("Meldungen des Rust-Teils", () => {
     expect(keys(de).length).toBeGreaterThan(15);
   });
 });
+
+describe("Meldungen zu Winlink über Funkmodem", () => {
+  it("englisch übersetzt, Werte übernommen", () => {
+    setLang("en");
+    const tr = get(t);
+    expect(engineText("Winlink über Funkmodem ist aus oder nicht eingerichtet", tr)).toBe("Winlink over radio modem is off or not set up");
+    expect(engineText("Winlink über Funkmodem: OE0ABC ist auf Port KW nicht eingerichtet", tr)).toBe("Winlink over radio modem: OE0ABC is not set up on port KW");
+    expect(engineText("Winlink-Rufzeichen OE0ABC-5 ist auf Port KW nicht eingerichtet", tr)).toBe("Winlink callsign OE0ABC-5 is not set up on port KW");
+    expect(engineText("Port KW ist belegt: Winlink über Funkmodem von OE0ABC läuft – bitte gleich noch einmal versuchen", tr)).toContain("Winlink over radio modem of OE0ABC");
+  });
+});

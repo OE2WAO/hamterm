@@ -87,9 +87,10 @@ const wl = (over: Partial<WinlinkStatus> = {}): WinlinkStatus => ({
   counts: { inbox_unread: 3, outbox: 1, boards: [] },
   note: null,
   next_ms: null,
-  routes: { telnet: { configured: false, enabled: false, state: "idle" as const, detail: null }, packet: { configured: false, enabled: false, state: "idle" as const, detail: null } },
+  routes: { telnet: { configured: false, enabled: false, state: "idle" as const, detail: null }, packet: { configured: false, enabled: false, state: "idle" as const, detail: null }, modem: { configured: false, enabled: false, state: "idle" as const, detail: null } },
   packet_session: null,
   packet_gateway: "",
+  modem_gateway: "",
   checking: false,
   last_check: null,
   ...over,
@@ -211,7 +212,7 @@ describe("MAIL: Konto Winlink", () => {
     const c = einhaengen();
     await warten();
     postfach("OE2WAO|winlink");
-    setWinlinkState(wl({ routes: { telnet: idle, packet: idle } }));
+    setWinlinkState(wl({ routes: { telnet: idle, packet: idle, modem: idle } }));
     await warten();
     klick('.folders .routes [data-route="telnet"]');
     await warten();
@@ -243,16 +244,20 @@ describe("MAIL: Konto Winlink", () => {
     postfach("OE2WAO|winlink");
     await warten();
     expect(q('[data-action="wl-abort"]')).toBeNull();
-    setWinlinkState(wl({ running: true, routes: { telnet: idle, packet: lauf }, packet_session: 5, packet_gateway: "OE2XZR-11" }));
+    setWinlinkState(wl({ running: true, routes: { telnet: idle, packet: lauf, modem: idle }, packet_session: 5, packet_gateway: "OE2XZR-11" }));
     await warten();
     klick('[data-action="wl-abort"]');
     expect(winlinkAbort).toHaveBeenCalledWith("OE2WAO");
     // Über Telnet: kein Abbrechen (nur über Packet wirksam).
-    setWinlinkState(wl({ running: true, routes: { telnet: { ...idle, state: "running" }, packet: idle } }));
+    setWinlinkState(wl({ running: true, routes: { telnet: { ...idle, state: "running" }, packet: idle, modem: idle } }));
     await warten();
     expect(q('[data-action="wl-abort"]')).toBeNull();
+    // Über das Funkmodem wie über Packet.
+    setWinlinkState(wl({ running: true, routes: { telnet: idle, packet: idle, modem: lauf }, packet_session: 5 }));
+    await warten();
+    expect(q('[data-action="wl-abort"]')).not.toBeNull();
     // In der PR-Box nie.
-    setWinlinkState(wl({ running: true, routes: { telnet: idle, packet: lauf }, packet_session: 5 }));
+    setWinlinkState(wl({ running: true, routes: { telnet: idle, packet: lauf, modem: idle }, packet_session: 5 }));
     postfach("OE2WAO|prbox");
     await warten();
     expect(q('[data-action="wl-abort"]')).toBeNull();

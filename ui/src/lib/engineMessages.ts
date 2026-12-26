@@ -1942,6 +1942,13 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
   ],
   ["Winlink über Packet", "Winlink over packet", "Winlink via packet", "Winlink por packet", "Winlink par packet"],
   [
+    "Winlink über Funkmodem",
+    "Winlink over radio modem",
+    "Winlink via modem radio",
+    "Winlink por módem de radio",
+    "Winlink par modem radio",
+  ],
+  [
     "Port {a} ist belegt: {b} von {c} läuft – bitte gleich noch einmal versuchen",
     "Port {a} is busy: {b} of {c} is running – please try again in a moment",
     "La porta {a} è occupata: {b} di {c} è in corso – riprovare tra poco",
@@ -2660,6 +2667,27 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Winlink via packet: {a} non è configurato sulla porta {b}",
     "Winlink por packet: {a} no está configurado en el puerto {b}",
     "Winlink par packet : {a} n'est pas configuré sur le port {b}",
+  ],
+  [
+    "Winlink über Funkmodem ist aus oder nicht eingerichtet",
+    "Winlink over radio modem is off or not set up",
+    "Winlink via modem radio è disattivato o non configurato",
+    "Winlink por módem de radio está desactivado o sin configurar",
+    "Winlink par modem radio est désactivé ou non configuré",
+  ],
+  [
+    "Winlink über Funkmodem: {a} ist auf Port {b} nicht eingerichtet",
+    "Winlink over radio modem: {a} is not set up on port {b}",
+    "Winlink via modem radio: {a} non è configurato sulla porta {b}",
+    "Winlink por módem de radio: {a} no está configurado en el puerto {b}",
+    "Winlink par modem radio : {a} n'est pas configuré sur le port {b}",
+  ],
+  [
+    "Winlink-Rufzeichen {a} ist auf Port {b} nicht eingerichtet",
+    "Winlink callsign {a} is not set up on port {b}",
+    "Il nominativo Winlink {a} non è configurato sulla porta {b}",
+    "El indicativo Winlink {a} no está configurado en el puerto {b}",
+    "L'indicatif Winlink {a} n'est pas configuré sur le port {b}",
   ],
   [
     "Ungültige Winlink-Adresse: {a}",

@@ -578,8 +578,8 @@
     (wl ? winlinkSyncNow($mailCall) : mailSyncNow($mailCall)).catch((e) => (fehler = errText(e)));
   }
 
-  /** Winlink-Konto gewählt und Abgleich über Packet läuft: „Abbrechen“ (trennt die Verbindung). */
-  let wlPacketLauf = $derived(wl && wlStatus?.running === true && wlStatus.routes?.packet.state === "running");
+  /** Winlink-Konto gewählt und Abgleich über Funk läuft: „Abbrechen“ (trennt die Verbindung). */
+  let wlFunkLauf = $derived(wl && wlStatus?.running === true && (wlStatus.routes?.packet.state === "running" || wlStatus.routes?.modem?.state === "running"));
   function wlAbbrechen(): void {
     winlinkAbort($mailCall).catch((e) => (fehler = errText(e)));
   }
@@ -906,7 +906,7 @@
           {#if syncFehler}<span class="err" data-testid="sync-error">{syncFehler}</span>{/if}
           {#each syncHinweise as h, i (i)}<span class="note" data-testid="sync-note">{h}</span>{/each}
         </span>
-        {#if wlPacketLauf}<button type="button" class="btn ghost sm" data-action="wl-abort" onclick={wlAbbrechen}>{$t("mail_radio_abort")}</button>{/if}
+        {#if wlFunkLauf}<button type="button" class="btn ghost sm" data-action="wl-abort" onclick={wlAbbrechen}>{$t("mail_radio_abort")}</button>{/if}
         <button type="button" class="btn ghost sm" data-action="sync" disabled={abgleich?.running} onclick={abgleichen}>{$t("mail_sync_now")}</button>
       </div>
       <MailList items={liste} folder={ort.folder} selected={auswahl} loaded={geladen} onopen={oeffnen} gaps={luecken} ongap={(g) => void lueckeLaden(g)} />

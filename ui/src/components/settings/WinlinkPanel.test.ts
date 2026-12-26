@@ -25,6 +25,7 @@ const eintrag = (call: string, winlink?: Partial<NonNullable<Settings["calls"][n
         winlink: {
           enabled: false, call: "", host: "cms.winlink.org", port: 8772, interval_min: 0, prefer: "telnet" as const,
           packet: { enabled: false, port: 0, gateway: "", via: "", interval_min: 0 },
+          modem: { enabled: false, port: 0, gateway: "", interval_min: 0 },
           ...winlink,
         },
       }
@@ -384,6 +385,110 @@ describe("WinlinkPanel", () => {
     });
   });
 
+  describe("Verbindung: Funkmodem", () => {
+    const modem = { enabled: false, port: 0, gateway: "", interval_min: 0 };
+    const extern = (id: number, name: string) => ({ id, name, enabled: true, kind: { type: "external_modem", modem: "ardop" } }) as never;
+    const mitModem = (w: Parameters<typeof basis>[0] = {}) => {
+      const s = basis({ enabled: true, modem, ...w });
+      s.ports = [{ id: 1, name: "AXUDP", enabled: true, kind: { type: "axudp" } } as never, extern(2, "ARDOP"), extern(3, "Fremd")];
+      s.calls[0].profiles[0].ports = [1, 2];
+      return s;
+    };
+    const namen = (sel: string) => [...q<HTMLSelectElement>(sel).options].map((o) => o.textContent);
+
+    it("Port: nur externe Modems des Rufzeichens; Packet ohne Modemports", async () => {
+      loadSettings(mitModem());
+      einhaengen();
+      await warten();
+      expect(ziel.textContent).toContain("Verbindung: Funkmodem");
+      expect(namen("#wl-modem-port")).toEqual(["ARDOP"]);
+      expect(q<HTMLSelectElement>("#wl-modem-port").selectedIndex).toBe(-1);
+      expect(namen("#wl-packet-port")).toEqual(["AXUDP"]);
+    });
+
+    it("ohne passenden Port: Hinweis", async () => {
+      loadSettings(basis({ enabled: true }));
+      einhaengen();
+      await warten();
+      expect(q<HTMLSelectElement>("#wl-modem-port").disabled).toBe(true);
+      expect(q("[data-hint='wl-modem-no-port']").textContent).toContain("Kein Port der Art Externes Modem für dieses Rufzeichen");
+    });
+
+    it("Schalter, Port, Gateway ohne SSID, Intervall und bevorzugter Weg werden gespeichert", async () => {
+      loadSettings(mitModem());
+      einhaengen();
+      await warten();
+      expect(q("#wl-prefer")).toBeNull();
+      aendern(q("#wl-modem-port"), "2");
+      await warten();
+      aendern(q("#wl-modem-gateway"), " oe0rms ");
+      await warten();
+      expect(q("[data-error='wl-modem-gateway']")).toBeNull();
+      q("#wl-modem-on").click();
+      await warten();
+      aendern(q("#wl-modem-interval"), "5");
+      await warten();
+      aendern(q<HTMLSelectElement>("#wl-prefer"), "modem");
+      await warten();
+      const w = gespeichert().calls[0].winlink!;
+      expect(w.modem).toEqual({ enabled: true, port: 2, gateway: "OE0RMS", interval_min: 10 });
+      expect(w.prefer).toBe("modem");
+      expect([...q<HTMLSelectElement>("#wl-prefer").options].map((o) => o.textContent)).toContain("Funkmodem");
+      expect(q("[data-hint='wl-modem-interval']").textContent).toContain("Mindestens 10 Minuten");
+    });
+
+    it("ungültiges Gateway: Fehler, alter Wert bleibt, nichts gespeichert", async () => {
+      loadSettings(mitModem({ modem: { ...modem, gateway: "OE0RMS-10" } }));
+      einhaengen();
+      await warten();
+      aendern(q("#wl-modem-gateway"), "oe0 rms");
+      await warten();
+      expect(q("[data-error='wl-modem-gateway']").textContent).toContain("Ungültiges Rufzeichen");
+      expect(q("#wl-modem-gateway").value).toBe("OE0RMS-10");
+      expect(saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("Konto prüfen über Funkmodem mit Hinweis; lässt sich abbrechen", async () => {
+      let fehler: (e: string) => void = () => {};
+      vi.mocked(winlinkCheck).mockImplementation(() => new Promise<void>((_r, j) => (fehler = j)));
+      vi.mocked(winlinkAbort).mockImplementationOnce(() => Promise.reject("Winlink-Abgleich abgebrochen"));
+      loadSettings(mitModem({ modem: { enabled: true, port: 2, gateway: "OE0RMS", interval_min: 0 } }));
+      einhaengen();
+      await warten();
+      expect(q("[data-hint='wl-modem-check']").textContent).toContain("Kontoprüfung über Funk baut eine ganze Verbindung auf");
+      q("#wl-modem-check").click();
+      await warten();
+      expect(winlinkCheck).toHaveBeenLastCalledWith("OE2WAO", "modem");
+      q("#wl-modem-abort").click();
+      await warten();
+      expect(winlinkAbort).toHaveBeenCalledWith("OE2WAO");
+      expect(q("#wl-modem-check-result").textContent).toContain("abgebrochen");
+      fehler("Winlink über Funkmodem ist aus oder nicht eingerichtet");
+      await warten();
+      expect(q("#wl-modem-abort")).toBeNull();
+    });
+
+    it("aus den Weg-Knöpfen: Abschnitt Funkmodem fokussiert", async () => {
+      loadSettings(mitModem());
+      mailAnchor.set("wl-modem");
+      einhaengen();
+      await warten();
+      expect(document.activeElement?.id).toBe("wl-modem");
+    });
+
+    it("im Testbetrieb kein Block", async () => {
+      setWinlinkTestModeForTests(true);
+      try {
+        loadSettings(mitModem());
+        einhaengen();
+        await warten();
+        expect(q("#wl-modem")).toBeNull();
+      } finally {
+        setWinlinkTestModeForTests(null);
+      }
+    });
+  });
+
   describe("Hauptschalter und Wege", () => {
     it("Hauptschalter aus sperrt beide Wege; Einschalten lässt Telnet und Packet unverändert", async () => {
       loadSettings(basis({ enabled: false, telnet_enabled: false, packet: { enabled: true, port: 1, gateway: "OE2XZR-11", via: "", interval_min: 0 } }));
@@ -391,7 +496,7 @@ describe("WinlinkPanel", () => {
       await warten();
       expect(q<HTMLFieldSetElement>("fieldset#wl-telnet-fields").disabled).toBe(true);
       expect(q<HTMLFieldSetElement>("fieldset#wl-packet-fields").disabled).toBe(true);
-      expect(q("[data-hint='wl-locked']").textContent).toBe("Winlink ist aus – Telnet und Packet sind gesperrt, die Einstellungen bleiben erhalten.");
+      expect(q("[data-hint='wl-locked']").textContent).toBe("Winlink ist aus – Telnet, Packet und Funkmodem sind gesperrt, die Einstellungen bleiben erhalten.");
       q("#wl-on").click();
       await warten();
       const w = gespeichert().calls[0].winlink!;
@@ -480,7 +585,7 @@ describe("WinlinkPanel", () => {
       await warten();
       expect(ziel.textContent).toContain("Vorgabe: cms.winlink.org");
       expect(ziel.textContent).toContain("Mail über das weltweite Winlink-Netz");
-      expect(q('[data-hint="wl-locked"]').textContent).toContain("Telnet und Packet sind gesperrt");
+      expect(q('[data-hint="wl-locked"]').textContent).toContain("Telnet, Packet und Funkmodem sind gesperrt");
     });
 
     it("Speichern lässt gespeicherten Host, Port und Packet unverändert", async () => {

@@ -120,6 +120,27 @@ export function winlinkPacketOn(s: Settings | null | undefined, call: string): b
   return winlinkPacketAllowed(s) && winlinkEnabled(s, call) && callEntry(s, call)?.winlink?.packet?.enabled === true;
 }
 
+/** Funkmodem-Weg verfügbar (im Testbetrieb nie). */
+export function winlinkModemAllowed(s: Settings | null | undefined): boolean {
+  return winlinkPacketAllowed(s);
+}
+
+/** Winlink über Funkmodem wirksam. */
+export function winlinkModemOn(s: Settings | null | undefined, call: string): boolean {
+  return winlinkModemAllowed(s) && winlinkEnabled(s, call) && callEntry(s, call)?.winlink?.modem?.enabled === true;
+}
+
+/** Gateway des Funkmodem-Wegs wie `modem_gateway_valid` im Backend: AX.25-Rufzeichen, SSID (0-15) nicht nötig. */
+export function winlinkModemGatewayValid(g: string): boolean {
+  const m = /^[A-Za-z0-9]{1,6}(?:-([0-9]+))?$/.exec(g);
+  return m !== null && Number(m[1] ?? 0) <= 15;
+}
+
+/** i18n-Schlüssel des Namens eines Winlink-Wegs (bzw. PR-Box-Wegs). */
+export function routeNameKey(route: string): string {
+  return route === "modem" ? "wl_route_modem" : `mail_route_${route}`;
+}
+
 /**
  * Gruppe „Winlink“ in der Ordnerspalte zeigen: nie ohne Freigabe; sonst eingeschaltet oder
  * Winlink-Mails vorhanden (ungelesen/Postausgang laut Stand; schon einmal abgeglichen = es kann Mails geben).

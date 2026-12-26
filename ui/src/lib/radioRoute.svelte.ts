@@ -10,8 +10,8 @@ import { radioIntervalInput } from "./mail";
 
 type Tr = (key: string) => string;
 
-/** Felder, die jeder Funkweg hat. */
-export type RadioRouteFields = { via: string; interval_min: number };
+/** Felder, die ein Funkweg hat (das Funkmodem kennt keinen Pfad). */
+export type RadioRouteFields = { via?: string; interval_min: number };
 
 export interface RadioRouteOptions<R> {
   /** Speichert die Änderung `f`; Fehler an `onError`; `true` = gespeichert. */
