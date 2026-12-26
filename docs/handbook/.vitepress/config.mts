@@ -21,26 +21,25 @@ function sidebar(lang: Lang) {
       ],
     },
   ];
-  // Englisch folgt nach Abnahme der deutschen Seiten.
-  const drafts = [
+  const mailAndAprs = [
     {
       text: label(lang, "nav_mail"),
       items: [
-        page("Überblick", "mail/"),
-        page("Einrichten", "mail/setup"),
-        page("Schreiben und Anhänge", "mail/compose"),
-        page("Rubriken", "mail/boards"),
-        page("Mail über Funk", "mail/radio"),
+        page(de ? "Überblick" : "Overview", "mail/"),
+        page(de ? "Einrichten" : "Setup", "mail/setup"),
+        page(de ? "Schreiben und Anhänge" : "Writing and attachments", "mail/compose"),
+        page(de ? "Rubriken" : "Boards", "mail/boards"),
+        page(de ? "Mail über Funk" : "Mail over radio", "mail/radio"),
       ],
     },
     {
       text: label(lang, "nav_aprs"),
       items: [
-        page("Überblick", "aprs/"),
-        page("Einrichten", "aprs/setup"),
-        page("Karte bedienen", "aprs/map"),
-        page("Nachrichten", "aprs/messages"),
-        page("Kartenquellen", "aprs/sources"),
+        page(de ? "Überblick" : "Overview", "aprs/"),
+        page(de ? "Einrichten" : "Setup", "aprs/setup"),
+        page(de ? "Karte bedienen" : "Using the map", "aprs/map"),
+        page(de ? "Nachrichten" : "Messages", "aprs/messages"),
+        page(de ? "Kartenquellen" : "Map sources", "aprs/sources"),
       ],
     },
   ];
@@ -70,7 +69,7 @@ function sidebar(lang: Lang) {
       ],
     },
     ...terminal,
-    ...(de ? drafts : []),
+    ...mailAndAprs,
   ];
 }
 
