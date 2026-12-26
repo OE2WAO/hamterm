@@ -6,6 +6,8 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ### Neu
 - **PTT über CM108-Soundkarten:** Bei der Port-Art Soundkarte gibt es die PTT-Art „CM108/CM119 (GPIO)“ für USB-Soundkarten, die den Sender über einen GPIO-Pin tasten (C-Media CM108, CM119, SSS1621/1623, AIOC), mit Auswahl des Geräts und des Pins (meist GPIO 3). Unter Linux bringt das Paket die nötige udev-Regel mit; danach den USB-Stecker einmal neu stecken.
+- **APRS-Spurpunkte anklicken:** Ein Klick auf einen Wegpunkt der gewählten Station markiert ihn und zeigt rechts den zugehörigen Frame farblich hervorgehoben unter den Frames der Spur (neueste zuerst); mit < und > geht es einen Punkt zurück bzw. vor, Escape hebt die Auswahl auf.
+- **Vom MONITOR auf die APRS-Karte:** Empfangene Frames, die die APRS-Karte als Position übernommen hat, tragen im MONITOR ein Kartensymbol; ein Klick darauf öffnet APRS, wählt die Station, markiert den Punkt und zentriert die Karte darauf.
 
 ### Geändert
 - **Koordinaten mit N/S/E/W:** Koordinaten stehen in jeder Sprache mit den Buchstaben N, S, E und W (Ost ist immer E), Dezimalgrad ebenfalls, ohne Minuszeichen (47.85883 N 13.10967 E); Dezimalgrad ist jetzt die Vorgabe, eine gespeicherte Wahl bleibt erhalten.
