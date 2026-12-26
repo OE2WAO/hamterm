@@ -1701,6 +1701,7 @@
   "aprs_key_esc": "Terminer le filtre (toutes les stations)",
   "aprs_key_0": "Afficher toutes les stations",
   "aprs_key_dot": "Zoomer sur la trace de la station sélectionnée, n'afficher qu'elle",
+  "aprs_key_step": "Trame précédente / suivante de la trace (point marqué)",
   "aprs_key_b": "Vue précédente (aussi Retour arrière, clic droit)",
   "aprs_key_tab": "Basculer entre deux vues",
   "aprs_key_c": "Centrer la carte sur le pointeur de la souris",

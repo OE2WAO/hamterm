@@ -1701,6 +1701,7 @@
   "aprs_key_esc": "End filter (all stations)",
   "aprs_key_0": "Show all stations",
   "aprs_key_dot": "Zoom to the selected station’s track, show only it",
+  "aprs_key_step": "One track frame older / newer (point is marked)",
   "aprs_key_b": "Previous view (also Backspace, right-click)",
   "aprs_key_tab": "Switch between two views",
   "aprs_key_c": "Center map on mouse pointer",

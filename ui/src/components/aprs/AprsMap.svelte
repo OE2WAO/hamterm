@@ -8,6 +8,10 @@
   import {
     aprsDefaults,
     aprsMuted,
+    aprsSelected,
+    aprsSideOpen,
+    aprsTrackPick,
+    trackPickSeen,
     fadeLevel,
     trackWindow,
     hasWeather,
@@ -195,6 +199,14 @@
     // Eigene Ebene für Wegpunkte (Canvas: viele Punkte ohne viele DOM-Knoten).
     // Ohne Mausereignisse, sonst läge die Zeichenfläche über den anklickbaren Spuren.
     for (const [name, z] of [["aprsRf", "440"], ["aprsWp", "450"]] as const) {
+      const pane = m.createPane(name);
+      pane.style.zIndex = z;
+      pane.style.pointerEvents = "none";
+    }
+    // Klickflächen der Wegpunkte der gewählten Station (SVG: nur die Kreise selbst fangen Klicks,
+    // die Spuren darunter bleiben anklickbar) und der markierte Punkt über den Symbolen, sonst
+    // wäre der neueste unter dem Stationssymbol verdeckt.
+    for (const [name, z] of [["aprsHit", "455"], ["aprsPick", "620"]] as const) {
       const pane = m.createPane(name);
       pane.style.zIndex = z;
       pane.style.pointerEvents = "none";
@@ -616,26 +628,37 @@
       }
       // Gemeldete Standorte als helle Punkte innerhalb der Spur: schmäler als sie, damit ihre Farbe
       // auch bei dicht liegenden Punkten am Rand sichtbar bleibt (Canvas-Ebene, Helligkeit über die Ebene).
-      const wpSig = showLine && lk.track_points > 0 ? `${istSel}|${fade}|${ptsSig}` : "";
+      // Bei der gewählten Station auch die Zeiten: die Klickflächen merken sie sich.
+      const wpSig = showLine && lk.track_points > 0 ? `${istSel}|${fade}|${ptsSig}${istSel ? `|${first.ms}|${last.ms}` : ""}` : "";
       if (wpSig !== e.wpSig) {
         e.wp?.remove();
         e.wp = null;
         if (wpSig) {
           wpRenderer ??= L.canvas({ pane: "aprsWp" });
           const r = wpRenderer;
-          e.wp = L.layerGroup(
-            tr.map((p) =>
-              L.circleMarker([p.pos.lat, p.pos.lon], {
-                renderer: r,
-                pane: "aprsWp",
-                radius: ((istSel ? TRACK_W_SEL : TRACK_W) * 0.65) / 2,
-                stroke: false,
-                fillColor: "#ffffff",
-                fillOpacity: fade,
-                interactive: false,
-              }),
-            ),
-          ).addTo(m);
+          const key = s.key;
+          const hits = (istSel ? tr : []).map((p) => {
+            const h = L.circleMarker([p.pos.lat, p.pos.lon], { pane: "aprsHit", radius: 6, stroke: false, fillOpacity: 0, interactive: true });
+            h.on("click", (ev: L.LeafletMouseEvent) => {
+              // Beim Wählen der eigenen Position gehört der Klick der Karte.
+              if ($aprsPickPosition) return;
+              L.DomEvent.stopPropagation(ev);
+              pickPoint(key, p.ms);
+            });
+            return h;
+          });
+          const dots = tr.map((p) =>
+            L.circleMarker([p.pos.lat, p.pos.lon], {
+              renderer: r,
+              pane: "aprsWp",
+              radius: ((istSel ? TRACK_W_SEL : TRACK_W) * 0.65) / 2,
+              stroke: false,
+              fillColor: "#ffffff",
+              fillOpacity: fade,
+              interactive: false,
+            }),
+          );
+          e.wp = L.layerGroup([...hits, ...dots]).addTo(m);
         }
         e.wpSig = wpSig;
       }
@@ -651,6 +674,79 @@
     // Nur neu staffeln, wenn sich etwas an Lage oder Beschriftung geändert hat (spart auf
     // langsamen Rechnern viel: jedes Staffeln misst alle Beschriftungen aus).
     if (labelsDirty) layoutLabels();
+  });
+
+  // ---- Gewählter Spurpunkt (Klick auf Wegpunkt, Tasten < >, Klick im MONITOR) ----
+  /** Auswahl aus der Karte selbst: nicht neu zentrieren. */
+  function pickPoint(key: string, ms: number): void {
+    const p = { key, ms };
+    trackPickSeen.pick = p;
+    aprsTrackPick.set(p);
+  }
+
+  /** Einen Punkt der angezeigten Spur zurück (−1) oder vor (+1); ohne Auswahl der neueste. */
+  function stepTrack(key: string, d: -1 | 1): boolean {
+    const st = stations.find((x) => x.key === key);
+    const tr = st ? shownTrack(st) : [];
+    if (!tr.length) return false;
+    const cur = $aprsTrackPick;
+    const i = cur?.key === key ? tr.findIndex((p) => p.ms === cur.ms) : -1;
+    const n = i < 0 ? tr.length - 1 : Math.max(0, Math.min(tr.length - 1, i + d));
+    pickPoint(key, tr[n]!.ms);
+    return true;
+  }
+
+  // Von außen gesetzte Auswahl übernehmen; Auswahl beenden bei anderer Station oder wenn der
+  // Punkt nicht mehr in der angezeigten Spur liegt.
+  $effect(() => {
+    mapReady;
+    const p = $aprsTrackPick;
+    const sel = selected;
+    const list = stations;
+    const tf = trackFilter;
+    const t0 = now;
+    const lk = look;
+    if (!p || !map) return;
+    untrack(() => {
+      const st = list.find((x) => x.key === p.key);
+      if (p !== trackPickSeen.pick) {
+        trackPickSeen.pick = p;
+        const pt = st?.track.find((x) => x.ms === p.ms);
+        if (st && pt) {
+          // Ansichtsfilter, die die Station verbergen würden, aufheben.
+          if (only && only !== p.key) only = null;
+          if (wxMode && !hasWeather(st.weather)) wxMode = 0;
+          if (sel !== p.key) {
+            aprsSelected.set(p.key);
+            aprsSideOpen.set(true);
+          }
+          centerOn(pt.pos);
+        }
+      } else if (sel !== p.key) {
+        aprsTrackPick.set(null);
+        return;
+      }
+      if (!st || !trackWindow(visTrack(st, tf).points, t0, lk).some((x) => x.ms === p.ms)) aprsTrackPick.set(null);
+    });
+  });
+
+  let pickMarker: L.CircleMarker | null = null;
+  $effect(() => {
+    mapReady;
+    const p = $aprsTrackPick;
+    const pos = p && p.key === selected ? stations.find((x) => x.key === p.key)?.track.find((x) => x.ms === p.ms)?.pos : undefined;
+    const m = map;
+    pickMarker?.remove();
+    pickMarker = null;
+    if (!m || !pos) return;
+    pickMarker = L.circleMarker([pos.lat, pos.lon], {
+      pane: "aprsPick",
+      className: "aprs-wp-pick",
+      radius: 8,
+      weight: 3,
+      fillOpacity: 0.35,
+      interactive: false,
+    }).addTo(m);
   });
 
   // ---- Funkwege: wer hat die Station gehört (Klick auf das Rufzeichen, „Show Rf“ in aprsmap) ----
@@ -877,6 +973,7 @@
     if (k === "w") setWx(wxMode === 0 ? 1 : wxMode === 1 ? 2 : 0);
     else if (k === "Escape") {
       if (keysOpen) keysOpen = false;
+      else if ($aprsTrackPick) aprsTrackPick.set(null);
       else if (rfKey) rfKey = null;
       else if (wxMode || only) {
         pushView();
@@ -891,6 +988,7 @@
     else if (k === "f") toggleTrackFilter();
     else if (k === "T") showAge = !showAge;
     else if (k === "." && sel) focusStation(sel);
+    else if ((k === "<" || k === ">") && sel) done = stepTrack(sel, k === "<" ? -1 : 1);
     else if ((k === "+" || k === "=") && !inMap) m.zoomIn(1, { animate: false });
     else if (k === "-" && !inMap) m.zoomOut(1, { animate: false });
     else if (k === "c" && cursor) {
@@ -1087,6 +1185,7 @@
     ["ESC", "aprs_key_esc"],
     ["0", "aprs_key_0"],
     [".", "aprs_key_dot"],
+    ["< >", "aprs_key_step"],
     ["b", "aprs_key_b"],
     ["Tab", "aprs_key_tab"],
     ["c", "aprs_key_c"],
@@ -1664,6 +1763,11 @@
   .mapwrap :global(path.aprs-track) {
     opacity: var(--lum-track);
     cursor: pointer;
+  }
+  /* Gewählter Spurpunkt: Ring in der Akzentfarbe. */
+  .mapwrap :global(path.aprs-wp-pick) {
+    stroke: var(--accent);
+    fill: var(--accent);
   }
   .mapwrap :global(.leaflet-aprsWp-pane) {
     opacity: var(--lum-wp);

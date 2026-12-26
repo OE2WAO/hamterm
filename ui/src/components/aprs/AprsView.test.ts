@@ -96,15 +96,16 @@ vi.mock("../../lib/api", async () => {
     aprsNetView: vi.fn(() => Promise.resolve()),
     aprsWxHistory: vi.fn(() => Promise.resolve([])),
     aprsHeardPaths: vi.fn(() => Promise.resolve([])),
+    aprsTrackFrames: vi.fn(() => Promise.resolve([])),
     saveSettings: vi.fn(() => Promise.resolve()),
   };
 });
 
 import AprsView from "./AprsView.svelte";
 import L from "leaflet";
-import { aprsHeardPaths, aprsNetView, aprsWxHistory, saveSettings, tileReload, tileStatus } from "../../lib/api";
+import { aprsHeardPaths, aprsNetView, aprsTrackFrames, aprsWxHistory, saveSettings, tileReload, tileStatus } from "../../lib/api";
 import type { AprsStation, MapDef, Settings } from "../../lib/api";
-import { applyStations, aprsMessages, aprsMuted, aprsPeer, aprsSelected, aprsSideOpen, aprsStations, NET_PORT, ROW_H, trackColor } from "../../lib/aprs";
+import { applyStations, aprsMessages, aprsMuted, aprsPeer, aprsSelected, aprsSideOpen, aprsStations, aprsTrackPick, NET_PORT, ROW_H, trackColor } from "../../lib/aprs";
 import { setLang } from "../../lib/i18n";
 import { clock, loadSettings, view } from "../../lib/stores";
 
@@ -1065,5 +1066,193 @@ describe("AprsView", () => {
     await tick();
     expect(ziel.querySelector('[data-testid="aprs-tilestat"]')?.textContent).not.toContain("offline");
     unmount(c);
+  });
+});
+
+describe("AprsView: Spurpunkte anklicken und durchgehen", () => {
+  let ziel: HTMLElement;
+  let c: ReturnType<typeof mount>;
+  const jetzt = Date.now();
+  const ms = (i: number) => jetzt - (10 - i) * 60_000;
+  /** Spur mit vier Punkten, der dritte ist eine verzögerte Bake (vom Spurfilter ausgeblendet). */
+  const mitSpur = (key: string, lon = 13): AprsStation => ({
+    ...station(key, jetzt, 47.83),
+    track: [47.8, 47.81, 47.805, 47.83].map((lat, i) => ({ pos: { lat, lon }, ms: ms(i), ...(i === 2 ? { dup: true } : {}) })),
+  });
+  const bilder = vi.fn();
+  type Kreis = { pos: number[]; opts: { pane?: string; className?: string; radius: number; interactive?: boolean }; layer: ReturnType<typeof L.circleMarker> };
+  const kreise = (pane: string): Kreis[] =>
+    vi
+      .mocked(L.circleMarker)
+      .mock.calls.map((a, i) => ({
+        pos: a[0] as number[],
+        opts: a[1] as Kreis["opts"],
+        layer: vi.mocked(L.circleMarker).mock.results[i]!.value as Kreis["layer"],
+      }))
+      .filter((k) => k.opts.pane === pane);
+  /** Der zuletzt angelegte, nicht entfernte Markierungspunkt. */
+  const markiert = () => kreise("aprsPick").filter((k) => !vi.mocked(k.layer.remove).mock.calls.length);
+  const warte = async () => {
+    flushSync();
+    await new Promise((r) => setTimeout(r, 0));
+    flushSync();
+  };
+  const taste = async (key: string, ziel2: EventTarget = window) => {
+    ziel2.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    await warte();
+  };
+  const zeilen = () => [...ziel.querySelectorAll<HTMLElement>('[data-testid="aprs-detail-raw"] > div')];
+
+  beforeEach(async () => {
+    setLang("de");
+    view.set("aprs");
+    document.body.innerHTML = "";
+    ziel = document.body.appendChild(document.createElement("div"));
+    aprsStations.set(new Map());
+    aprsSelected.set(null);
+    aprsTrackPick.set(null);
+    aprsSideOpen.set(true);
+    loadSettings(einstellungen());
+    bilder.mockClear();
+    Element.prototype.scrollIntoView = bilder;
+    vi.mocked(L.circleMarker).mockClear();
+    vi.mocked(aprsTrackFrames).mockReset();
+    vi.mocked(aprsTrackFrames).mockImplementation((key) => Promise.resolve([0, 1, 2, 3].map((i) => ({ ms: ms(i), raw: `${key}>APRS:frame${i}` }))));
+    c = mount(AprsView, { target: ziel });
+    onTestFinished(() => void unmount(c));
+    applyStations({ stations: [mitSpur("N0CALL-9"), mitSpur("N1ABC-9", 14)], removed: [] });
+    await warte();
+  });
+
+  const waehle = async (key = "N0CALL-9") => {
+    aprsSelected.set(key);
+    await warte();
+  };
+
+  it("nur die Wegpunkte der gewählten Station sind anklickbar (Klickfläche mindestens 8 px)", async () => {
+    expect(kreise("aprsHit")).toHaveLength(0);
+    await waehle();
+    const hits = kreise("aprsHit");
+    expect(hits.map((k) => k.pos[0])).toEqual([47.8, 47.81, 47.83]);
+    for (const k of hits) {
+      expect(k.opts.interactive).toBe(true);
+      expect(k.opts.radius * 2).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it("Klick auf einen Wegpunkt markiert ihn und zeigt seinen Frame", async () => {
+    await waehle();
+    expect(zeilen()).toHaveLength(0);
+    const [, click] = vi.mocked(kreise("aprsHit")[1]!.layer.on).mock.calls[0] as unknown as [string, (e: unknown) => void];
+    click({});
+    await warte();
+    expect(get(aprsTrackPick)).toEqual({ key: "N0CALL-9", ms: ms(1) });
+    expect(vi.mocked(L.DomEvent.stopPropagation)).toHaveBeenCalled();
+    expect(markiert()).toHaveLength(1);
+    expect(markiert()[0]!.pos).toEqual([47.81, 13]);
+    expect(markiert()[0]!.opts.className).toBe("aprs-wp-pick");
+    expect(vi.mocked(aprsTrackFrames)).toHaveBeenCalledWith("N0CALL-9");
+    expect(zeilen().map((z) => z.textContent)).toEqual([3, 2, 1, 0].map((i) => `N0CALL-9>APRS:frame${i}`));
+    const an = zeilen().filter((z) => z.getAttribute("aria-current") === "true");
+    expect(an.map((z) => z.textContent)).toEqual(["N0CALL-9>APRS:frame1"]);
+    expect(an[0]!.classList.contains("pick")).toBe(true);
+    expect(bilder).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
+  it("Tasten < und > gehen durch die angezeigte Spur und bleiben an den Enden stehen", async () => {
+    await waehle();
+    const pick = () => get(aprsTrackPick)?.ms;
+    await taste("<");
+    expect(pick()).toBe(ms(3));
+    await taste("<");
+    expect(pick()).toBe(ms(1));
+    await taste("<");
+    expect(pick()).toBe(ms(0));
+    await taste("<");
+    expect(pick()).toBe(ms(0));
+    expect(markiert().map((k) => k.pos[0])).toEqual([47.8]);
+    await taste(">");
+    expect(pick()).toBe(ms(1));
+    await taste(">");
+    await taste(">");
+    expect(pick()).toBe(ms(3));
+  });
+
+  it("> ohne Auswahl beginnt beim neuesten Punkt", async () => {
+    await waehle();
+    await taste(">");
+    expect(get(aprsTrackPick)?.ms).toBe(ms(3));
+  });
+
+  it("ohne gewählte Station und im Eingabefeld wirken die Tasten nicht", async () => {
+    await taste("<");
+    expect(get(aprsTrackPick)).toBeNull();
+    await waehle();
+    await taste("<", ziel.querySelector('input[type="search"]')!);
+    expect(get(aprsTrackPick)).toBeNull();
+  });
+
+  it("Escape und ein Wechsel der Station leeren die Auswahl; dann wieder die Rohframes", async () => {
+    await waehle();
+    await taste("<");
+    await taste("Escape");
+    expect(get(aprsTrackPick)).toBeNull();
+    expect(markiert()).toHaveLength(0);
+    expect(zeilen()).toHaveLength(0);
+    expect(ziel.querySelector(".raw")!.textContent).toContain("N0CALL-9>APNU19");
+    await taste("<");
+    await waehle("N1ABC-9");
+    expect(get(aprsTrackPick)).toBeNull();
+    expect(markiert()).toHaveLength(0);
+  });
+
+  it("Auswahl endet, wenn der Punkt aus der Spur fällt", async () => {
+    await waehle();
+    await taste("<");
+    await taste("<");
+    const s = mitSpur("N0CALL-9");
+    applyStations({ stations: [{ ...s, track: s.track.slice(2) }], removed: [] });
+    await warte();
+    expect(get(aprsTrackPick)).toBeNull();
+  });
+
+  it("Fehler beim Holen der Frames: die Rohframes bleiben stehen", async () => {
+    vi.mocked(aprsTrackFrames).mockRejectedValue("kaputt");
+    await waehle();
+    await taste("<");
+    expect(zeilen()).toHaveLength(0);
+    expect(ziel.querySelector(".raw")!.textContent).toContain("N0CALL-9>APNU19");
+  });
+
+  it("von außen gesetzt: wählt die Station, öffnet die Seitenleiste und zentriert auf den Punkt", async () => {
+    aprsSideOpen.set(false);
+    await waehle("N0CALL-9");
+    const mapObj = (L as unknown as { __map: Record<string, ReturnType<typeof vi.fn>> }).__map;
+    mapObj.setView!.mockClear();
+    aprsTrackPick.set({ key: "N1ABC-9", ms: ms(1) });
+    await warte();
+    expect(get(aprsSelected)).toBe("N1ABC-9");
+    expect(get(aprsSideOpen)).toBe(true);
+    expect(get(aprsTrackPick)).toEqual({ key: "N1ABC-9", ms: ms(1) });
+    expect(mapObj.setView!.mock.calls.map((a) => a[0])).toEqual([[47.81, 14]]);
+    expect(markiert().map((k) => k.pos)).toEqual([[47.81, 14]]);
+    // Schritte mit den Tasten zentrieren nicht.
+    mapObj.setView!.mockClear();
+    await taste("<");
+    expect(mapObj.setView).not.toHaveBeenCalled();
+  });
+
+  it("von außen vor dem Öffnen der Karte gesetzt: wirkt beim Öffnen", async () => {
+    unmount(c);
+    aprsTrackPick.set({ key: "N1ABC-9", ms: ms(1) });
+    c = mount(AprsView, { target: ziel });
+    await warte();
+    expect(get(aprsSelected)).toBe("N1ABC-9");
+    expect(markiert().map((k) => k.pos)).toEqual([[47.81, 14]]);
+  });
+
+  it("Kürzelliste nennt < und >", async () => {
+    await taste("?");
+    expect(ziel.querySelector('[data-testid="aprs-keys"]')!.textContent).toContain("< >");
   });
 });

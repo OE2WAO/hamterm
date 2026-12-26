@@ -1701,6 +1701,7 @@
   "aprs_key_esc": "Filter beenden (alle Stationen)",
   "aprs_key_0": "Alle Stationen zeigen",
   "aprs_key_dot": "Auf die Spur der gewählten Station zoomen, nur sie zeigen",
+  "aprs_key_step": "Einen Frame der Spur zurück / vor (Punkt markiert)",
   "aprs_key_b": "Vorherige Ansicht (auch Rücktaste, Rechtsklick)",
   "aprs_key_tab": "Zwischen zwei Ansichten wechseln",
   "aprs_key_c": "Karte auf den Mauszeiger zentrieren",

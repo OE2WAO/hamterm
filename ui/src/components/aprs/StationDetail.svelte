@@ -1,7 +1,8 @@
 <script lang="ts">
   // Detail der gewählten APRS-Station (oben in der Seitenleiste).
-  import type { AprsStation } from "../../lib/api";
-  import { bearingDeg, compass, stationDistance, symbolName, NET_PORT, type Position } from "../../lib/aprs";
+  import { untrack } from "svelte";
+  import { aprsTrackFrames, type AprsStation, type AprsTrackFrame } from "../../lib/api";
+  import { aprsTrackPick, bearingDeg, compass, stationDistance, symbolName, NET_PORT, type Position } from "../../lib/aprs";
   import { fmtCoord, fmtDist, units } from "../../lib/units";
   import AprsSymbol from "./AprsSymbol.svelte";
   import { dateStyle, fmtTimeSec } from "../../lib/datetime";
@@ -17,6 +18,38 @@
 
   /** Angezeigte Rohframes (neueste zuerst). */
   const RAW_LINES = 5;
+
+  // ---- Gewählter Spurpunkt: statt der letzten Rohpakete die Frames der Spur ----
+  let pickMs = $derived(station && $aprsTrackPick?.key === station.key ? $aprsTrackPick.ms : null);
+  /** Wechselt, wenn die Frames neu zu holen sind: andere Station oder neues Paket. */
+  let fetchSig = $derived(station && pickMs !== null ? `${station.key}|${station.last_ms}|${station.track.length}` : "");
+  let frames = $state.raw<{ key: string; list: AprsTrackFrame[] } | null>(null);
+  $effect(() => {
+    if (!fetchSig) return;
+    const key = untrack(() => station!.key);
+    let alive = true;
+    aprsTrackFrames(key)
+      .then((list) => {
+        if (alive) frames = { key, list };
+      })
+      .catch(() => {
+        if (alive) frames = null;
+      });
+    return () => {
+      alive = false;
+    };
+  });
+  /** Neueste zuerst; `null` = Rohpakete wie ohne Auswahl (auch solange geladen wird). */
+  let lines = $derived(pickMs !== null && frames && frames.key === station?.key && frames.list.length ? [...frames.list].reverse() : null);
+
+  // Gewählte Zeile ins Bild rollen: bei anderer Auswahl und wenn die Liste erscheint.
+  let box: HTMLDivElement | undefined = $state();
+  let listShown = $derived(lines !== null);
+  $effect(() => {
+    void pickMs;
+    if (!listShown) return;
+    box?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
+  });
 
   let stil = $derived(dateStyle($settings?.ui.date_format, $lang));
   const portName = (id: number) => $settings?.ports.find((p) => p.id === id)?.name || `#${id}`;
@@ -86,7 +119,13 @@
     </div>
     {#if s.comment}<div class="cmt">{s.comment}</div>{/if}
     {#if s.echo_by}<div class="echo">{fill($t("aprs_echo"), { call: s.echo_by })}</div>{/if}
-    {#if s.raw.length}
+    {#if lines}
+      <div class="raw list" bind:this={box} aria-label={$t("aprs_raw")} title={$t("aprs_raw")} data-testid="aprs-detail-raw">
+        {#each lines as f, i (i)}
+          <div class:pick={f.ms === pickMs} aria-current={f.ms === pickMs ? "true" : undefined}>{f.raw}</div>
+        {/each}
+      </div>
+    {:else if s.raw.length}
       <div class="raw" aria-label={$t("aprs_raw")} title={$t("aprs_raw")}>{s.raw.slice(0, RAW_LINES).join("\n")}</div>
     {/if}
     <div class="acts">
@@ -165,6 +204,19 @@
     max-height: 72px;
     overflow: auto;
     white-space: pre;
+  }
+  /* Zeilen einzeln: Leerraum zwischen ihnen zählt nicht, die Markierung reicht so weit wie die längste. */
+  .raw.list {
+    white-space: normal;
+  }
+  .raw.list > div {
+    white-space: pre;
+    width: max-content;
+    min-width: 100%;
+  }
+  .raw .pick {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+    color: var(--fg);
   }
   .acts {
     display: flex;

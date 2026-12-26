@@ -34,6 +34,13 @@ export const NET_PORT = 4294967295;
 export const aprsStations = writable<Map<string, AprsStation>>(new Map());
 /** Gewählte Station (Detail, hervorgehobene Spur). */
 export const aprsSelected = writable<string | null>(null);
+/**
+ * Gewählter Spurpunkt (Station und Zeit). Wird er von außen gesetzt, wählt die Karte die
+ * Station und zentriert auf den Punkt.
+ */
+export const aprsTrackPick = writable<{ key: string; ms: number } | null>(null);
+/** Zuletzt von der Karte verarbeitete Auswahl; ein anderes Objekt kam von außen. */
+export const trackPickSeen: { pick: object | null } = { pick: null };
 /** Seitenleiste in APRS offen (zugeklappt: nur Karte, weniger Rechenlast). */
 export const aprsSideOpen = writable(true);
 /** Hinweisfenster und Ton für neue APRS-Nachrichten stumm (wie der Glocken-Knopf im TERMINAL, bis zum Programmende). */
