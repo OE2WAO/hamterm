@@ -92,6 +92,22 @@ impl Engine {
         last.ok_or_else(|| "Nichts zu senden".into())
     }
 
+    /// Übergibt eine kurze Marke als genau einen I-Frame, auch bei kleinerem
+    /// `paclen`; bei aktivem //COMP gepackt. Ihre Zustellung wird verschluckt.
+    pub(super) fn link_send_marker(&mut self, id: SessionId, marker: &[u8]) {
+        let now = self.now_ms();
+        let Some(s) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let (sid, out) = if s.comp {
+            s.link.send_whole(&huffman::compress(marker), now)
+        } else {
+            s.link.send_whole(marker, now)
+        };
+        s.hidden_sends.insert(sid.0);
+        self.handle_outputs(id, out);
+    }
+
     /// `Command::SetCompression`: schaltet um, falls nötig (siehe dort).
     pub fn set_compression(&mut self, id: SessionId, on: bool) -> Result<CommandReply, String> {
         let s = self
