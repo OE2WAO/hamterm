@@ -86,7 +86,7 @@ export interface MonitorEntry {
   plain?: string | null;
   /** Gepackter Chat, Verlauf fehlt bis zum nächsten Neuvorladen. */
   plain_missing?: boolean;
-  /** Empfangener Frame, aus dem ein APRS-Spurpunkt entstand. */
+  /** Empfangener Frame: Spurpunkt der Position, die die Karte aus ihm übernahm. */
   aprs?: { key: string; ms: number };
 }
 

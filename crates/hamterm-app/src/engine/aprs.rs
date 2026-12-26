@@ -104,10 +104,22 @@ pub(super) fn wall_now() -> i64 {
 
 /// Ergebnis von `aprs_rx` für einen übernommenen Frame.
 pub(super) struct AprsRx {
-    /// Neu entstandener Spurpunkt (für den Monitor-Eintrag).
+    /// Spurpunkt der Position des Frames (für den Monitor-Eintrag).
     pub(super) point: Option<MonitorAprs>,
-    /// Zerlegtes Paket; Nachrichten verarbeitet der Aufrufer (`aprs_msg_rx`).
-    pub(super) packet: Packet,
+    /// Zerlegtes Paket, dessen Nachricht der Aufrufer noch verarbeitet
+    /// (`aprs_msg_rx`); `None` beim Doppel.
+    pub(super) packet: Option<Packet>,
+}
+
+/// Schlüssel der Station bzw. des Objekts, dessen Position `pkt` meldet.
+fn position_key(pkt: &Packet) -> Option<String> {
+    match &pkt.body {
+        Body::Object { name, .. } | Body::Item { name, .. } => {
+            Some(format!("{OBJECT_KEY_PREFIX}{name}"))
+        }
+        Body::Position(_) | Body::Weather { pos: Some(_), .. } => Some(pkt.src.clone()),
+        _ => None,
+    }
 }
 
 /// Digipeaterweg eines Frames als APRS-Pfad.
@@ -369,7 +381,8 @@ impl Engine {
     }
 
     /// Empfangener Frame (aus `on_frame`, vor der Digi-Prüfung): Ablage und
-    /// Stationstabelle. `None`, wenn er dort nicht übernommen wurde.
+    /// Stationstabelle. `None`, wenn er dort nicht übernommen wurde; die
+    /// erste Funk-Kopie eines Berichts aus NET liefert nur den Spurpunkt.
     pub(super) fn aprs_rx(&mut self, port: PortId, frame: &Frame, raw: &[u8]) -> Option<AprsRx> {
         let a = &self.settings.aprs;
         if !a.enabled || !a.rx_ports.contains(&port.0) || !is_aprs(frame) {
@@ -402,6 +415,14 @@ impl Engine {
                 if let Some(key) = self.aprs.table.note_rf(&src, &pkt, port.0, now) {
                     self.aprs_changed([key]);
                 }
+                let point = position_key(&pkt).and_then(|key| {
+                    let ms = self.aprs.table.last_point_ms(&key)?;
+                    Some(MonitorAprs { key, ms })
+                });
+                return Some(AprsRx {
+                    point,
+                    packet: None,
+                });
             }
             return None;
         }
@@ -430,7 +451,7 @@ impl Engine {
         self.aprs_changed(keys);
         Some(AprsRx {
             point: point.map(|(key, ms)| MonitorAprs { key, ms }),
-            packet: pkt,
+            packet: Some(pkt),
         })
     }
 
@@ -1199,18 +1220,48 @@ mod tests {
         assert_eq!(e.aprs.table.get("OE2ABC").unwrap().track.len(), 2);
     }
 
+    /// Verweis des einzigen empfangenen Monitor-Eintrags.
+    fn monitored(ev: &mut tokio::sync::broadcast::Receiver<Event>) -> Option<MonitorAprs> {
+        let got: Vec<_> = std::iter::from_fn(|| ev.try_recv().ok())
+            .filter_map(|e| match e {
+                Event::Monitor(m) if m.dir == Dir::Rx => Some(m.aprs),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(got.len(), 1, "ein Monitor-Eintrag");
+        got.into_iter().next().unwrap()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn monitor_entry_of_unchanged_position_refers_to_existing_point() {
+        let (mut e, mut ev, _fake) = engine();
+        let beacon = aprs_frame("OE2ABC", &[], &pos_info("48.10"));
+        rx(&mut e, P1, &beacon);
+        let first = monitored(&mut ev).expect("erster Punkt");
+        // Nach Ablauf des Dupe-Filters dieselbe Bake noch einmal.
+        tokio::time::advance(Duration::from_secs(120)).await;
+        rx(&mut e, P1, &beacon);
+        assert_eq!(monitored(&mut ev), Some(first));
+        assert_eq!(e.aprs.table.get("OE2ABC").unwrap().track.len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn monitor_entry_of_first_rf_copy_after_net() {
+        let (mut e, mut ev, _fake) = engine();
+        let info = pos_info("48.10");
+        e.aprs_net_rx(format!("OE2ABC>APRS,TCPIP*:{info}").as_bytes());
+        let ms = e.aprs.table.get("OE2ABC").unwrap().track[0].ms;
+        let f = aprs_frame("OE2ABC", &[], &info);
+        rx(&mut e, P1, &f);
+        let got = monitored(&mut ev).expect("Verweis auf den NET-Punkt");
+        assert_eq!((got.key.as_str(), got.ms), ("OE2ABC", ms));
+        // Weitere Funk-Kopien bleiben Doppel.
+        rx(&mut e, P1, &f);
+        assert_eq!(monitored(&mut ev), None);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn monitor_entry_points_to_track_point() {
-        fn monitored(ev: &mut tokio::sync::broadcast::Receiver<Event>) -> Option<MonitorAprs> {
-            let got: Vec<_> = std::iter::from_fn(|| ev.try_recv().ok())
-                .filter_map(|e| match e {
-                    Event::Monitor(m) if m.dir == Dir::Rx => Some(m.aprs),
-                    _ => None,
-                })
-                .collect();
-            assert_eq!(got.len(), 1, "ein Monitor-Eintrag");
-            got.into_iter().next().unwrap()
-        }
         let (mut e, mut ev, _fake) = engine();
         let beacon = aprs_frame("OE2ABC", &[], &pos_info("48.10"));
         rx(&mut e, P1, &beacon);

@@ -15,8 +15,7 @@ pub enum Dir {
     Debug,
 }
 
-/// Verweis eines empfangenen Frames auf den APRS-Spurpunkt, der aus ihm
-/// entstanden ist.
+/// Verweis eines empfangenen Frames auf den APRS-Spurpunkt seiner Position.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MonitorAprs {
     /// Schlüssel der Station bzw. des Objekts.
@@ -45,8 +44,8 @@ pub struct MonitorEntry {
     /// nächsten Neuvorladen (Einstieg mitten in der Verbindung).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plain_missing: bool,
-    /// Nur bei empfangenen Frames, die eine APRS-Position (neuen Spurpunkt)
-    /// ergeben haben.
+    /// Nur bei empfangenen Frames, deren APRS-Position die Karte verarbeitet
+    /// hat.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aprs: Option<MonitorAprs>,
 }

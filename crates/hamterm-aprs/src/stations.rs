@@ -257,11 +257,19 @@ impl Station {
     /// `dup` in die Spur und versetzt die Station nicht. Meldet die Station
     /// dieselbe Position gleich noch einmal, ist sie wirklich dort.
     ///
-    /// `true`, wenn aus diesem Bericht ein neuer Spurpunkt (kein `dup`)
-    /// entstanden ist.
-    fn set_position(&mut self, pos: Position, motion: Motion, raw: &str, now_ms: i64) -> bool {
+    /// Liefert die Zeit des sichtbaren (nicht `dup`) Spurpunkts, der für
+    /// diesen Bericht steht: des neuen oder bei unveränderter Position des
+    /// vorhandenen. `None` bei 0/0, unplausiblem Sprung und verzögert
+    /// wiederholter Bake.
+    fn set_position(
+        &mut self,
+        pos: Position,
+        motion: Motion,
+        raw: &str,
+        now_ms: i64,
+    ) -> Option<i64> {
         if pos.lat == 0.0 && pos.lon == 0.0 {
-            return false;
+            return None;
         }
         let point = TrackPoint {
             pos,
@@ -272,49 +280,52 @@ impl Station {
         };
         if let Some(p) = self.track.last_mut().filter(|p| p.dup && p.pos == pos) {
             p.dup = false;
+            let ms = p.ms;
             self.pos = Some(pos);
             self.pos_implausible = false;
             self.jump = None;
-            return false;
+            return Some(ms);
         }
         if self.is_delayed(&point) {
             self.push_point(TrackPoint { dup: true, ..point });
-            return false;
+            return None;
         }
         self.pos = Some(pos);
         let Some(last) = self.track.iter().rev().find(|p| !p.dup) else {
             self.track.push(point);
             self.pos_implausible = false;
             self.jump = None;
-            return true;
+            return Some(now_ms);
         };
         if last.pos == pos {
+            let ms = last.ms;
             self.pos_implausible = false;
             self.jump = None;
-            return false;
+            return Some(ms);
         }
         if plausible(last, &point) {
             self.pos_implausible = false;
             self.jump = None;
             self.push_point(point);
-            return true;
+            return Some(now_ms);
         }
         match self.jump.take() {
             // Gleiche Position zählt als stimmig (auch unter 1 s Abstand).
             Some(prev) if prev.pos == pos => {
+                let ms = prev.ms;
                 self.track = vec![prev];
                 self.pos_implausible = false;
-                false
+                Some(ms)
             }
             Some(prev) if plausible(&prev, &point) => {
                 self.track = vec![prev, point];
                 self.pos_implausible = false;
-                true
+                Some(now_ms)
             }
             _ => {
                 self.jump = Some(point);
                 self.pos_implausible = true;
-                false
+                None
             }
         }
     }
@@ -342,7 +353,7 @@ impl Station {
             .any(|p| p.pos == point.pos && p.motion == point.motion)
     }
 
-    fn apply_report(&mut self, r: &PosReport, raw: &str, now_ms: i64) -> bool {
+    fn apply_report(&mut self, r: &PosReport, raw: &str, now_ms: i64) -> Option<i64> {
         self.symbol = Some(r.symbol);
         self.comment = r.comment.clone();
         self.speed_kmh = r.speed_kmh;
@@ -381,8 +392,8 @@ impl StationTable {
         self.apply_with_point(pkt, port, now_ms).0
     }
 
-    /// Wie `apply`; zusätzlich Schlüssel und Zeit des Spurpunkts, falls aus
-    /// diesem Paket ein neuer (kein `dup`) entstanden ist.
+    /// Wie `apply`; zusätzlich Schlüssel und Zeit des sichtbaren Spurpunkts,
+    /// der für die Position dieses Pakets steht (siehe `set_position`).
     pub fn apply_with_point(
         &mut self,
         pkt: &Packet,
@@ -427,7 +438,7 @@ impl StationTable {
         }
         st.raw.insert(0, pkt.raw.clone());
         st.raw.truncate(RAW_MAX);
-        let new_point = match &pkt.body {
+        let point_ms = match &pkt.body {
             Body::Position(r) => st.apply_report(r, &pkt.raw, now_ms),
             Body::Object {
                 report, weather, ..
@@ -442,17 +453,23 @@ impl StationTable {
             }
             Body::Status { text } => {
                 st.status = text.clone();
-                false
+                None
             }
             Body::Weather { raw, pos } => {
                 st.weather = Some(raw.clone());
                 pos.as_ref()
-                    .is_some_and(|r| st.apply_report(r, &pkt.raw, now_ms))
+                    .and_then(|r| st.apply_report(r, &pkt.raw, now_ms))
             }
-            Body::Message(_) | Body::Other { .. } => false,
+            Body::Message(_) | Body::Other { .. } => None,
         };
-        let point = new_point.then(|| (key.clone(), now_ms));
+        let point = point_ms.map(|ms| (key.clone(), ms));
         (vec![key], point)
+    }
+
+    /// Zeit des letzten sichtbaren (nicht `dup`) Spurpunkts.
+    pub fn last_point_ms(&self, key: &str) -> Option<i64> {
+        let track = &self.stations.get(key)?.track;
+        track.iter().rev().find(|p| !p.dup).map(|p| p.ms)
     }
 
     /// Spurpunkte einer Station als (ms, Rohframe), Reihenfolge wie `track`.
@@ -577,17 +594,53 @@ mod tests {
             [(1000, a.raw.clone()), (600_000, b.raw.clone())]
         );
         assert!(t.track_frames("NIX").is_empty());
-        // Gleiche Position: kein neuer Punkt.
-        assert_eq!(t.apply_with_point(&b, 1, 700_000).1, None);
         // Die Oberfläche bekommt den Frame des älteren Punkts nicht.
-        let json = serde_json::to_string(t.get("OE2ABC").unwrap()).unwrap();
         t.apply(&pos_pkt("OE2ABC", &[], "48.30"), 1, 1_200_000);
         let s = t.get("OE2ABC").unwrap();
         assert!(s.raw.contains(&a.raw), "Station.raw unverändert");
         let track = serde_json::to_string(&s.track).unwrap();
-        assert!(json.contains("track"));
         assert!(!track.contains("OE2ABC>"), "{track}");
         assert!(!track.contains("raw"), "{track}");
+    }
+
+    #[test]
+    fn unchanged_position_refers_to_existing_point() {
+        let mut t = StationTable::new();
+        let a = pos_pkt("OE2ABC", &[], "48.10");
+        t.apply(&a, 1, 1000);
+        let again = pos_pkt("OE2ABC", &[hop("OE2XZR-10", true)], "48.10");
+        let (_, point) = t.apply_with_point(&again, 1, 60_000);
+        assert_eq!(point, Some(("OE2ABC".to_string(), 1000)));
+        assert_eq!(t.track_frames("OE2ABC"), [(1000, a.raw.clone())]);
+    }
+
+    #[test]
+    fn confirmed_dup_refers_to_formerly_dup_point() {
+        let mut t = StationTable::new();
+        let a = pos_pkt("OE2ABC", &[], "48.10");
+        t.apply(&a, 1, 0);
+        t.apply(&pos_pkt("OE2ABC", &[], "48.20"), 1, 600_000);
+        t.apply(&pos_pkt("OE2ABC", &[], "48.30"), 1, 1_200_000);
+        t.apply(&a, 1, 1_300_000);
+        assert_eq!(
+            t.apply_with_point(&a, 1, 1_400_000).1,
+            Some(("OE2ABC".to_string(), 1_300_000))
+        );
+    }
+
+    #[test]
+    fn restarted_track_refers_to_kept_point_and_jump_to_none() {
+        let mut t = StationTable::new();
+        let far = parse("OE2ABC", "APRS", &[], b"!4848.10N/01348.10E-x");
+        t.apply(&far, 0, 0);
+        let real = pos_pkt("OE2ABC", &[], "48.10");
+        assert_eq!(t.apply_with_point(&real, 0, 60_000).1, None, "Sprung");
+        assert_eq!(
+            t.apply_with_point(&real, 0, 120_000).1,
+            Some(("OE2ABC".to_string(), 60_000))
+        );
+        let zero = parse("OE2ABC", "APRS", &[], b"!0000.00N/00000.00E-x");
+        assert_eq!(t.apply_with_point(&zero, 0, 180_000).1, None);
     }
 
     #[test]

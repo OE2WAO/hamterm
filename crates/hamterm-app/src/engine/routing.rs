@@ -78,9 +78,10 @@ impl Engine {
         };
         // APRS liest auch Frames, die noch über einen Digi laufen sollen. Die
         // Position kommt vor dem Monitor-Eintrag (er verweist auf den
-        // Spurpunkt), Nachrichten (samt ack) erst danach.
+        // Spurpunkt), Nachrichten (samt ack) erst danach. Stationsereignisse
+        // und Meldungen zur Ablage können so vor der RX-Zeile stehen.
         let aprs = self.aprs_rx(port, &frame, &raw);
-        let (point, pkt) = aprs.map_or((None, None), |a| (a.point, Some(a.packet)));
+        let (point, pkt) = aprs.map_or((None, None), |a| (a.point, a.packet));
         self.monitor_frame_aprs(port, Dir::Rx, &frame, &raw, point);
         self.heard_frame(&frame.addr.src.to_string(), port);
         if let Some(pkt) = pkt {
