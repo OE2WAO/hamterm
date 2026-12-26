@@ -27,6 +27,7 @@
   } from "../../lib/mail";
   import { callEntry, defaultCall, ownCallList } from "../../lib/ownCalls";
   import { RadioRouteForm } from "../../lib/radioRoute.svelte";
+  import { EXT_MODEM_NAMES } from "../../lib/portStatus";
   import { routeNameKey, WINLINK_TEST_HOST, WINLINK_TEST_PORT, winlinkModemGatewayValid, winlinkTestMode } from "../../lib/winlink";
   import { changeSettings, settings } from "../../lib/stores";
 
@@ -433,7 +434,7 @@
     <div class="form-grid">
       <label class="field"
         ><span>{$t("wl_modem_port")}</span><select id="wl-modem-port" disabled={modemPorts.length === 0} value={modemPortWahl} onchange={(e) => modem.change((m) => ({ ...m, port: Number(e.currentTarget.value) }))}
-          >{#each modemPorts as p (p.id)}<option value={p.id}>{p.name}</option>{:else}<option value="0">{$t("ml_radio_port_none")}</option>{/each}</select
+          >{#each modemPorts as p (p.id)}<option value={p.id}>{p.name}{p.kind?.type === "external_modem" ? ` (${EXT_MODEM_NAMES[p.kind.modem]})` : ""}</option>{:else}<option value="0">{$t("ml_radio_port_none")}</option>{/each}</select
         >{#if modemPorts.length === 0}<small class="mhint warn" data-hint="wl-modem-no-port">{$t("wl_modem_no_port")}</small>{:else if modemPortUngueltig}<small
             class="mhint warn"
             data-hint="wl-modem-port-invalid">{fill($t("ml_radio_port_invalid"), { call: eigenesRufzeichen })}</small

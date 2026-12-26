@@ -36,6 +36,8 @@ const MUSTER: [RegExp, string][] = [
   // Winlink über Packet (Optionen → Winlink)
   [/^Gateway-Rufzeichen fehlt$/, "eng_wl_gateway_missing"],
   [/^Gateway-Rufzeichen mit SSID angeben \(z\. B\. OE2XZR-11\)$/, "eng_wl_gateway_ssid"],
+  [/^Gateway-Rufzeichen über Funkmodem ungültig$/, "eng_wl_modem_gateway"],
+  [/^Abgleich-Intervall über Funkmodem: 0 oder mindestens 10 Minuten$/, "eng_wl_modem_interval"],
   [/^Verbindung gehört dem Winlink-Abgleich – keine Eingabe$/, "eng_wl_pure_input"],
   [/^Winlink ist aus – bitte in den Optionen einschalten$/, "eng_wl_off"],
   [/^Telnet ist aus – bitte in den Optionen einschalten$/, "eng_wl_telnet_off"],

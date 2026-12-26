@@ -510,6 +510,7 @@ pub async fn save_settings(
     for c in &settings.calls {
         c.mail.validate()?;
         c.winlink.packet.validate()?;
+        c.winlink.modem.validate()?;
     }
     settings.aprs.validate()?;
     settings.map.validate()?;

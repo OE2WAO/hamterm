@@ -1486,6 +1486,8 @@
   "eng_path_max_digis": "Al massimo {n} digipeater (V) per passo",
   "eng_wl_gateway_missing": "Nominativo del gateway mancante",
   "eng_wl_gateway_ssid": "Indicare il nominativo del gateway con SSID (ad es. OE2XZR-11)",
+  "eng_wl_modem_gateway": "Nominativo del gateway via modem radio non valido",
+  "eng_wl_modem_interval": "Intervallo di sincronizzazione via modem radio: 0 o almeno 10 minuti",
   "eng_wl_pure_input": "La connessione appartiene alla sincronizzazione Winlink – nessun input",
   "eng_wl_off": "Winlink è disattivato – attivarlo nelle opzioni",
   "eng_wl_telnet_off": "Telnet è disattivato – attivarlo nelle opzioni",

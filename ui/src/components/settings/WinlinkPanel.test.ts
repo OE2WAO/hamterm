@@ -390,7 +390,7 @@ describe("WinlinkPanel", () => {
     const extern = (id: number, name: string) => ({ id, name, enabled: true, kind: { type: "external_modem", modem: "ardop" } }) as never;
     const mitModem = (w: Parameters<typeof basis>[0] = {}) => {
       const s = basis({ enabled: true, modem, ...w });
-      s.ports = [{ id: 1, name: "AXUDP", enabled: true, kind: { type: "axudp" } } as never, extern(2, "ARDOP"), extern(3, "Fremd")];
+      s.ports = [{ id: 1, name: "AXUDP", enabled: true, kind: { type: "axudp" } } as never, extern(2, "KW"), extern(3, "Fremd")];
       s.calls[0].profiles[0].ports = [1, 2];
       return s;
     };
@@ -401,7 +401,7 @@ describe("WinlinkPanel", () => {
       einhaengen();
       await warten();
       expect(ziel.textContent).toContain("Verbindung: Funkmodem");
-      expect(namen("#wl-modem-port")).toEqual(["ARDOP"]);
+      expect(namen("#wl-modem-port")).toEqual(["KW (ARDOP)"]);
       expect(q<HTMLSelectElement>("#wl-modem-port").selectedIndex).toBe(-1);
       expect(namen("#wl-packet-port")).toEqual(["AXUDP"]);
     });

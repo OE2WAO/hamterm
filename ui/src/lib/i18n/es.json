@@ -1486,6 +1486,8 @@
   "eng_path_max_digis": "Como máximo {n} digipetidores (V) por paso",
   "eng_wl_gateway_missing": "Falta el indicativo de la pasarela",
   "eng_wl_gateway_ssid": "Se necesita el indicativo de la pasarela con SSID (p. ej. OE2XZR-11)",
+  "eng_wl_modem_gateway": "Indicativo de la pasarela por módem de radio no válido",
+  "eng_wl_modem_interval": "Intervalo de sincronización por módem de radio: 0 o al menos 10 minutos",
   "eng_wl_pure_input": "La conexión pertenece a la sincronización Winlink: sin entrada",
   "eng_wl_off": "Winlink está desactivado: actívalo en los ajustes",
   "eng_wl_telnet_off": "Telnet está desactivado: actívalo en los ajustes",

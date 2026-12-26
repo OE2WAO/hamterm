@@ -2101,7 +2101,25 @@ impl WinlinkModem {
     pub fn ready(&self) -> bool {
         self.enabled && self.port != 0 && modem_gateway_valid(&self.gateway)
     }
+
+    /// Prüft Gateway (leer erlaubt) und Intervall beim Speichern.
+    pub fn validate(&self) -> Result<(), String> {
+        let g = self.gateway.trim();
+        if !g.is_empty() && !modem_gateway_valid(g) {
+            return Err(MSG_MODEM_GATEWAY.into());
+        }
+        if self.interval_min != 0 && self.interval_min < MAIL_RADIO_INTERVAL_MIN {
+            return Err(MSG_MODEM_INTERVAL.into());
+        }
+        Ok(())
+    }
 }
+
+/// Gateway des Wegs Funkmodem kein Rufzeichen.
+pub const MSG_MODEM_GATEWAY: &str = "Gateway-Rufzeichen über Funkmodem ungültig";
+/// Intervall des Wegs Funkmodem zu kurz.
+pub const MSG_MODEM_INTERVAL: &str =
+    "Abgleich-Intervall über Funkmodem: 0 oder mindestens 10 Minuten";
 
 /// AX.25-taugliches Rufzeichen, mit oder ohne SSID.
 fn modem_gateway_valid(g: &str) -> bool {
@@ -2320,6 +2338,12 @@ impl Settings {
             self.terminal.max_entries = clamped;
         }
         let first_port = self.ports.first().map(|p| p.id.0);
+        // Winlink über Packet nutzt nie ein externes Modem.
+        let first_packet_port = self
+            .ports
+            .iter()
+            .find(|p| !p.is_ext_modem())
+            .map(|p| p.id.0);
         for c in &mut self.calls {
             let mail = &mut c.mail;
             let m = mail.interval_min;
@@ -2381,10 +2405,10 @@ impl Settings {
                 ));
                 pk.interval_min = MAIL_RADIO_INTERVAL_MIN;
             }
-            // Port 0 = erster vorhandener Port, wie beim PR-Box-Abruf über
-            // Funk erst bei eingetragenem Gateway.
+            // Port 0 = erster Port, der kein externes Modem ist; wie beim
+            // PR-Box-Abruf über Funk erst bei eingetragenem Gateway.
             if pk.port == 0 && !pk.gateway.is_empty() {
-                if let Some(p) = first_port {
+                if let Some(p) = first_packet_port {
                     pk.port = p;
                 }
             }
@@ -3298,6 +3322,40 @@ box_type = \"{text}\"
         s.calls[0].winlink.packet.port = 7;
         s.sanitize();
         assert_eq!(s.calls[0].winlink.packet.port, 7);
+    }
+
+    #[test]
+    fn winlink_packet_port_zero_skips_modem_ports() {
+        let mut s = Settings::default();
+        s.ports.push(ext_modem(7, 8515));
+        s.set_single_call("OE0ABC", 0);
+        s.calls[0].winlink.packet.gateway = "OE0RMS-10".into();
+        s.sanitize();
+        // Nur ein Modemport: 0 bleibt.
+        assert_eq!(s.calls[0].winlink.packet.port, 0);
+        let other = sample().ports[0].clone();
+        let id = other.id.0;
+        s.ports.push(other);
+        s.sanitize();
+        assert_eq!(s.calls[0].winlink.packet.port, id);
+    }
+
+    #[test]
+    fn winlink_modem_validate() {
+        let mut m = WinlinkModem::default();
+        assert_eq!(m.validate(), Ok(()));
+        m.enabled = true;
+        assert_eq!(m.validate(), Ok(()));
+        m.gateway = "oe0rms".into();
+        m.interval_min = MAIL_RADIO_INTERVAL_MIN;
+        assert_eq!(m.validate(), Ok(()));
+        m.gateway = "OE0 RMS".into();
+        assert_eq!(m.validate(), Err(MSG_MODEM_GATEWAY.to_string()));
+        m.gateway = "OE0RMS-10".into();
+        m.interval_min = MAIL_RADIO_INTERVAL_MIN - 1;
+        assert_eq!(m.validate(), Err(MSG_MODEM_INTERVAL.to_string()));
+        m.interval_min = 0;
+        assert_eq!(m.validate(), Ok(()));
     }
 
     #[test]

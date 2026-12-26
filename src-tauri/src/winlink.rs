@@ -34,7 +34,8 @@ use hamterm_app::store::mail::{MailAccount, MailCounts, MailMessage};
 use hamterm_app::store::Store;
 use hamterm_app::vault::SecretKind;
 use hamterm_app::{Credentials, EngineHandle};
-use hamterm_transport::PortId;
+use hamterm_ax25::Callsign;
+use hamterm_transport::{ExtModemType, PortId, VARA_CALLS_MAX};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use zeroize::Zeroizing;
@@ -725,12 +726,14 @@ impl PacketPlan {
 
 /// Port, Quelle und Weg für Winlink über Packet. Das Winlink-Rufzeichen
 /// muss ein eigenes mit Unterkonfiguration auf dem Port sein (nie mit
-/// fremdem Rufzeichen senden). Port 0 = erster vorhandener.
+/// fremdem Rufzeichen senden). Port 0 = erster Port, der kein externes Modem
+/// ist.
 fn packet_plan(settings: &Settings, call: &str, w: &WinlinkSettings) -> Result<PacketPlan, String> {
     let port = match w.packet.port {
         0 => settings
             .ports
-            .first()
+            .iter()
+            .find(|p| !p.is_ext_modem())
             .map(|p| p.id)
             .ok_or(MSG_WL_PACKET_OFF)?,
         n => PortId(n),
@@ -780,18 +783,42 @@ fn modem_plan(settings: &Settings, call: &str, w: &WinlinkSettings) -> Result<Pa
             _ => None,
         })
         .ok_or(MSG_WL_MODEM_OFF)?;
-    let source = w.effective_call(call);
-    let missing = || {
+    let entered = w.effective_call(call);
+    let missing = |source: &str| {
         format!(
-            "Winlink über Funkmodem: {source} ist auf Port {} nicht eingerichtet",
+            "Winlink über Funkmodem: {source} ist auf Port {} nicht eingerichtet \
+             (SSID in keiner Unterkonfiguration des Ports)",
             port_label(settings, port)
         )
     };
+    // Kanonische Schreibweise („-0“ entfällt) wie in den Rufzeichen des Modems.
+    let parsed = Callsign::parse(&entered).map_err(|_| missing(&entered))?;
+    let source = parsed.to_string();
+    // Die Unterkonfiguration des Ports, deren Vorrat die SSID enthält (die
+    // Engine prüft nur deren Vorrat); Vorrang wie `mail_profile_for_port`.
     let profile = settings
-        .mail_profile_for_port(&source, port)
-        .map_err(|_| missing())?;
-    if !settings.ext_modem_calls(port).contains(&source) {
-        return Err(missing());
+        .call_entry(&source)
+        .and_then(|e| {
+            e.profiles
+                .iter()
+                .filter(|p| p.has_port(port) && p.ssids.contains(&parsed.ssid))
+                .min_by_key(|p| (p.id != settings.station.default_profile, p.id))
+        })
+        .map(|p| p.id)
+        .or_else(|| settings.mail_profile_for_port(&source, port).ok())
+        .ok_or_else(|| missing(&source))?;
+    let at = settings
+        .ext_modem_calls(port)
+        .iter()
+        .position(|c| *c == source)
+        .ok_or_else(|| missing(&source))?;
+    // VARA meldet nur die ersten Rufzeichen an (`MYCALL`).
+    if matches!(kind, ExtModemType::VaraHf | ExtModemType::VaraFm) && at >= VARA_CALLS_MAX {
+        return Err(format!(
+            "Winlink über Funkmodem: {source} ist auf Port {} nicht eingerichtet \
+             (das Modem meldet nur die ersten {VARA_CALLS_MAX} Rufzeichen des Ports an)",
+            port_label(settings, port)
+        ));
     }
     Ok(PacketPlan {
         modem: true,
@@ -3250,7 +3277,8 @@ mod tests {
 
     #[test]
     fn modem_plan_requires_call_on_modem() {
-        let want = "Winlink über Funkmodem: OE0ABC ist auf Port ardop3 nicht eingerichtet";
+        let want = "Winlink über Funkmodem: OE0ABC ist auf Port ardop3 nicht eingerichtet \
+                    (SSID in keiner Unterkonfiguration des Ports)";
         // Vorrat ohne SSID 0.
         let mut s = modem_settings();
         for p in &mut s.calls[0].profiles {
@@ -3278,10 +3306,78 @@ mod tests {
             ..WinlinkPacket::default()
         };
         assert_refused(&s, MSG_WL_PACKET_OFF);
-        // „Erster Port“ ist ein Modemport: ebenso.
+        // Nur Modemports: „erster Port“ gibt es nicht.
         s.calls[0].winlink.packet.port = 0;
-        s.ports.swap(0, 1);
+        s.ports.remove(0);
         assert_refused(&s, MSG_WL_PACKET_OFF);
+    }
+
+    /// Port 0 nimmt den ersten Port, der kein externes Modem ist.
+    #[test]
+    fn packet_port_zero_skips_modem_ports() {
+        let mut s = modem_settings();
+        s.ports.swap(0, 1);
+        let w = &mut s.calls[0].winlink;
+        w.packet = WinlinkPacket {
+            enabled: true,
+            port: 0,
+            gateway: GW.into(),
+            ..WinlinkPacket::default()
+        };
+        let plan = packet_plan(&s, "OE0ABC", &s.calls[0].winlink).unwrap();
+        assert_eq!(plan.port, PortId(1));
+    }
+
+    /// Zwei Unterkonfigurationen auf dem Modemport: Es zählt die, deren
+    /// Vorrat die SSID des Winlink-Rufzeichens enthält.
+    #[test]
+    fn modem_plan_takes_profile_with_the_ssid() {
+        let mut s = modem_settings();
+        let mut first = s.calls[0].profiles[0].clone();
+        first.id = 1;
+        first.ssids = vec![1];
+        first.ports = vec![3];
+        let mut second = first.clone();
+        second.id = 2;
+        second.ssids = vec![0];
+        s.calls[0].profiles = vec![first, second];
+        s.station.default_profile = 1;
+        let plan = modem_plan(&s, "OE0ABC", &s.calls[0].winlink).unwrap();
+        assert_eq!((plan.profile, plan.source.as_str()), (2, "OE0ABC"));
+    }
+
+    #[test]
+    fn modem_plan_normalises_ssid_zero() {
+        let mut s = modem_settings();
+        s.calls[0].winlink.call = "OE0ABC-0".into();
+        let plan = modem_plan(&s, "OE0ABC", &s.calls[0].winlink).unwrap();
+        assert_eq!(plan.source, "OE0ABC");
+    }
+
+    /// VARA meldet nur die ersten fünf Rufzeichen an; ARDOP kennt die Grenze
+    /// nicht.
+    #[test]
+    fn modem_plan_vara_checks_only_first_calls() {
+        let mut s = modem_settings();
+        for p in &mut s.calls[0].profiles {
+            p.ssids = (0..=6).collect();
+        }
+        // Fünftes Rufzeichen geht noch, das sechste nicht.
+        let set = |s: &mut Settings, call: &str| s.calls[0].winlink.call = call.into();
+        set(&mut s, "OE0ABC-5");
+        assert!(modem_plan(&s, "OE0ABC", &s.calls[0].winlink).is_ok());
+        let vara = r#"{"id":3,"name":"vara3","kind":{"type":"external_modem",
+            "modem":"vara_hf","port":8300,"bandwidth":2300,"ptt":"none"}}"#;
+        s.ports[1] = serde_json::from_str(vara).unwrap();
+        // Vorrat 0..=6: OE0ABC, -0 entfällt als Doppel, -1 … -4 sind 2. bis 5.
+        set(&mut s, "OE0ABC-4");
+        assert!(modem_plan(&s, "OE0ABC", &s.calls[0].winlink).is_ok());
+        set(&mut s, "OE0ABC-5");
+        assert_refused(
+            &s,
+            "Winlink über Funkmodem: OE0ABC-5 ist auf Port vara3 nicht eingerichtet \
+             (das Modem meldet nur die ersten 5 Rufzeichen des Ports an)",
+        );
     }
 
     #[test]

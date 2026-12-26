@@ -1183,7 +1183,7 @@ async fn gateway_connect_rejects_local_outside_pool() {
                 .unwrap_err();
         assert_eq!(
             err,
-            format!("Winlink-Rufzeichen {local} ist auf Port KW nicht eingerichtet")
+            format!("Rufzeichen {local} ist auf Port KW nicht eingerichtet")
         );
     }
     assert_eq!(first_connect(&mut t), None);
@@ -1238,7 +1238,7 @@ async fn modem_port_is_reported() {
 
 use crate::mail::winlink::b2f::{Credentials as WlCredentials, SessionParams};
 use crate::mail::winlink::cmssim::CmsState;
-use crate::mail::winlink::link::ByteLink;
+use crate::mail::winlink::link::{ByteLink, LinkError};
 use crate::mail::winlink::message::{new_mid, WlMessage};
 use crate::mail::winlink::packet::{connect_gateway, modem_wait};
 use crate::mail::winlink::sync::sync_with;
@@ -1261,6 +1261,9 @@ struct ModemSim {
     /// Modem nichts mehr aus: `BUFFER` wächst, nie `BUFFER 0`, nichts geht
     /// ans RMS. Dabei wird dieses Kennzeichen gesetzt (Abbruch des Nutzers).
     stall: Option<Arc<AtomicBool>>,
+    /// Ist das RMS fertig, meldet das Modem von sich aus `DISCONNECTED` (das
+    /// RMS trennt zuerst) und setzt dieses Kennzeichen.
+    rms_disc: Option<Arc<AtomicBool>>,
 }
 
 /// Spielt das Modem samt RMS: verbindet auf `ARQCALL` zu [`RMS`], reicht die
@@ -1289,8 +1292,15 @@ fn rms_modem(
                 match g.recv(Duration::ZERO) {
                     Ok(Some(d)) => send(ExtModemEvent::Data(d)),
                     Ok(None) => {}
-                    // Das RMS ist fertig; getrennt wird auf Wunsch von hamterm.
-                    Err(_) => gw = None,
+                    // Das RMS ist fertig; getrennt wird auf Wunsch von hamterm,
+                    // außer mit `rms_disc`.
+                    Err(_) => {
+                        gw = None;
+                        if let Some(flag) = &sim.rms_disc {
+                            send(ExtModemEvent::Disconnected);
+                            flag.store(true, Ordering::Relaxed);
+                        }
+                    }
                 }
             }
             let cmd = match cmds.try_recv() {
@@ -1473,6 +1483,7 @@ fn winlink_sync_over(port: PortSettings, kind: ExtModemType) {
             answer: true,
             confirm_disc: true,
             stall: None,
+            rms_disc: None,
         },
     );
     rig.cms.deliver(
@@ -1575,6 +1586,7 @@ fn winlink_abort_during_connect_leaves_modem_usable() {
             answer: false,
             confirm_disc: false,
             stall: None,
+            rms_disc: None,
         },
     );
     let route = parse_route("", RMS).unwrap();
@@ -1630,6 +1642,7 @@ fn winlink_abort_during_transfer_leaves_modem_usable() {
             answer: true,
             confirm_disc: false,
             stall: Some(abort.clone()),
+            rms_disc: None,
         },
     );
     let store = Store::open_memory().unwrap();
@@ -1680,4 +1693,84 @@ fn winlink_abort_during_transfer_leaves_modem_usable() {
         Ok(CommandReply::Session(_))
     ));
     assert_eq!(rig.connect_seen("OE0ABC", 0), "OE2WAO");
+}
+
+/// Leitung, deren `close` nichts tut.
+struct KeepOpen<'a>(&'a mut dyn ByteLink);
+
+impl ByteLink for KeepOpen<'_> {
+    fn send(&mut self, data: &[u8]) -> Result<(), LinkError> {
+        self.0.send(data)
+    }
+    fn recv(&mut self, wait: Duration) -> Result<Option<Vec<u8>>, LinkError> {
+        self.0.recv(wait)
+    }
+    fn close(&mut self) {}
+}
+
+/// Das RMS trennt nach dem Ende der B2F-Sitzung zuerst: kein Fehler,
+/// `close` kehrt gleich zurück, an das Modem geht nichts mehr, und ein
+/// Terminal-Connect wird sofort angenommen. Die B2F-Sitzung schließt die
+/// Leitung sonst selbst; [`KeepOpen`] hält sie offen, bis die Trennung des RMS
+/// angekommen ist.
+#[test]
+fn winlink_rms_disconnects_first() {
+    let gone = Arc::new(AtomicBool::new(false));
+    let rig = WlRig::start(
+        ext_port(),
+        ModemSim {
+            answer: true,
+            confirm_disc: true,
+            stall: None,
+            rms_disc: Some(gone.clone()),
+        },
+    );
+    let store = Store::open_memory().unwrap();
+    let raw = "From: OE2WAO\nTo: OE0ABC\nSubject: Hinaus\nMIME-Version: 1.0\n\
+               Content-Type: text/plain; charset=utf-8\n\nText hinaus\n";
+    store
+        .winlink_of("OE2WAO")
+        .queue_mime("OE0ABC", "Hinaus", raw.as_bytes(), &new_mid())
+        .unwrap();
+    let route = parse_route("", RMS).unwrap();
+    let abort = AtomicBool::new(false);
+    let mut events = rig.h.subscribe();
+    let mut link =
+        connect_gateway(&rig.h, P1, 1, &route, &abort, &|_| {}, Some("OE2WAO-5")).unwrap();
+    let rep = sync_with(
+        &store,
+        "OE2WAO",
+        &wl_creds(),
+        &mut KeepOpen(&mut link),
+        &SessionParams::modem(modem_wait(ExtModemType::Ardop)),
+    );
+    assert_eq!(rep.error, None, "{rep:?}");
+    assert_eq!(rep.sent, 1, "{rep:?}");
+    // Erst schließen, wenn die Engine die Trennung des RMS verarbeitet hat.
+    let end = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        assert!(std::time::Instant::now() < end, "keine Trennung");
+        match events.try_recv() {
+            Ok(Event::SessionState {
+                state: LinkState::Disconnected,
+                ..
+            }) => break,
+            Ok(_) => {}
+            Err(_) => std::thread::sleep(Duration::from_millis(5)),
+        }
+    }
+    assert!(gone.load(Ordering::Relaxed));
+    let t0 = std::time::Instant::now();
+    link.close();
+    assert!(t0.elapsed() < Duration::from_secs(5), "{:?}", t0.elapsed());
+    assert!(matches!(
+        rig.terminal_connect("OE0ABC"),
+        Ok(CommandReply::Session(_))
+    ));
+    assert_eq!(rig.connect_seen("OE0ABC", 0), "OE2WAO");
+    let seen = rig.seen();
+    assert!(
+        !seen.contains(&ExtModemCmd::Disconnect) && !seen.contains(&ExtModemCmd::Abort),
+        "{seen:?}"
+    );
 }

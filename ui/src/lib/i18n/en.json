@@ -1486,6 +1486,8 @@
   "eng_path_max_digis": "At most {n} digipeaters (V) per step",
   "eng_wl_gateway_missing": "Gateway callsign missing",
   "eng_wl_gateway_ssid": "Gateway callsign with SSID required (e.g. OE2XZR-11)",
+  "eng_wl_modem_gateway": "Invalid gateway callsign for radio modem",
+  "eng_wl_modem_interval": "Sync interval over radio modem: 0 or at least 10 minutes",
   "eng_wl_pure_input": "Connection belongs to the Winlink sync – no input",
   "eng_wl_off": "Winlink is off – please turn it on in the options",
   "eng_wl_telnet_off": "Telnet is off – please turn it on in the options",

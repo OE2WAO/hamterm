@@ -1289,7 +1289,7 @@ impl Engine {
                     .filter(|l| l.call == own.call && pool.contains(&l.ssid))
                     .ok_or_else(|| {
                         format!(
-                            "Winlink-Rufzeichen {c} ist auf Port {} nicht eingerichtet",
+                            "Rufzeichen {c} ist auf Port {} nicht eingerichtet",
                             cfg.name
                         )
                     })?;
