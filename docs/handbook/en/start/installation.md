@@ -1,0 +1,50 @@
+# Installation
+
+hamterm is available for Windows, Linux and Raspberry Pi. You do not need to install anything else.
+
+## Download
+
+Open the [download page](https://github.com/OE2WAO/hamterm/releases) and pick the right file from the latest release:
+
+| System | File name ends in |
+|---|---|
+| Windows (64-bit) | `_x64-setup.exe` |
+| Debian, Ubuntu, Linux Mint (64-bit) | `_amd64.deb` |
+| Raspberry Pi OS 64-bit | `_arm64.deb` |
+| Raspberry Pi OS 32-bit, Pi 2 and newer | `_armhf.deb` |
+| 32-bit PC with Debian 12 or newer | `_i386.deb` |
+| Fedora | `.x86_64.rpm` |
+
+The last three are not part of every release.
+
+## Windows
+
+1. Open the downloaded file.
+2. If Windows reports "Windows protected your PC", click **More info** and then **Run anyway**. The message appears because the installer is not signed yet.
+3. Follow the installer. Administrator rights are not needed.
+
+## Debian, Ubuntu, Mint and Raspberry Pi
+
+Open a terminal in the download folder and enter the following, using the name of your file:
+
+```bash
+sudo apt install ./hamterm_<version>_amd64.deb
+```
+
+hamterm then appears in the menu under "Hamradio".
+
+If you use a TNC, a radio or a PTT circuit on a serial port, give your user the right to access it, then log in again:
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+## Updating
+
+Simply install the new version over the old one. Your settings are kept.
+
+## Choosing the language
+
+Change the language at the top right of the title bar or under **[[nav_settings]] › [[set_program]] › [[set_language]]**.
+
+Continue with [Set up your callsign](./callsign).

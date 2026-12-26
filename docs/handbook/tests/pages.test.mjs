@@ -18,3 +18,13 @@ for (const lang of LANGS)
       assert.doesNotMatch(read(lang, p), FORBIDDEN);
       assert.doesNotMatch(read(lang, p), FOREIGN_CALL);
     });
+
+const keysIn = (lang, p) => [...read(lang, p).matchAll(/\[\[([a-z]\w*)\]\]/g)].map((m) => m[1]).sort();
+const anchorsIn = (lang, p) => [...read(lang, p).matchAll(/\{#([\w-]+)\}/g)].map((m) => m[1]);
+
+for (const p of pages("de"))
+  test(`${p}: gleiche Bezeichnungen und Sprungziele in beiden Sprachen`, () => {
+    assert.ok(pages("en").includes(p), `en/${p} fehlt`);
+    assert.deepEqual(keysIn("en", p), keysIn("de", p));
+    assert.deepEqual(anchorsIn("en", p), anchorsIn("de", p));
+  });
