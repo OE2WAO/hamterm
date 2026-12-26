@@ -37,6 +37,9 @@ struct Open {
 }
 
 /// Nachricht an den Journal-Thread.
+// Fast jede Nachricht ist ein `Event`; ein `Box` brächte nur eine Allokation
+// je Ereignis.
+#[allow(clippy::large_enum_variant)]
 pub enum JournalMsg {
     Event(Event),
     /// Antwort, sobald alles vorher Gesendete verarbeitet ist.

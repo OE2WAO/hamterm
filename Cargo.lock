@@ -2014,6 +2014,7 @@ name = "hamterm-aprs"
 version = "0.9.7"
 dependencies = [
  "serde",
+ "serde_json",
 ]
 
 [[package]]

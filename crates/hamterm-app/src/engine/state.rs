@@ -16,7 +16,7 @@ use super::{CommandReply, Credentials, Event, Journal, PortStatus, SessionId};
 use crate::diagnostics::TARGET_ENGINE;
 use crate::hops::HopTracker;
 use crate::incoming::Directory;
-use crate::monitor::{wall_ms, Dir, MonitorEntry};
+use crate::monitor::{wall_ms, Dir, MonitorAprs, MonitorEntry};
 use crate::own_calls::{profile_label, ProfileId};
 use crate::pcap::PcapWriter;
 use crate::peer::ControlFilter;
@@ -535,6 +535,18 @@ impl Engine {
 
     /// Monitor-Eintrag und Mitschnitt für einen Frame.
     pub fn monitor_frame(&mut self, port: PortId, dir: Dir, frame: &Frame, raw: &[u8]) {
+        self.monitor_frame_aprs(port, dir, frame, raw, None);
+    }
+
+    /// Wie `monitor_frame`, mit Verweis auf den APRS-Spurpunkt des Frames.
+    pub fn monitor_frame_aprs(
+        &mut self,
+        port: PortId,
+        dir: Dir,
+        frame: &Frame,
+        raw: &[u8],
+        aprs: Option<MonitorAprs>,
+    ) {
         let t = wall_ms();
         if let Some(w) = self.capture.as_mut() {
             if let Err(e) = w.write(t, raw) {
@@ -543,6 +555,7 @@ impl Engine {
             }
         }
         let mut e = MonitorEntry::frame(t, port, dir, frame, raw.to_vec());
+        e.aprs = aprs;
         let plain = self.mon_chat.observe(port, frame);
         match &plain {
             Some(crate::monitor_chat::Plain::Text(p)) => e.plain = Some(p.clone()),

@@ -133,6 +133,11 @@ pub enum Command {
     BeaconStop,
     /// Alle bekannten APRS-Stationen; Antwort `CommandReply::AprsStations`.
     AprsStations,
+    /// Rohframes der Spurpunkte einer Station; Antwort
+    /// `CommandReply::AprsTrackFrames`.
+    AprsTrackFrames {
+        key: String,
+    },
     /// APRS-Bake sofort senden (nur bei vollständiger Einrichtung).
     AprsBeaconNow,
     /// APRS-Bake anhalten (`true`) bzw. fortsetzen; gilt bis Programmende.
@@ -642,6 +647,8 @@ pub enum CommandReply {
     Trace(u32),
     /// Alle bekannten APRS-Stationen (Antwort auf `AprsStations`).
     AprsStations(Vec<hamterm_aprs::stations::Station>),
+    /// (ms, Rohframe) je Spurpunkt (Antwort auf `AprsTrackFrames`).
+    AprsTrackFrames(Vec<(i64, String)>),
     /// Die angelegte Nachricht (Antwort auf `AprsSend`).
     AprsMsg(crate::store::aprs::AprsMsgRow),
     /// Zustand der NET-Verbindung (Antwort auf `AprsNetStatus`).
