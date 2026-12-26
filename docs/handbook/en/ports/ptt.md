@@ -67,13 +67,14 @@ hamterm switches nothing. The radio or interface has to detect the audio itself 
 ## Testing
 
 1. Connect an antenna, or better a dummy load, and set low power.
-2. Save the port and connect to any callsign, for example your own with a different SSID.
+2. Save the port and connect to your own callsign with a different SSID.
 3. The radio must briefly switch to transmit and **return to receive immediately afterwards**. The port's dot in the title bar turns red during this time.
+4. Because nobody answers, hamterm repeats the call at growing intervals. This is correct. Stop the attempt with `Ctrl` + `D`.
 
-If the transmitter stays on, pull the USB plug and choose a different line or serial port.
+If the transmitter stays on, switch off the radio and choose a different line or serial port.
 
 ## Common problems
 
-- **The transmitter already switches on when you plug in or start:** the interface reacts to the other line. Switch between RTS and DTR.
+- **The transmitter already switches on when you plug in or start:** the driver or another program switches on the RTS and DTR lines. Leave the radio off until the port is open in hamterm: both lines are off then. Do not create a **[[po_kind_kiss_serial]]** port for the same serial port, because it keeps both lines switched on.
 - **The transmitter switches, but there is no audio:** check **[[po_sc_output]]**, and check on the radio whether the audio is taken from the USB or data connector.
 - **The serial port is in use:** another program or another port is using it. Each PTT belongs to exactly one port.

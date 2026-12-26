@@ -6,12 +6,12 @@ search: false
 
 <script setup>
 import { onMounted } from "vue";
-import { useRouter, withBase } from "vitepress";
+import { withBase } from "vitepress";
 
-const router = useRouter();
 onMounted(() => {
   const lang = navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
-  router.go(withBase(`/${lang}/`));
+  // Ersetzen statt weiterleiten: „Zurück“ führt sonst wieder hierher.
+  location.replace(withBase(`/${lang}/`));
 });
 </script>
 

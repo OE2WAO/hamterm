@@ -113,7 +113,7 @@ export function commands(lang, ports) {
     aprs_routes: [],
     load_tabs: null,
     save_settings: null,
-    station_key_info: { fingerprint: "4K7Q 9M2X W3HD 6TPA", created_ms: Date.UTC(2026, 0, 15) },
+    station_key_info: { fingerprint: "4K7Q 9M2X WAHD 6TPA", created_ms: Date.UTC(2026, 0, 15) },
     preview_ssid: { call: "OE0AAA", auto: false },
     query_log: [],
     list_stations: [],

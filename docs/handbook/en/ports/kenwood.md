@@ -54,3 +54,7 @@ The other fields are described under [serial KISS](./kiss-serial#fields).
 - **Nothing is transmitted:** is the right data band selected? Is the channel free and the squelch closed?
 
 More causes are listed under [troubleshooting](./troubleshooting).
+
+::: info Test status
+The start-up sequences have been tried on a TH-D72 and a TH-D75. There is no experience with the TH-D74, TM-D710 or Bluetooth yet. Reports are welcome, preferably as an [issue on GitHub](https://github.com/OE2WAO/hamterm/issues).
+:::

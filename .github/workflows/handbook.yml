@@ -17,6 +17,7 @@ on:
     paths:
       - "docs/handbook/**"
       - "ui/src/lib/i18n/**"
+      - "ui/src/assets/**"
       - ".github/workflows/handbook.yml"
   workflow_dispatch:
 
@@ -53,6 +54,10 @@ jobs:
     if: >-
       vars.HANDBOOK_PUBLISH == 'true' &&
       (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/handbook-live')
+    # Über alle Auslöser hinweg nacheinander, damit kein älterer Stand zuletzt fertig wird.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       pages: write

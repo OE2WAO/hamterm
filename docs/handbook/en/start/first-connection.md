@@ -4,7 +4,7 @@ Have you entered your [callsign](./callsign) and created a [port](../ports/)? Th
 
 ## Connecting
 
-1. Check in the title bar that your port has a green dot.
+1. Check in the title bar that your port has a green dot. With AXUDP it is hollow until something has been received for the first time.
 2. Open **[[nav_terminal]]** on the left and press `Ctrl` + `N`. The dialog **[[nc_title]]** opens.
 3. Enter the callsign with its SSID in **[[nc_target]]**, for example `OE0XBB-8`.
 4. Choose the **[[nc_port]]**.

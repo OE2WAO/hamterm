@@ -67,13 +67,14 @@ hamterm schaltet nichts. Das Funkgerät oder Interface muss den Ton selbst erken
 ## Testen
 
 1. Schließe eine Antenne oder besser einen Abschlusswiderstand an und stelle geringe Leistung ein.
-2. Speichere den Port und baue eine Verbindung zu einem beliebigen Rufzeichen auf, zum Beispiel zu deinem eigenen mit anderer SSID.
+2. Speichere den Port und baue eine Verbindung zu deinem eigenen Rufzeichen mit anderer SSID auf.
 3. Das Funkgerät muss kurz auf Senden gehen und **sofort danach wieder auf Empfang**. Der Punkt des Ports in der Titelleiste wird dabei rot.
+4. Weil niemand antwortet, wiederholt hamterm den Ruf in immer größeren Abständen. Das ist richtig so. Beende den Versuch mit `Strg` + `D`.
 
-Bleibt der Sender an, ziehe den USB-Stecker und wähle eine andere Leitung oder Schnittstelle.
+Bleibt der Sender an, schalte das Funkgerät aus und wähle eine andere Leitung oder Schnittstelle.
 
 ## Häufige Probleme
 
-- **Der Sender geht schon beim Einstecken oder Starten an:** Das Interface reagiert auf die andere Leitung. Wechsle zwischen RTS und DTR.
+- **Der Sender geht schon beim Einstecken oder Starten an:** Der Treiber oder ein anderes Programm schaltet die Leitungen RTS und DTR ein. Lass das Funkgerät aus, bis der Port in hamterm offen ist: Dann sind beide Leitungen aus. Lege für dieselbe Schnittstelle keinen Port mit **[[po_kind_kiss_serial]]** an, denn der schaltet beide Leitungen dauernd ein.
 - **Der Sender schaltet, es kommt aber kein Ton:** Prüfe **[[po_sc_output]]** und am Funkgerät, ob der Ton vom USB- oder Datenanschluss genommen wird.
 - **Die Schnittstelle ist belegt:** Ein anderes Programm oder ein anderer Port verwendet sie. Jede PTT gehört genau einem Port.

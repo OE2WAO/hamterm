@@ -95,4 +95,8 @@ If you unplug the cable or switch off the device, the port shows "[[port_reconne
 
 - **Device is in use:** only one program can use a serial port. Close other terminal or programming software.
 - **The port is green, but nothing is received:** usually the TNC is not in KISS mode. Check **[[po_init]]** and **[[po_baud]]**.
-- **Other programs no longer understand the TNC:** it is still in KISS mode. Switch it off and on again, and enable **[[po_exit_kiss]]**.
+- **Other programs no longer understand the TNC:** it is still in KISS mode. Switch it off and on again. With the start-up sequence **[[po_init_custom]]** you can enable **[[po_exit_kiss]]** to avoid this.
+
+::: info Test status
+With TNCs other than the [Kenwood radios](./kenwood), serial KISS has only been tested with simulated devices so far, and Bluetooth not at all. Reports are welcome, preferably as an [issue on GitHub](https://github.com/OE2WAO/hamterm/issues).
+:::

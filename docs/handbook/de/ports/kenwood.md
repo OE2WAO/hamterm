@@ -54,3 +54,7 @@ Die übrigen Felder sind bei [KISS seriell](./kiss-serial#fields) beschrieben.
 - **Es wird nichts gesendet:** Ist das richtige Datenband gewählt? Ist der Kanal frei und die Rauschsperre geschlossen?
 
 Weitere Ursachen stehen in der [Fehlersuche](./troubleshooting).
+
+::: info Stand der Erprobung
+Die Einschaltfolgen wurden an einem TH-D72 und einem TH-D75 erprobt. Für TH-D74, TM-D710 und Bluetooth fehlen noch Erfahrungen. Rückmeldungen sind willkommen, am besten als [Issue auf GitHub](https://github.com/OE2WAO/hamterm/issues).
+:::

@@ -39,7 +39,7 @@ Jeder Port steht mit einem farbigen Punkt in der Titelleiste und mit seinem Zust
 | Anzeige | Bedeutung | Was tun? |
 |---|---|---|
 | **[[port_up]]** (grün) | Der Port ist offen. | Nichts. |
-| **[[port_up_quiet]]** (hohler grüner Punkt) | Nur bei AXUDP: In den letzten 10 Minuten kam nichts von der Gegenstelle. | Kann normal sein. Sonst siehe [Fehlersuche](./troubleshooting#nothing-received). |
+| **[[port_up_quiet]]** (hohler grüner Punkt) | Nur bei AXUDP: Von der Gegenstelle kam noch nie etwas oder seit 10 Minuten nichts mehr. | Bei einem neuen Port normal. Sonst siehe [Fehlersuche](./troubleshooting#nothing-received). |
 | **[[port_reconnecting]]** (gelb) | Gerät oder Programm ist gerade nicht erreichbar. | hamterm versucht es von selbst weiter. |
 | **[[port_busy]]** (rot) | Ein anderes Programm verwendet den UDP-Port. | Das andere Programm beenden, dann **[[port_retry]]**. |
 | **[[port_error]]** (rot) | Der Port lässt sich nicht öffnen. | Mit der Maus auf den Punkt zeigen: Dort steht der Grund. |
@@ -49,7 +49,8 @@ Bei einer Soundkarte wird der Punkt rot, solange hamterm sendet.
 
 ## Das Port-Menü
 
-Ein Klick auf den Port in der Titelleiste öffnet ein Menü mit dem genauen Zustand und den wichtigsten Befehlen:
+Ein Klick auf den Port in der Titelleiste öffnet ein Menü mit Adresse, Rufzeichen und den wichtigsten Befehlen. Den genauen Zustand siehst du, wenn du mit der Maus auf den Port zeigst.
+
 
 - **[[port_reconnect]]** öffnet den Port neu, zum Beispiel nach dem Umstecken eines Kabels.
 - **[[port_disable]]** und **[[port_enable]]** schalten den Port um. Das ist derselbe Schalter wie **[[po_active]]** in der Portliste.
@@ -63,11 +64,15 @@ Ein Klick auf den Port in der Titelleiste öffnet ein Menü mit dem genauen Zust
 - **[[po_active]]**: [[po_active_title]] Die Einstellungen bleiben erhalten.
 - **[[po_delete]]** fragt mit **[[po_delete_confirm]]** nach und entfernt den Port beim zweiten Klick.
 
-Viele Änderungen starten den Port neu. Sind darüber noch Verbindungen offen, warnt hamterm vorher:
+Viele Änderungen starten den Port neu und trennen dabei offene Verbindungen. Beim Speichern und Löschen warnt hamterm in der Regel vorher:
 
 > [[po_warn_one]]
 
 Bei mehreren Verbindungen heißt es „[[po_warn_many]]“, mit der Anzahl anstelle von {n}. Laufen auf einer Soundkarte mehrere Modems, betrifft der Neustart alle: „[[po_warn_channel_one]]“ oder „[[po_warn_channel_many]]“. Mit **[[po_warn_confirm]]** wird die Änderung ausgeführt und die Verbindungen enden.
+
+::: warning Beim Ausschalten keine Warnung
+**[[po_active]]**, **[[port_disable]]** und **[[port_reconnect]]** trennen offene Verbindungen sofort. Nur bei einer Soundkarte mit mehreren Modems fragt hamterm auch hier nach.
+:::
 
 ## Mehrere Ports gleichzeitig
 

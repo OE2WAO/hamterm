@@ -4,7 +4,7 @@ Du hast dein [Rufzeichen](./callsign) eingetragen und einen [Port](../ports/) an
 
 ## Verbinden
 
-1. Sieh in der Titelleiste nach, ob dein Port einen grünen Punkt hat.
+1. Sieh in der Titelleiste nach, ob dein Port einen grünen Punkt hat. Bei AXUDP ist er hohl, bis das erste Mal etwas empfangen wurde.
 2. Öffne links **[[nav_terminal]]** und drücke `Strg` + `N`. Der Dialog **[[nc_title]]** öffnet sich.
 3. Trage bei **[[nc_target]]** das Rufzeichen mit SSID ein, zum Beispiel `OE0XBB-8`.
 4. Wähle den **[[nc_port]]**.

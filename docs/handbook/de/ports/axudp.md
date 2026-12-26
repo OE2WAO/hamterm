@@ -35,7 +35,7 @@ Beide Seiten senden an eine fest eingetragene Adresse. Stimmt der Eintrag nur au
 
 | Feld | Bedeutung | Vorgabe | Erlaubt |
 |---|---|---|---|
-| [[po_host]] | Name oder IP-Adresse der Gegenstelle, IPv4 oder IPv6 | leer | ohne Leerzeichen |
+| [[po_host]] | Name oder IP-Adresse der Gegenstelle, nur IPv4 | leer | ohne Leerzeichen |
 | [[po_remote_port]] | UDP-Port, auf dem die Gegenstelle empfängt | leer | 1 bis 65535 |
 | [[po_local_port]] | UDP-Port, auf dem hamterm empfängt | leer | 1 bis 65535, je Port ein eigener |
 | [[po_keepalive]] | [[po_keepalive_d]] | ein | ein, aus |
@@ -50,7 +50,7 @@ Unter Linux sind lokale Ports unter 1024 dem Administrator vorbehalten. Nimm ein
 
 ## „[[port_up]]“ heißt noch nicht „verbunden“
 
-AXUDP kennt keine Anmeldung. „[[port_up]]“ sagt nur, dass dein lokaler UDP-Port offen ist. Ob die Gegenstelle erreichbar ist, siehst du erst, wenn etwas empfangen wird. Kommt 10 Minuten lang nichts, zeigt hamterm „[[port_up_quiet]]“.
+AXUDP kennt keine Anmeldung. „[[port_up]]“ sagt nur, dass dein lokaler UDP-Port offen ist. Ob die Gegenstelle erreichbar ist, siehst du erst, wenn etwas empfangen wird. Kam noch nie etwas an oder seit 10 Minuten nichts mehr, zeigt hamterm „[[port_up_quiet]]“.
 
 So prüfst du die Strecke:
 

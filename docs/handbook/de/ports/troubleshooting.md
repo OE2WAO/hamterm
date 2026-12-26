@@ -13,6 +13,7 @@ Zeige mit der Maus auf den Port in der Titelleiste, dort steht der genaue Grund.
 | Meldung | Ursache | Abhilfe |
 |---|---|---|
 | UDP-Port ist belegt | Ein anderes Programm verwendet ihn, oder hamterm läuft zweimal | Anderes Programm beenden, dann **[[port_retry]]** |
+| Gegenstelle nicht auflösbar (AXUDP) | Name falsch, Netz oder VPN war beim Start noch nicht da, oder die Adresse ist IPv6 | Netz und Adresse prüfen (nur IPv4), dann **[[port_retry]]**. Von selbst versucht hamterm es hier nicht noch einmal. |
 | Verbindung zum TNC fehlgeschlagen | Direwolf läuft nicht, falsche Adresse oder Firewall | Direwolf starten, Adresse und Port 8001 prüfen |
 | Gerät nicht gefunden | Kabel, Treiber oder andere Nummer der Schnittstelle | Gerät einschalten, **[[po_rescan]]**, neu wählen |
 | Gerät ist belegt | Anderes Programm oder zweiter Port | Dort schließen, dann **[[port_reconnect]]** |
@@ -68,9 +69,14 @@ Was die Werte bewirken, steht unter [Parameter](./parameters).
 
 ## Der Sender bleibt an {#stuck-ptt}
 
-1. Ziehe sofort den USB-Stecker oder schalte das Funkgerät aus.
+1. Schalte sofort das Funkgerät aus.
 2. Schalte am Funkgerät den Sendezeitbegrenzer (TOT) ein.
-3. Prüfe die PTT-Art. Bei CM108-Geräten bleibt der Sender nach einem Absturz an, bis der Stecker gezogen wird.
+3. Prüfe die PTT-Art, siehe [PTT](./ptt).
+
+Endet hamterm unerwartet, hängt es von der PTT-Art ab, was geschieht:
+
+- **CI-V:** Das Funkgerät erhält keinen Befehl zum Aufhören und kann weitersenden. Den Stecker zu ziehen hilft hier nicht, denn das Funkgerät wartet auf diesen Befehl.
+- **CM108/CM119:** Der Sender bleibt an, bis der USB-Stecker gezogen wird.
 
 ## Meldungen im Formular {#messages}
 

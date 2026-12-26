@@ -35,7 +35,7 @@ Both sides send to a fixed address. If only one side has the correct entry, your
 
 | Field | Meaning | Default | Allowed |
 |---|---|---|---|
-| [[po_host]] | Name or IP address of the remote station, IPv4 or IPv6 | empty | no spaces |
+| [[po_host]] | Name or IP address of the remote station, IPv4 only | empty | no spaces |
 | [[po_remote_port]] | UDP port on which the remote station receives | empty | 1 to 65535 |
 | [[po_local_port]] | UDP port on which hamterm receives | empty | 1 to 65535, a different one for each port |
 | [[po_keepalive]] | [[po_keepalive_d]] | on | on, off |
@@ -50,7 +50,7 @@ On Linux, local ports below 1024 are reserved for the administrator. Use a highe
 
 ## "[[port_up]]" does not mean "connected" yet
 
-AXUDP has no login. "[[port_up]]" only says that your local UDP port is open. You can only tell that the remote station is reachable once something has been received. If nothing arrives for 10 minutes, hamterm shows "[[port_up_quiet]]".
+AXUDP has no login. "[[port_up]]" only says that your local UDP port is open. You can only tell that the remote station is reachable once something has been received. If nothing has ever arrived, or nothing for 10 minutes, hamterm shows "[[port_up_quiet]]".
 
 To test the link:
 

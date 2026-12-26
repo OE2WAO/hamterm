@@ -39,7 +39,7 @@ Every port appears in the title bar with a coloured dot, and in the port list wi
 | Display | Meaning | What to do? |
 |---|---|---|
 | **[[port_up]]** (green) | The port is open. | Nothing. |
-| **[[port_up_quiet]]** (hollow green dot) | AXUDP only: nothing has arrived from the other station in the last 10 minutes. | This can be normal. Otherwise see [troubleshooting](./troubleshooting#nothing-received). |
+| **[[port_up_quiet]]** (hollow green dot) | AXUDP only: nothing has ever arrived from the other station, or nothing in the last 10 minutes. | Normal for a new port. Otherwise see [troubleshooting](./troubleshooting#nothing-received). |
 | **[[port_reconnecting]]** (yellow) | The device or program cannot be reached at the moment. | hamterm keeps trying by itself. |
 | **[[port_busy]]** (red) | Another program is using the UDP port. | Close the other program, then **[[port_retry]]**. |
 | **[[port_error]]** (red) | The port cannot be opened. | Point at the dot with the mouse to see the reason. |
@@ -49,7 +49,8 @@ With a sound card, the dot turns red while hamterm is transmitting.
 
 ## The port menu
 
-Clicking a port in the title bar opens a menu with its exact status and the most important commands:
+Clicking a port in the title bar opens a menu with its address, callsigns and the most important commands. To see the exact status, point at the port with the mouse.
+
 
 - **[[port_reconnect]]** opens the port again, for example after you have replugged a cable.
 - **[[port_disable]]** and **[[port_enable]]** toggle the port. This is the same switch as **[[po_active]]** in the port list.
@@ -63,11 +64,15 @@ Clicking a port in the title bar opens a menu with its exact status and the most
 - **[[po_active]]**: [[po_active_title]] The settings are kept.
 - **[[po_delete]]** asks **[[po_delete_confirm]]** and removes the port on the second click.
 
-Many changes restart the port. If connections are still open on it, hamterm warns you first:
+Many changes restart the port and end open connections. When you save or delete, hamterm usually warns you first:
 
 > [[po_warn_one]]
 
 With several connections it says "[[po_warn_many]]", with the number in place of {n}. If several modems run on one sound card, the restart affects all of them: "[[po_warn_channel_one]]" or "[[po_warn_channel_many]]". **[[po_warn_confirm]]** carries out the change and ends the connections.
+
+::: warning No warning when switching off
+**[[po_active]]**, **[[port_disable]]** and **[[port_reconnect]]** end open connections immediately. Only for a sound card with several modems does hamterm ask here as well.
+:::
 
 ## Several ports at the same time
 

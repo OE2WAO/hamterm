@@ -1,0 +1,25 @@
+// Angaben, die schon einmal nicht zum Programm passten.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { read } from "./pages.mjs";
+
+const section = (text, from) => text.split(from)[1].split(/\n## /)[0];
+const row = (text, start) => text.split("\n").find((l) => l.startsWith(start));
+
+for (const lang of ["de", "en"]) {
+  test(`${lang}: AXUDP nur mit IPv4 (axudp.rs bindet 0.0.0.0)`, () => {
+    assert.doesNotMatch(row(read(lang, "ports/axudp.md"), "| [[po_host]]"), /IPv6/);
+    assert.match(read(lang, "ports/troubleshooting.md"), /IPv4/);
+  });
+  test(`${lang}: Sender bleibt an – auch CI-V, Funkgerät ausschalten zuerst`, () => {
+    const s = section(read(lang, "ports/troubleshooting.md"), "{#stuck-ptt}");
+    assert.match(s, /CI-V/);
+    assert.doesNotMatch(s.match(/^1\. .*$/m)[0], /USB/);
+  });
+  test(`${lang}: Leitungen serieller KISS-Ports können den Sender einschalten`, () => {
+    assert.match(read(lang, "ports/ptt.md"), /\[\[po_kind_kiss_serial\]\]/);
+  });
+  test(`${lang}: Stand der Erprobung steht bei Kenwood und KISS seriell`, () => {
+    for (const p of ["ports/kenwood.md", "ports/kiss-serial.md"]) assert.match(read(lang, p), /::: info (Stand der Erprobung|Test status)/, p);
+  });
+}

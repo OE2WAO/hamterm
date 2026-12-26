@@ -95,4 +95,8 @@ Ziehst du das Kabel ab oder schaltest du das Gerät aus, zeigt der Port „[[por
 
 - **Gerät ist belegt:** Eine serielle Schnittstelle kann nur ein Programm verwenden. Beende andere Terminal- oder Programmiersoftware.
 - **Port ist grün, es wird aber nichts empfangen:** Meist ist der TNC nicht im KISS-Modus. Prüfe **[[po_init]]** und **[[po_baud]]**.
-- **Andere Programme verstehen den TNC nicht mehr:** Er ist noch im KISS-Modus. Schalte ihn aus und wieder ein und aktiviere **[[po_exit_kiss]]**.
+- **Andere Programme verstehen den TNC nicht mehr:** Er ist noch im KISS-Modus. Schalte ihn aus und wieder ein. Mit der Einschaltfolge **[[po_init_custom]]** kannst du **[[po_exit_kiss]]** aktivieren, damit das nicht mehr vorkommt.
+
+::: info Stand der Erprobung
+Mit anderen TNCs als den [Kenwood-Geräten](./kenwood) wurde serielles KISS bisher nur nachgebildet geprüft, Bluetooth noch gar nicht. Rückmeldungen sind willkommen, am besten als [Issue auf GitHub](https://github.com/OE2WAO/hamterm/issues).
+:::

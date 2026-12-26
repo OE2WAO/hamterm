@@ -112,6 +112,16 @@ export const SHOTS = [
       await portsUp(page);
       await page.keyboard.press("Control+n");
       await page.fill("#nc-call", "OE0XBB-8");
+      // Die Beispiele im Hinweistext der Oberfläche enthalten echte Rufzeichen.
+      await page.evaluate(() => {
+        const own = (s) => s.replace(/\bDB0[A-Z]{3}\b/g, "OE0BBB").replace(/\bOE2X[A-Z]{2}\b/g, "OE0XBB");
+        for (const f of document.querySelectorAll("input")) f.placeholder = own(f.placeholder);
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const s = own(walk.currentNode.data);
+          if (s !== walk.currentNode.data) walk.currentNode.data = s;
+        }
+      });
     },
   },
 ];

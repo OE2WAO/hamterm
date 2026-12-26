@@ -13,6 +13,7 @@ Point at the port in the title bar with the mouse to see the exact reason.
 | Message | Cause | Remedy |
 |---|---|---|
 | UDP port is in use | Another program is using it, or hamterm is running twice | Close the other program, then **[[port_retry]]** |
+| Remote station cannot be resolved (AXUDP) | Wrong name, network or VPN was not up yet at start, or the address is IPv6 | Check the network and address (IPv4 only), then **[[port_retry]]**. hamterm does not try again by itself here. |
 | Connection to the TNC failed | Direwolf is not running, wrong address, or firewall | Start Direwolf, check the address and port 8001 |
 | Device not found | Cable, driver, or the serial port has a different number | Switch on the device, **[[po_rescan]]**, select it again |
 | Device is in use | Another program or a second port | Close it there, then **[[port_reconnect]]** |
@@ -68,9 +69,14 @@ What the values do is explained under [Parameters](./parameters).
 
 ## The transmitter stays on {#stuck-ptt}
 
-1. Pull the USB plug immediately or switch off the radio.
+1. Switch off the radio immediately.
 2. Enable the transmit timeout (TOT) on the radio.
-3. Check the PTT type. With CM108 devices, the transmitter stays on after a crash until the plug is pulled.
+3. Check the PTT type, see [PTT](./ptt).
+
+If hamterm ends unexpectedly, what happens depends on the PTT type:
+
+- **CI-V:** the radio receives no command to stop and may keep transmitting. Pulling the plug does not help here, because the radio is waiting for that command.
+- **CM108/CM119:** the transmitter stays on until the USB plug is pulled.
 
 ## Messages in the form {#messages}
 
