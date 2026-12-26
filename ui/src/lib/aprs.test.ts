@@ -332,6 +332,12 @@ describe("parseLatLon", () => {
     expect(parseLatLon("47.8017, 13.0448")).toEqual({ lat: 47.8017, lon: 13.0448 });
     expect(parseLatLon(" -33.5 -70.25 ")).toEqual({ lat: -33.5, lon: -70.25 });
   });
+  it("Dezimalgrad mit Himmelsrichtung, wie angezeigt", () => {
+    expect(parseLatLon("47.85883 N 13.10967 E")).toEqual({ lat: 47.85883, lon: 13.10967 });
+    expect(parseLatLon("33.5 S, 70.25 W")).toEqual({ lat: -33.5, lon: -70.25 });
+    expect(parseLatLon("-33.5 S 70.25 W")).toBeNull();
+    expect(parseLatLon("95 N 13 E")).toBeNull();
+  });
   it("Grad und Minuten mit Himmelsrichtung dahinter", () => {
     const p = parseLatLon("47°48,10′ N 13°02,69′ O")!;
     expect(p.lat).toBeCloseTo(47 + 48.1 / 60, 6);

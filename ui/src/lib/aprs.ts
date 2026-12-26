@@ -893,8 +893,9 @@ const DM_SUFFIX =
 const DM_PREFIX =
   /^\s*([NS])\s*(\d{1,3})[\s°]+(\d{1,2}(?:[.,]\d+)?)\s*['′]?\s*[,;]?\s*([OEW])\s*(\d{1,3})[\s°]+(\d{1,2}(?:[.,]\d+)?)\s*['′]?\s*$/i;
 const DECIMAL = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*(?:[,;]\s*|\s+)(-?\d{1,3}(?:\.\d+)?)\s*$/;
+const DECIMAL_SUFFIX = /^\s*(\d{1,3}(?:\.\d+)?)\s*°?\s*([NS])\s*[,;]?\s*(\d{1,3}(?:\.\d+)?)\s*°?\s*([OEW])\s*$/i;
 
-/** Position aus Dezimalgrad („47.8017, 13.0448“), Grad/Minuten („47°48,10′ N 13°02,69′ O“,
+/** Position aus Dezimalgrad („47.8017, 13.0448“, „47.8017 N 13.0448 E“), Grad/Minuten („47°48,10′ N 13°02,69′ O“,
  *  „N47 48.10 E13 02.69“) oder Locator (Mitte des Feldes); sonst `null`. */
 export function parseLatLon(s: string): Position | null {
   const t = s.trim();
@@ -903,6 +904,8 @@ export function parseLatLon(s: string): Position | null {
   if (loc) return loc;
   let m = DECIMAL.exec(t);
   if (m) return inRange({ lat: Number(m[1]), lon: Number(m[2]) });
+  m = DECIMAL_SUFFIX.exec(t);
+  if (m) return inRange({ lat: sign(m[2] ?? "") * Number(m[1]), lon: sign(m[4] ?? "") * Number(m[3]) });
   m = DM_SUFFIX.exec(t);
   if (m) {
     const lat = degMin(m[1] ?? "", m[2] ?? "");

@@ -15,14 +15,14 @@ export interface Units {
   coord: CoordFormat;
 }
 
-export const DEFAULT_UNITS: Units = { dist: "metric", temp: "c", coord: "dm" };
+export const DEFAULT_UNITS: Units = { dist: "metric", temp: "c", coord: "dd" };
 
 /** Einheiten aus den Einstellungen; Unbekanntes gilt als Vorgabe. */
 export function unitsOf(ui: Partial<UiSettings> | null | undefined): Units {
   return {
     dist: ui?.dist_unit === "imperial" ? "imperial" : "metric",
     temp: ui?.temp_unit === "f" ? "f" : "c",
-    coord: ui?.coord_format === "dd" || ui?.coord_format === "dms" || ui?.coord_format === "loc" ? ui.coord_format : "dm",
+    coord: ui?.coord_format === "dm" || ui?.coord_format === "dms" || ui?.coord_format === "loc" ? ui.coord_format : "dd",
   };
 }
 
@@ -88,18 +88,16 @@ export function toLocator(p: { lat: number; lon: number }): string {
   );
 }
 
-type Dir = (d: "N" | "S" | "O" | "W") => string;
-
 /**
- * Position im gewählten Format: Grad/Minuten „47°51.530 N 13°06.580 O“, Dezimalgrad
- * „47.12345 13.02345“ (Süd und West negativ), Grad/Minuten/Sekunden „47°42'52" N 13°06'35" O“,
- * Locator „JN67MW“. `dir` liefert die Buchstaben der Himmelsrichtung in der Oberflächensprache.
+ * Position im gewählten Format: Grad/Minuten „47°51.530 N 13°06.580 E“, Dezimalgrad
+ * „47.85883 N 13.10967 E“, Grad/Minuten/Sekunden „47°42'52" N 13°06'35" E“,
+ * Locator „JN67MW“. Die Himmelsrichtungen sind in jeder Sprache N/S/E/W.
  */
-export function fmtCoord(p: { lat: number; lon: number }, f: CoordFormat, dir: Dir): string {
+export function fmtCoord(p: { lat: number; lon: number }, f: CoordFormat): string {
   if (f === "loc") return toLocator(p);
-  if (f === "dd") return `${p.lat.toFixed(5)} ${p.lon.toFixed(5)}`;
-  const ns = dir(p.lat < 0 ? "S" : "N");
-  const ow = dir(p.lon < 0 ? "W" : "O");
+  const ns = p.lat < 0 ? "S" : "N";
+  const ew = p.lon < 0 ? "W" : "E";
+  if (f === "dd") return `${Math.abs(p.lat).toFixed(5)} ${ns} ${Math.abs(p.lon).toFixed(5)} ${ew}`;
   if (f === "dms") {
     const teil = (v: number) => {
       let s = Math.round(Math.abs(v) * 3600);
@@ -109,7 +107,7 @@ export function fmtCoord(p: { lat: number; lon: number }, f: CoordFormat, dir: D
       s -= m * 60;
       return `${g}°${String(m).padStart(2, "0")}'${String(s).padStart(2, "0")}"`;
     };
-    return `${teil(p.lat)} ${ns} ${teil(p.lon)} ${ow}`;
+    return `${teil(p.lat)} ${ns} ${teil(p.lon)} ${ew}`;
   }
   const teil = (v: number) => {
     const tausendstel = Math.round(Math.abs(v) * 60_000);
@@ -117,5 +115,5 @@ export function fmtCoord(p: { lat: number; lon: number }, f: CoordFormat, dir: D
     const rest = tausendstel - g * 60_000;
     return `${g}°${String(Math.floor(rest / 1000)).padStart(2, "0")}.${String(rest % 1000).padStart(3, "0")}`;
   };
-  return `${teil(p.lat)} ${ns} ${teil(p.lon)} ${ow}`;
+  return `${teil(p.lat)} ${ns} ${teil(p.lon)} ${ew}`;
 }

@@ -122,7 +122,7 @@ describe("AprsMap: Kartenleiste und Zoomfenster", () => {
     await flush();
     flushSync();
     expect(aprsElevation).toHaveBeenCalledWith(47.80345, 13.04322);
-    expect(document.querySelector('[data-testid="aprs-cursor"]')?.textContent).toBe("47°48.207 N 13°02.593 O · JN67MT · 432 m");
+    expect(document.querySelector('[data-testid="aprs-cursor"]')?.textContent).toBe("47.80345 N 13.04322 E · JN67MT · 432 m");
     k.handlers.mouseout!();
     flushSync();
     expect(document.querySelector('[data-testid="aprs-cursor"]')).toBeNull();
@@ -156,7 +156,7 @@ describe("AprsMap: Kartenleiste und Zoomfenster", () => {
     k.handlers.mousemove!({ latlng: { lat: 47.5, lng: 13.5 } });
     await flush();
     flushSync();
-    expect(document.querySelector('[data-testid="aprs-cursor"]')?.textContent).toBe("47°30.000 N 13°30.000 O · JN67SM");
+    expect(document.querySelector('[data-testid="aprs-cursor"]')?.textContent).toBe("47.50000 N 13.50000 E · JN67SM");
   });
 
   it("Leiste folgt den Einheiten: Dezimalgrad, Fuß, Locator; keine Kachelangabe mehr", async () => {
@@ -165,7 +165,7 @@ describe("AprsMap: Kartenleiste und Zoomfenster", () => {
     k.handlers.mousemove!({ latlng: { lat: 47.8, lng: 13.04 } });
     await flush();
     flushSync();
-    expect(document.querySelector('[data-testid="aprs-cursor"]')?.textContent).toBe("47.80000 13.04000 · JN67MT · 1419 ft");
+    expect(document.querySelector('[data-testid="aprs-cursor"]')?.textContent).toBe("47.80000 N 13.04000 E · JN67MT · 1419 ft");
     expect(stat()).not.toContain("Kacheln");
     loadSettings({ ...einstellungen, ui: { ...einstellungen.ui, coord_format: "loc" } } as Settings);
     flushSync();

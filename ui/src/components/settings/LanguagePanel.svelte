@@ -32,7 +32,6 @@
   ];
   // Festes Beispiel: Salzburg.
   const ORT = { lat: 47.858833, lon: 13.109667 };
-  const richtung = (d: "N" | "S" | "O" | "W") => $t(`aprs_dir_${d}`);
   function setzen(feld: "dist_unit" | "temp_unit" | "coord_format", wert: string): void {
     void changeSettings((s) => ({ ...s, ui: { ...s.ui, [feld]: wert } }));
   }
@@ -92,7 +91,7 @@
   <div class="seg" role="group" aria-label={$t("la_coord")} style="justify-self:start;flex-wrap:wrap">
     {#each KOORD as d (d.id)}
       <button type="button" data-coord-format={d.id} aria-pressed={u.coord === d.id} disabled={!$settings} onclick={() => setzen("coord_format", d.id)}
-        >{$t(d.label)} · <span class="mono">{fmtCoord(ORT, d.id, richtung)}</span></button
+        >{$t(d.label)} · <span class="mono">{fmtCoord(ORT, d.id)}</span></button
       >
     {/each}
   </div>

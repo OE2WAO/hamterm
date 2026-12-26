@@ -52,7 +52,6 @@
 
   let stil = $derived(dateStyle($settings?.ui.date_format, $lang));
   const portName = (id: number) => $settings?.ports.find((p) => p.id === id)?.name || `#${id}`;
-  const dirLetter = (d: "N" | "S" | "O" | "W") => $t(`aprs_dir_${d}`);
 
   let dist = $derived(station ? stationDistance(station, own) : null);
   let richtung = $derived.by(() => {
@@ -100,7 +99,7 @@
       {/if}
       <span>{$t("aprs_position")}</span>
       <div class="mono">
-        {#if s.pos}{fmtCoord(s.pos, $units.coord, dirLetter)}{#if s.pos_implausible}
+        {#if s.pos}{fmtCoord(s.pos, $units.coord)}{#if s.pos_implausible}
             <em class="warn"> · {$t("aprs_pos_implausible")}</em>{/if}{:else}{$t("aprs_no_pos")}{/if}
       </div>
       {#if s.path}

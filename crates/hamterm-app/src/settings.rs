@@ -1265,7 +1265,7 @@ impl Default for UiSettings {
             aprs_side_width: 360,
             dist_unit: "metric".into(),
             temp_unit: "c".into(),
-            coord_format: "dm".into(),
+            coord_format: "dd".into(),
         }
     }
 }
@@ -2305,7 +2305,7 @@ auto_accept_encryption = true
                 l.ui.temp_unit.as_str(),
                 l.ui.coord_format.as_str()
             ),
-            ("metric", "c", "dm")
+            ("metric", "c", "dd")
         );
         let mut s = Settings::default();
         s.ui.dist_unit = "imperial".into();
@@ -2321,6 +2321,9 @@ auto_accept_encryption = true
             ),
             ("imperial", "f", "loc")
         );
+        // Ein gespeichertes „dm“ bleibt erhalten.
+        std::fs::write(dir.path().join(FILE_NAME), "[ui]\ncoord_format = \"dm\"\n").unwrap();
+        assert_eq!(Settings::load(dir.path()).ui.coord_format, "dm");
     }
 
     #[test]

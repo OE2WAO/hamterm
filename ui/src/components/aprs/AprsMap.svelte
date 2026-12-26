@@ -1321,7 +1321,6 @@
   let zoomText = $derived(fill($t("aprs_zoom"), { z: String(Math.round(zoom)) }));
 
 
-  const dirLetter = (d: "N" | "S" | "O" | "W") => $t(`aprs_dir_${d}`);
   /** Von der gewählten Station zum Mauszeiger: Entfernung und Richtung. */
   let cursorDist = $derived.by(() => {
     const p = selStation?.pos;
@@ -1331,7 +1330,7 @@
   });
   let cursorText = $derived(
     cursor
-      ? fmtCoord(cursor, $units.coord, dirLetter) +
+      ? fmtCoord(cursor, $units.coord) +
           // Der Locator steht immer dabei (außer er ist schon das gewählte Format).
           ($units.coord === "loc" ? "" : ` · ${toLocator(cursor)}`) +
           (cursorHeight !== null ? ` · ${fmtHeight(cursorHeight, $units.dist)}` : "")
