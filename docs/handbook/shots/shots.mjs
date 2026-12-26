@@ -1,6 +1,6 @@
 // Liste der Bilder: `setup` bringt die Oberfläche in den gezeigten Zustand, `clip` (Element) oder `region` (Bereich) schneidet zu.
 
-import { aprsData, mailData, mapSettings } from "./examples.mjs";
+import { aprsData, contactsData, mailData, mapSettings } from "./examples.mjs";
 
 /** Beispieldaten für Mail in Antworten und Einstellungen eintragen. */
 function withMail(data, lang) {
@@ -63,6 +63,8 @@ const openView = (page, index) => page.locator("nav.rail button").nth(index).cli
 const MONITOR = 1;
 const MAIL = 2;
 const APRS = 3;
+const CONTACTS = 4;
+const LOG = 5;
 
 /** Portzustände wie von der Engine gemeldet, dazu „gerade empfangen“. */
 async function portsUp(page) {
@@ -454,6 +456,44 @@ export const SHOTS = [
       await monitorTraffic(page, lang);
       await openView(page, MONITOR);
       await page.waitForFunction(() => document.querySelector(".bc-len")?.textContent?.startsWith("19"));
+    },
+  },
+  {
+    name: "contacts",
+    height: 1180,
+    dock: false,
+    adjust: (data, lang) => Object.assign(data, contactsData(lang)),
+    async setup(page) {
+      await portsUp(page);
+      await openView(page, CONTACTS);
+      await page.locator(".sitem").filter({ hasText: "OE0BBB" }).click();
+      await page.waitForSelector('[data-role="pk-fp"]');
+    },
+  },
+  {
+    name: "contacts-login",
+    height: 1300,
+    dock: false,
+    clip: ".login-sec",
+    adjust: (data, lang) => Object.assign(data, contactsData(lang)),
+    async setup(page) {
+      await portsUp(page);
+      await openView(page, CONTACTS);
+      await page.locator(".sitem").filter({ hasText: "OE0XBB-8" }).click();
+      await page.waitForSelector(".pw-state");
+      // Der Hinweistext nennt ein echtes Rufzeichen.
+      await page.evaluate(() => document.querySelector(".lg-hint").remove());
+    },
+  },
+  {
+    name: "log",
+    height: 520,
+    dock: false,
+    adjust: (data, lang) => Object.assign(data, contactsData(lang)),
+    async setup(page) {
+      await portsUp(page);
+      await openView(page, LOG);
+      await page.waitForSelector(".v-protokoll tbody tr");
     },
   },
 ];

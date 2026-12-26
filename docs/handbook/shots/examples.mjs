@@ -144,3 +144,38 @@ export const mapSettings = (attribution = "© OpenStreetMap-Mitwirkende") => ({
   refresh_days: 0,
   track_filter: true,
 });
+
+/** Kontakte, Schlüssel und Logbuch. */
+export function contactsData(lang) {
+  const de = lang === "de";
+  const contact = (call, kind, name, qth, locator, o = {}) => ({
+    call, kind, name, qth, locator, email: "", website: "", notes: "", preferred_port: 2, path: "", login_user: "", login_method: "none", login_auto: true, ...o,
+  });
+  const at = (day, h, m) => new Date(2026, 11, day, h, m, 12).getTime();
+  let id = 100;
+  const entry = (remote, started, min, end, o = {}) => ({
+    id: id--, started_ms: started, connected_ms: min === null ? null : started + 3000, ended_ms: end === null ? null : started + (min ?? 0.7) * 60_000,
+    local: "OE0AAA", remote, via: [], visits: [], incoming: false, port_id: 2, port_name: "Direwolf", rx_bytes: 0, tx_bytes: 0, end, ...o,
+  });
+  return {
+    list_stations: [
+      contact("OE0BBB", "User", "Anna", de ? "Musterdorf" : "Sampleville", "JN68", { notes: de ? "Meist abends ab 19 Uhr erreichbar" : "Usually on the air after 7 pm" }),
+      contact("OE0XBB-8", "Mailbox", "Testbox", "", "JN68", { path: "V OE0XBB-10" }),
+      contact("OE0XBB-10", "Digi", "Digipeater", "", "JN68"),
+    ],
+    peer_keys: [
+      { pubkey: "00", fingerprint: "7HRD 2KQ9 XM4C 8VTE", status: "confirmed", first_seen_ms: at(2, 19, 12), last_seen_ms: at(23, 20, 4), check_code: "4821 0937 5516 2204 7718 3390 6152 8847", check_codes: [{ own_call: "OE0AAA", code: "4821 0937 5516 2204 7718 3390 6152 8847" }] },
+    ],
+    station_logins: [{ call: "OE0XBB-8", own_call: "OE0AAA", login_user: "", login_method: "numbers", login_auto: true }],
+    vault_status: { login: true, sysop: false, mail: false },
+    store_status: null,
+    query_log: [
+      entry("OE0XBB-8", at(26, 18, 31), 14, "Local", { rx_bytes: 6240, tx_bytes: 310 }),
+      entry("OE0BBB", at(23, 19, 58), 26, "Remote", { incoming: true, rx_bytes: 2914, tx_bytes: 3377 }),
+      entry("OE0XBB-10", at(22, 20, 15), 9, "Local", { visits: ["OE0XBB-8"], rx_bytes: 4108, tx_bytes: 188 }),
+      entry("OE0BBB-7", at(21, 17, 40), null, "Timeout"),
+      entry("OE0BBB", at(20, 19, 5), null, "Refused"),
+      entry("OE0XBB-8", at(18, 21, 22), 6, "Local", { port_id: 1, port_name: "HAMNET", rx_bytes: 11_870, tx_bytes: 96 }),
+    ],
+  };
+}
