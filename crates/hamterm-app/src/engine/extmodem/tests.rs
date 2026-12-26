@@ -1213,9 +1213,385 @@ async fn terminal_connect_refused_while_gateway_session() {
     );
 }
 
+/// Umgekehrt: Steht eine Terminal-Verbindung, weist das Modem auch die
+/// Gateway-Sitzung ab.
+#[tokio::test]
+async fn gateway_session_refused_while_terminal_connected() {
+    let mut t = gateway_rig(&[0, 5]);
+    t.outgoing("OE0RMS-10");
+    assert_eq!(
+        t.e.connect_gateway(P1, 1, "OE0RMS", &[], Some("OE0ABC-5"))
+            .unwrap_err(),
+        "Das Modem an Port KW hat schon eine Verbindung"
+    );
+    assert_eq!(first_connect(&mut t), None);
+}
+
 #[tokio::test]
 async fn modem_port_is_reported() {
     let t = gateway_rig(&[0]);
     assert!(t.e.is_modem_port(P1));
     assert!(!t.e.is_modem_port(PortId(9)));
+}
+
+// ---- Winlink über ein Funkmodem (W3): B2F-Abgleich über `connect_gateway` ----
+
+use crate::mail::winlink::b2f::{Credentials as WlCredentials, SessionParams};
+use crate::mail::winlink::cmssim::CmsState;
+use crate::mail::winlink::link::ByteLink;
+use crate::mail::winlink::message::{new_mid, WlMessage};
+use crate::mail::winlink::packet::{connect_gateway, modem_wait};
+use crate::mail::winlink::sync::sync_with;
+use crate::Command;
+use hamterm_transport::ExtModemType;
+
+const WL_PW: &str = "Geheim-123";
+const RMS: &str = "OE0RMS-10";
+const BUSY: &str =
+    "Das Modem an Port KW beendet noch die letzte Verbindung – bitte gleich noch einmal";
+
+/// Verhalten des nachgebauten Modems.
+#[derive(Clone, Copy)]
+struct ModemSim {
+    /// Ein `Connect` zum RMS wird verbunden (sonst bleibt es still).
+    answer: bool,
+    /// Auf `Disconnect`/`Abort` folgt `DISCONNECTED` (sonst still).
+    confirm_disc: bool,
+}
+
+/// Spielt das Modem samt RMS: verbindet auf `ARQCALL` zu [`RMS`], reicht die
+/// Daten an den Gateway-Simulator vor `cms` und dessen Antworten als
+/// Datenport-Empfang zurück; jede Aussendung meldet `BUFFER n`, dann
+/// `BUFFER 0`. Andere Gegenstellen werden nur verbunden.
+fn rms_modem(
+    mut cmds: mpsc::UnboundedReceiver<ExtModemCmd>,
+    ev: mpsc::Sender<PortEvent>,
+    cms: CmsState,
+    sim: ModemSim,
+    seen: Arc<Mutex<Vec<ExtModemCmd>>>,
+    stop: Arc<AtomicBool>,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        let send = |e: ExtModemEvent| {
+            let _ = ev.blocking_send(PortEvent::ExtModem(e));
+        };
+        let _ = ev.blocking_send(PortEvent::Up);
+        let mut gw: Option<crate::mail::winlink::cmssim::GatewaySim> = None;
+        let mut session = 0;
+        while !stop.load(Ordering::Relaxed) {
+            if let Some(g) = gw.as_mut() {
+                match g.recv(Duration::ZERO) {
+                    Ok(Some(d)) => send(ExtModemEvent::Data(d)),
+                    Ok(None) => {}
+                    // Das RMS ist fertig; getrennt wird auf Wunsch von hamterm.
+                    Err(_) => gw = None,
+                }
+            }
+            let cmd = match cmds.try_recv() {
+                Ok(c) => c,
+                Err(mpsc::error::TryRecvError::Empty) => {
+                    std::thread::sleep(Duration::from_millis(2));
+                    continue;
+                }
+                Err(_) => return,
+            };
+            seen.lock().unwrap().push(match &cmd {
+                ExtModemCmd::Data { .. } => ExtModemCmd::Data {
+                    session: 0,
+                    bytes: Vec::new(),
+                },
+                c => c.clone(),
+            });
+            match cmd {
+                ExtModemCmd::Connect { remote, .. } => {
+                    if remote == RMS && !sim.answer {
+                        continue;
+                    }
+                    session += 1;
+                    send(ExtModemEvent::Connected {
+                        remote: remote.clone(),
+                        bandwidth: Some(500),
+                        session,
+                    });
+                    if remote == RMS {
+                        gw = Some(cms.gateway(Duration::ZERO));
+                    }
+                }
+                ExtModemCmd::Data { bytes, .. } => {
+                    send(ExtModemEvent::Buffer(bytes.len()));
+                    send(ExtModemEvent::Buffer(0));
+                    if let Some(g) = gw.as_mut() {
+                        let _ = g.send(&bytes);
+                    }
+                }
+                ExtModemCmd::Disconnect | ExtModemCmd::Abort => {
+                    gw = None;
+                    if sim.confirm_disc {
+                        send(ExtModemEvent::Disconnected);
+                    }
+                }
+                ExtModemCmd::Listen(_) => {}
+            }
+        }
+    })
+}
+
+struct WlRig {
+    h: crate::EngineHandle,
+    cms: CmsState,
+    seen: Arc<Mutex<Vec<ExtModemCmd>>>,
+    stop: Arc<AtomicBool>,
+    peer: Option<std::thread::JoinHandle<()>>,
+    _tmp: tempfile::TempDir,
+}
+
+impl Drop for WlRig {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(p) = self.peer.take() {
+            let _ = p.join();
+        }
+    }
+}
+
+impl WlRig {
+    /// Engine mit Modemport `port`; das Rufzeichen OE2WAO hat dort die
+    /// SSIDs 0 und 5 (Terminal-Connects nehmen OE2WAO, Winlink OE2WAO-5).
+    fn start(port: PortSettings, sim: ModemSim) -> WlRig {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut s = settings(AcceptMode::All, tmp.path());
+        s.ports.retain(|p| p.id != P1);
+        s.ports.push(port);
+        s.calls[0].profiles[0].ssids = vec![0, 5];
+        let (ctx, crx) = mpsc::unbounded_channel();
+        let (etx, erx) = mpsc::channel(256);
+        let slot = Arc::new(Mutex::new(Some(ExtModemHandle {
+            id: P1,
+            tx: ctx,
+            rx: erx,
+        })));
+        let opener: ExtOpener = Box::new(move |_cfg| {
+            let h = slot.lock().unwrap().take().expect("nur einmal geöffnet");
+            Box::pin(async move { h })
+        });
+        let cms = CmsState::default();
+        cms.add_account("OE2WAO", WL_PW);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let stop = Arc::new(AtomicBool::new(false));
+        let h = start_with_ext(s, EngineOptions::default(), opener);
+        let mut rx = h.subscribe();
+        let peer = rms_modem(crx, etx, cms.clone(), sim, seen.clone(), stop.clone());
+        let end = std::time::Instant::now() + Duration::from_secs(20);
+        loop {
+            assert!(std::time::Instant::now() < end, "Port nicht bereit");
+            match rx.try_recv() {
+                Ok(Event::Port {
+                    status: PortStatus::Up,
+                    ..
+                }) => break,
+                Ok(_) => {}
+                Err(_) => std::thread::sleep(Duration::from_millis(5)),
+            }
+        }
+        WlRig {
+            h,
+            cms,
+            seen,
+            stop,
+            peer: Some(peer),
+            _tmp: tmp,
+        }
+    }
+
+    fn seen(&self) -> Vec<ExtModemCmd> {
+        self.seen.lock().unwrap().clone()
+    }
+
+    /// Terminal-Connect wie aus einem Tab.
+    fn terminal_connect(&self, remote: &str) -> Result<CommandReply, String> {
+        self.h.command(Command::Connect {
+            port: P1,
+            profile: 1,
+            remote: remote.into(),
+            via: vec![],
+        })
+    }
+
+    /// Wartet, bis das Modem einen Aufbau zu `remote` bekommt; dessen `local`.
+    fn connect_seen(&self, remote: &str, nth: usize) -> String {
+        let end = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            let locals: Vec<String> = self
+                .seen()
+                .into_iter()
+                .filter_map(|c| match c {
+                    ExtModemCmd::Connect { local, remote: r } if r == remote => Some(local),
+                    _ => None,
+                })
+                .collect();
+            if let Some(l) = locals.get(nth) {
+                return l.clone();
+            }
+            assert!(std::time::Instant::now() < end, "kein Aufbau zu {remote}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+fn wl_creds() -> WlCredentials {
+    WlCredentials {
+        call: "OE2WAO".into(),
+        password: zeroize::Zeroizing::new(WL_PW.into()),
+    }
+}
+
+/// Abgleich über das Funkmodem `port` (Modemart `kind`): eine Mail hin,
+/// eine zurück; danach `Disconnect`, das Modem ist für das Terminal frei,
+/// und dessen Aufbau ruft wieder mit dem Rufzeichen des Ports.
+fn winlink_sync_over(port: PortSettings, kind: ExtModemType) {
+    let rig = WlRig::start(
+        port,
+        ModemSim {
+            answer: true,
+            confirm_disc: true,
+        },
+    );
+    rig.cms.deliver(
+        "OE2WAO",
+        WlMessage {
+            mid: "RMSTEST00001".into(),
+            date_ms: 1_764_999_960_000,
+            msg_type: "Private".into(),
+            from: "OE0ABC".into(),
+            to: vec!["OE2WAO".into()],
+            cc: vec![],
+            subject: "Über das Funkmodem".into(),
+            mbo: "OE0ABC".into(),
+            body: b"Hallo ueber das Modem\r\n".to_vec(),
+            files: vec![],
+        },
+    );
+    let store = Store::open_memory().unwrap();
+    let mid = new_mid();
+    let raw = "From: OE2WAO\nTo: OE0ABC\nSubject: Hinaus\nMIME-Version: 1.0\n\
+               Content-Type: text/plain; charset=utf-8\n\nText hinaus\n";
+    store
+        .winlink_of("OE2WAO")
+        .queue_mime("OE0ABC", "Hinaus", raw.as_bytes(), &mid)
+        .unwrap();
+
+    let route = parse_route("", RMS).unwrap();
+    let abort = AtomicBool::new(false);
+    let mut link =
+        connect_gateway(&rig.h, P1, 1, &route, &abort, &|_| {}, Some("OE2WAO-5")).unwrap();
+    let rep = sync_with(
+        &store,
+        "OE2WAO",
+        &wl_creds(),
+        &mut link,
+        &SessionParams::modem(modem_wait(kind)),
+    );
+    assert_eq!(rep.error, None, "{rep:?}");
+    assert_eq!((rep.sent, rep.received), (1, 1), "{rep:?}");
+    let got = rig.cms.received("OE2WAO");
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].mid, mid);
+    assert_eq!(rig.cms.pending("OE2WAO"), 0);
+    let inbox = store
+        .winlink_of("OE2WAO")
+        .list(MailFolder::Inbox, "", 50)
+        .unwrap();
+    assert_eq!(inbox.len(), 1);
+    assert_eq!(inbox[0].subject, "Über das Funkmodem");
+    // Die Sitzung meldet sich mit dem Winlink-Rufzeichen.
+    assert_eq!(rig.connect_seen(RMS, 0), "OE2WAO-5");
+
+    let t0 = std::time::Instant::now();
+    link.close();
+    assert!(t0.elapsed() < Duration::from_secs(5), "{:?}", t0.elapsed());
+    let seen = rig.seen();
+    let last_data = seen
+        .iter()
+        .rposition(|c| matches!(c, ExtModemCmd::Data { .. }))
+        .expect("Daten gesendet");
+    assert_eq!(
+        seen[last_data + 1..],
+        [ExtModemCmd::Disconnect],
+        "nach den Daten nur DISCONNECT: {seen:?}"
+    );
+
+    // Das Terminal bekommt das Modem sofort wieder, mit dem Rufzeichen des
+    // Ports (Pool), nicht mit dem der Winlink-Sitzung.
+    assert!(matches!(
+        rig.terminal_connect("OE0ABC"),
+        Ok(CommandReply::Session(_))
+    ));
+    assert_eq!(rig.connect_seen("OE0ABC", 0), "OE2WAO");
+}
+
+#[test]
+fn winlink_sync_over_simulated_ardop() {
+    winlink_sync_over(ext_port(), ExtModemType::Ardop);
+}
+
+#[test]
+fn winlink_sync_over_simulated_vara_hf() {
+    let port: PortSettings = serde_json::from_value(serde_json::json!({
+        "id": 1, "name": "KW",
+        "kind": {"type": "external_modem", "modem": "vara_hf", "port": 8300,
+                 "bandwidth": 2300, "ptt": "none", "listen": true}
+    }))
+    .unwrap();
+    winlink_sync_over(port, ExtModemType::VaraHf);
+}
+
+/// Abbruch, während das RMS noch nicht antwortet: `ABORT` geht hinaus, ein
+/// Terminal-Connect wartet die Sperre ab (das Modem meldet hier kein
+/// `DISCONNECTED`) und ruft danach mit dem Rufzeichen des Ports.
+#[test]
+fn winlink_abort_during_connect_leaves_modem_usable() {
+    let rig = WlRig::start(
+        ext_port(),
+        ModemSim {
+            answer: false,
+            confirm_disc: false,
+        },
+    );
+    let route = parse_route("", RMS).unwrap();
+    let abort = Arc::new(AtomicBool::new(false));
+    let flag = abort.clone();
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        flag.store(true, Ordering::Relaxed);
+    });
+    let t0 = std::time::Instant::now();
+    let err = connect_gateway(&rig.h, P1, 1, &route, &abort, &|_| {}, Some("OE2WAO-5"))
+        .err()
+        .expect("Abbruch erwartet");
+    t.join().unwrap();
+    assert!(
+        matches!(err, crate::mail::radio::link::RadioError::Aborted),
+        "{err:?}"
+    );
+    assert!(t0.elapsed() < Duration::from_secs(5), "{:?}", t0.elapsed());
+    assert_eq!(rig.connect_seen(RMS, 0), "OE2WAO-5");
+    let end = std::time::Instant::now() + Duration::from_secs(5);
+    while !rig.seen().contains(&ExtModemCmd::Abort) {
+        assert!(
+            std::time::Instant::now() < end,
+            "kein ABORT: {:?}",
+            rig.seen()
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!rig.seen().contains(&ExtModemCmd::Disconnect));
+    // Gleich danach: Sperre.
+    assert_eq!(rig.terminal_connect("OE0ABC").unwrap_err(), BUSY);
+    // Nach der Sperre frei, mit dem Rufzeichen des Ports.
+    std::thread::sleep(Duration::from_millis(ABORT_HOLD_MS + 200));
+    assert!(matches!(
+        rig.terminal_connect("OE0ABC"),
+        Ok(CommandReply::Session(_))
+    ));
+    assert_eq!(rig.connect_seen("OE0ABC", 0), "OE2WAO");
 }
