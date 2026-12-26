@@ -16,8 +16,51 @@ function withAprs(data, lang) {
   data.get_settings.map = mapSettings(lang === "de" ? "Erfundene Beispielkarte" : "Invented sample map");
 }
 
+const T0 = new Date(2026, 11, 26, 18, 40, 5).getTime();
+/** Monitor-Eintrag: Art, Folgenummern, Poll/Final, Text. */
+function frame(sec, dir, src, dst, kind, { ns = null, nr = null, pf = null, text = "", via = [] } = {}) {
+  const data = kind === "I" || kind === "UI";
+  const category = kind === "I" ? "Info" : kind === "UI" ? "Ui" : "Status";
+  const summary = { src, dst, via, kind, category, ns, nr, pf, pid: data ? 0xf0 : null, len: text.length };
+  return { type: "Monitor", time_ms: T0 + sec * 1000, port: 2, dir, summary, text, raw: [] };
+}
+const TALK = (de) => (de ? ["Hallo Max, hörst du mich gut?", "Ja, sehr gut. Wie ist die neue Antenne?", "Besser als die alte!"] : ["Hello Max, do you hear me well?", "Yes, very well. How is the new antenna?", "Better than the old one!"]);
+/** Eigene Verbindung, eine fremde und eine Bake. */
+async function monitorTraffic(page, lang) {
+  const c = TALK(lang === "de");
+  const [a, b, me, box] = ["OE0BBB", "OE0BBB-7", "OE0AAA", "OE0XBB-8"];
+  const list = [
+    frame(0, "Rx", "OE0XBB-10", "BEACON", "UI", { text: "OE0XBB-10 Digipeater JN68" }),
+    frame(9, "Rx", a, b, "SABM", { pf: "P" }),
+    frame(11, "Rx", b, a, "UA", { pf: "F" }),
+    frame(14, "Rx", a, b, "I", { ns: 0, nr: 0, pf: "P", text: c[0] }),
+    frame(16, "Rx", b, a, "RR", { nr: 1, pf: "F" }),
+    frame(24, "Rx", b, a, "I", { ns: 0, nr: 1, pf: "P", text: c[1] }),
+    frame(26, "Rx", a, b, "RR", { nr: 1, pf: "F" }),
+    frame(31, "Tx", me, box, "SABM", { pf: "P", via: [["OE0XBB-10", false]] }),
+    frame(33, "Rx", box, me, "UA", { pf: "F", via: [["OE0XBB-10", true]] }),
+    frame(37, "Rx", box, me, "I", { ns: 0, nr: 0, pf: "P", text: "OpenBCM OE0XBB-8", via: [["OE0XBB-10", true]] }),
+    frame(39, "Tx", me, box, "RR", { nr: 1, pf: "F", via: [["OE0XBB-10", false]] }),
+    frame(45, "Rx", a, b, "I", { ns: 1, nr: 1, pf: "P", text: c[2] }),
+    frame(47, "Rx", b, a, "RR", { nr: 2, pf: "F" }),
+  ];
+  await page.evaluate((l) => l.forEach((e) => window.__shots.emit("engine", e)), list);
+}
+function traceItems(lang) {
+  const c = TALK(lang === "de");
+  const [a, b] = ["OE0BBB", "OE0BBB-7"];
+  return [
+    { kind: "sys", time_ms: T0 + 9000, sys: "start", from: a },
+    { kind: "sys", time_ms: T0 + 9000, sys: "connect", from: a },
+    { kind: "text", time_ms: T0 + 14000, from: a, text: c[0] + "\r" },
+    { kind: "text", time_ms: T0 + 24000, from: b, text: c[1] + "\r" },
+    { kind: "text", time_ms: T0 + 45000, from: a, text: c[2] + "\r" },
+  ];
+}
+
 /** Bereich über seinen Eintrag in der Hauptleiste öffnen. */
 const openView = (page, index) => page.locator("nav.rail button").nth(index).click();
+const MONITOR = 1;
 const MAIL = 2;
 const APRS = 3;
 
@@ -373,6 +416,44 @@ export const SHOTS = [
       await portsUp(page);
       await openPanel(page, "map");
       await page.waitForTimeout(300);
+    },
+  },
+  {
+    name: "monitor",
+    async setup(page, lang) {
+      await portsUp(page);
+      await session(page, 1, "OE0XBB-8", { port: 2 });
+      await monitorTraffic(page, lang);
+      await openView(page, MONITOR);
+    },
+  },
+  {
+    name: "trace",
+    height: 640,
+    commands: { trace_start: 1 },
+    async setup(page, lang) {
+      await portsUp(page);
+      await monitorTraffic(page, lang);
+      await openView(page, MONITOR);
+      await page.locator(".v-monitor .fr").filter({ hasText: "I00" }).first().click({ button: "right" });
+      await page.locator('[data-action="trace"]').click();
+      await page.waitForSelector("[data-trace-id]");
+      await page.evaluate((items) => window.__shots.emit("engine", { type: "Trace", id: 1, items }), traceItems(lang));
+      await page.waitForSelector(".bub, .tl");
+    },
+  },
+  {
+    name: "beacon",
+    region: { x: 72, y: 52, width: 900, height: 250 },
+    adjust(data) {
+      data.get_settings.beacon = { open: true, port: 2, profile: 1, ssid: 0, dest: "BEACON", via: "", text: "%mycall% %mylocator% hamterm", interval_min: 30 };
+      data.render_text_preview = { text: "OE0AAA JN67 hamterm", unknown: [] };
+    },
+    async setup(page, lang) {
+      await portsUp(page);
+      await monitorTraffic(page, lang);
+      await openView(page, MONITOR);
+      await page.waitForFunction(() => document.querySelector(".bc-len")?.textContent?.startsWith("19"));
     },
   },
 ];

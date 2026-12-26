@@ -30,6 +30,10 @@ Löschen entfernt einen Beitrag nur auf deinem Rechner.
 Ein Beitrag ist für alle lesbar und wird weit verteilt. Zurückholen kannst du ihn nicht.
 :::
 
+::: info Stand der Erprobung
+Das Senden von Beiträgen ist noch nicht an einer echten Mailbox bestätigt. Sieh nach dem ersten Beitrag in der Mailbox nach, ob er richtig angekommen ist.
+:::
+
 1. Öffne die Rubrik und klicke auf **[[mail_new_post]]**. Zum Antworten verwendest du im geöffneten Beitrag **[[mail_reply_board]]**.
 2. Prüfe **[[mail_board]]** und **[[mail_dist]]**.
 3. Schreibe Betreff und Text und klicke auf **[[mail_send]]**.

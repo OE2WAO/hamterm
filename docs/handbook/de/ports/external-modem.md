@@ -2,6 +2,10 @@
 
 Mit **[[po_kind_ext_modem]]** steuert hamterm ein Modemprogramm, das die Soundkarte selbst bedient. Das Modem erzeugt die Töne, wiederholt Fehlerhaftes und passt die Geschwindigkeit der Strecke an. Terminal, Mail über Funk und Dateiübertragung verwendest du darüber wie gewohnt.
 
+::: info Ab Version 0.9.8
+In älteren Versionen fehlt diese Port-Art.
+:::
+
 ::: warning Noch nicht mit echtem Modem erprobt
 Diese Port-Art wurde bisher nur mit einem nachgebildeten Modem geprüft, nicht mit echtem ARDOP oder VARA und nicht am Funkgerät. Beobachte die ersten Verbindungen genau. Rückmeldungen sind willkommen, am besten als [Issue auf GitHub](https://github.com/OE2WAO/hamterm/issues).
 :::

@@ -30,6 +30,10 @@ Deleting removes a post only on your computer.
 A post can be read by everyone and is distributed widely. You cannot take it back.
 :::
 
+::: info Test status
+Sending posts has not yet been confirmed with a real mailbox. After your first post, check in the mailbox that it arrived correctly.
+:::
+
 1. Open the board and click **[[mail_new_post]]**. To answer, use **[[mail_reply_board]]** in the open post.
 2. Check **[[mail_board]]** and **[[mail_dist]]**.
 3. Write subject and text and click **[[mail_send]]**.

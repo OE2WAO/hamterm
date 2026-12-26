@@ -115,6 +115,7 @@ export function commands(lang, ports, dock = true) {
     get_settings: s,
     start_events: null,
     startup_notes: [],
+    "plugin:event|unlisten": null,
     "plugin:app|version": VERSION,
     mail_status: {
       running: false,

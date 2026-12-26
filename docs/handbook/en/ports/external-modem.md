@@ -2,6 +2,10 @@
 
 With **[[po_kind_ext_modem]]**, hamterm controls a modem program that uses the sound card itself. The modem generates the tones, repeats whatever arrives damaged and adapts the speed to the link. You use the terminal, mail over radio and file transfer over it as usual.
 
+::: info From version 0.9.8
+Older versions do not have this port type.
+:::
+
 ::: warning Not yet tried with a real modem
 So far, this port type has only been tested with a simulated modem, not with real ARDOP or VARA and not on the air. Watch the first connections closely. Reports are welcome, preferably as an [issue on GitHub](https://github.com/OE2WAO/hamterm/issues).
 :::
