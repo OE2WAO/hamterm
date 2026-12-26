@@ -8,7 +8,6 @@ const label = (lang: Lang, key: string) => resolveLabels(`[[${key}]]`, lang, "co
 function sidebar(lang: Lang) {
   const de = lang === "de";
   const page = (text: string, link: string) => ({ text, link: `/${lang}/${link}` });
-  // Englisch folgt nach Abnahme der deutschen Texte.
   const terminal = [
     {
       text: label(lang, "nav_terminal"),
@@ -47,7 +46,7 @@ function sidebar(lang: Lang) {
         page(de ? "Fehlersuche" : "Troubleshooting", "ports/troubleshooting"),
       ],
     },
-    ...(de ? terminal : []),
+    ...terminal,
   ];
 }
 
