@@ -1251,12 +1251,16 @@ const BUSY: &str =
     "Das Modem an Port KW beendet noch die letzte Verbindung – bitte gleich noch einmal";
 
 /// Verhalten des nachgebauten Modems.
-#[derive(Clone, Copy)]
+#[derive(Clone, Default)]
 struct ModemSim {
     /// Ein `Connect` zum RMS wird verbunden (sonst bleibt es still).
     answer: bool,
     /// Auf `Disconnect`/`Abort` folgt `DISCONNECTED` (sonst still).
     confirm_disc: bool,
+    /// Ab den ersten Daten einer Nachricht (B2F-Kopf `SOH`) sendet das
+    /// Modem nichts mehr aus: `BUFFER` wächst, nie `BUFFER 0`, nichts geht
+    /// ans RMS. Dabei wird dieses Kennzeichen gesetzt (Abbruch des Nutzers).
+    stall: Option<Arc<AtomicBool>>,
 }
 
 /// Spielt das Modem samt RMS: verbindet auf `ARQCALL` zu [`RMS`], reicht die
@@ -1278,6 +1282,8 @@ fn rms_modem(
         let _ = ev.blocking_send(PortEvent::Up);
         let mut gw: Option<crate::mail::winlink::cmssim::GatewaySim> = None;
         let mut session = 0;
+        // Im Modem liegende, nicht ausgesendete Bytes (`stall`).
+        let mut stalled: Option<usize> = None;
         while !stop.load(Ordering::Relaxed) {
             if let Some(g) = gw.as_mut() {
                 match g.recv(Duration::ZERO) {
@@ -1318,6 +1324,17 @@ fn rms_modem(
                     }
                 }
                 ExtModemCmd::Data { bytes, .. } => {
+                    if let Some(flag) = &sim.stall {
+                        if stalled.is_none() && bytes.first() == Some(&0x01) {
+                            stalled = Some(0);
+                            flag.store(true, Ordering::Relaxed);
+                        }
+                    }
+                    if let Some(n) = stalled.as_mut() {
+                        *n += bytes.len();
+                        send(ExtModemEvent::Buffer(*n));
+                        continue;
+                    }
                     send(ExtModemEvent::Buffer(bytes.len()));
                     send(ExtModemEvent::Buffer(0));
                     if let Some(g) = gw.as_mut() {
@@ -1326,6 +1343,7 @@ fn rms_modem(
                 }
                 ExtModemCmd::Disconnect | ExtModemCmd::Abort => {
                     gw = None;
+                    stalled = None;
                     if sim.confirm_disc {
                         send(ExtModemEvent::Disconnected);
                     }
@@ -1454,6 +1472,7 @@ fn winlink_sync_over(port: PortSettings, kind: ExtModemType) {
         ModemSim {
             answer: true,
             confirm_disc: true,
+            stall: None,
         },
     );
     rig.cms.deliver(
@@ -1555,6 +1574,7 @@ fn winlink_abort_during_connect_leaves_modem_usable() {
         ModemSim {
             answer: false,
             confirm_disc: false,
+            stall: None,
         },
     );
     let route = parse_route("", RMS).unwrap();
@@ -1588,6 +1608,72 @@ fn winlink_abort_during_connect_leaves_modem_usable() {
     // Gleich danach: Sperre.
     assert_eq!(rig.terminal_connect("OE0ABC").unwrap_err(), BUSY);
     // Nach der Sperre frei, mit dem Rufzeichen des Ports.
+    std::thread::sleep(Duration::from_millis(ABORT_HOLD_MS + 200));
+    assert!(matches!(
+        rig.terminal_connect("OE0ABC"),
+        Ok(CommandReply::Session(_))
+    ));
+    assert_eq!(rig.connect_seen("OE0ABC", 0), "OE2WAO");
+}
+
+/// Abbruch mitten in der Übertragung: Das Modem hat die Nachricht noch im
+/// Puffer (`BUFFER` > 0) und meldet auf nichts `DISCONNECTED`. Der Abgleich
+/// endet trotzdem gleich, `ABORT` geht hinaus, die Mail bleibt im
+/// Postausgang, und nach der Sperre ruft das Terminal mit dem Rufzeichen
+/// des Ports.
+#[test]
+fn winlink_abort_during_transfer_leaves_modem_usable() {
+    let abort = Arc::new(AtomicBool::new(false));
+    let rig = WlRig::start(
+        ext_port(),
+        ModemSim {
+            answer: true,
+            confirm_disc: false,
+            stall: Some(abort.clone()),
+        },
+    );
+    let store = Store::open_memory().unwrap();
+    let raw = "From: OE2WAO\nTo: OE0ABC\nSubject: Bleibt liegen\nMIME-Version: 1.0\n\
+               Content-Type: text/plain; charset=utf-8\n\nText bleibt liegen\n";
+    store
+        .winlink_of("OE2WAO")
+        .queue_mime("OE0ABC", "Bleibt liegen", raw.as_bytes(), &new_mid())
+        .unwrap();
+    let route = parse_route("", RMS).unwrap();
+    let mut link =
+        connect_gateway(&rig.h, P1, 1, &route, &abort, &|_| {}, Some("OE2WAO-5")).unwrap();
+    let t0 = std::time::Instant::now();
+    let rep = sync_with(
+        &store,
+        "OE2WAO",
+        &wl_creds(),
+        &mut link,
+        &SessionParams::modem(modem_wait(ExtModemType::Ardop)),
+    );
+    link.close();
+    assert!(abort.load(Ordering::Relaxed), "Nachricht nie gesendet");
+    assert!(rep.error.is_some(), "{rep:?}");
+    assert_eq!(rep.sent, 0, "{rep:?}");
+    assert!(t0.elapsed() < Duration::from_secs(5), "{:?}", t0.elapsed());
+    assert!(rig.cms.received("OE2WAO").is_empty());
+    let out = store
+        .winlink_of("OE2WAO")
+        .list(MailFolder::Outbox, "", 50)
+        .unwrap();
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].subject, "Bleibt liegen");
+    // Das Modem liest Aufträge in seinem eigenen Takt.
+    let end = std::time::Instant::now() + Duration::from_secs(5);
+    while !rig.seen().contains(&ExtModemCmd::Abort) {
+        assert!(
+            std::time::Instant::now() < end,
+            "kein ABORT: {:?}",
+            rig.seen()
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // Gleich danach: Sperre; nach der Sperre frei.
+    assert_eq!(rig.terminal_connect("OE0ABC").unwrap_err(), BUSY);
     std::thread::sleep(Duration::from_millis(ABORT_HOLD_MS + 200));
     assert!(matches!(
         rig.terminal_connect("OE0ABC"),
