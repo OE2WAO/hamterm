@@ -11,11 +11,26 @@ function sidebar(lang: Lang) {
   return [
     {
       text: de ? "Erste Schritte" : "Getting started",
-      items: [],
+      items: [
+        page("Installation", "start/installation"),
+        page(de ? "Rufzeichen einrichten" : "Set up your callsign", "start/callsign"),
+        page(de ? "Erste Verbindung" : "First connection", "start/first-connection"),
+      ],
     },
     {
       text: label(lang, "set_ports"),
-      items: [],
+      items: [
+        page(de ? "Übersicht und Auswahl" : "Overview and choice", "ports/"),
+        page("AXUDP (HAMNET)", "ports/axudp"),
+        page(de ? "KISS über TCP (Direwolf)" : "KISS over TCP (Direwolf)", "ports/kiss-tcp"),
+        page(de ? "KISS seriell (USB, Bluetooth)" : "Serial KISS (USB, Bluetooth)", "ports/kiss-serial"),
+        page("Kenwood", "ports/kenwood"),
+        page(de ? "Soundkarte" : "Sound card", "ports/soundcard"),
+        page("PTT", "ports/ptt"),
+        page(de ? "Verfahren und weitere Modems" : "Modes and additional modems", "ports/modems"),
+        page(de ? "Parameter" : "Parameters", "ports/parameters"),
+        page(de ? "Fehlersuche" : "Troubleshooting", "ports/troubleshooting"),
+      ],
     },
   ];
 }

@@ -29,7 +29,8 @@ try {
     }
   }
   browser = await chromium.launch({ channel: "chrome" });
-  for (const lang of ["de", "en"]) {
+  // Sprachen gleichzeitig, Bilder je Sprache nacheinander.
+  const record = async (lang) => {
     mkdirSync(join(HERE, `../public/shots/${lang}`), { recursive: true });
     for (const shot of SHOTS.filter((s) => !only.length || only.includes(s.name))) {
       const page = await browser.newPage({ viewport: { width: 1280, height: shot.height ?? 800 } });
@@ -45,7 +46,7 @@ try {
         if (unknown.length) throw new Error(`ohne Beispieldaten: ${unknown.join(", ")}`);
         const path = join(HERE, `../public/shots/${lang}/${shot.name}.png`);
         if (shot.clip) await page.locator(shot.clip).first().screenshot({ path });
-        else await page.screenshot({ path });
+        else await page.screenshot({ path, clip: shot.region });
         console.log(`${lang}/${shot.name}`);
       } catch (e) {
         failed.push(`${lang}/${shot.name}: ${String(e.message).split("\n")[0]}`);
@@ -53,7 +54,8 @@ try {
         await page.close();
       }
     }
-  }
+  };
+  await Promise.all(["de", "en"].map(record));
 } finally {
   await browser?.close();
   server.kill();
