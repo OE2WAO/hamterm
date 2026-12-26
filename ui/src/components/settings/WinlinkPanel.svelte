@@ -228,7 +228,7 @@
 
 <div class="panel-h">
   <h2 class="page-h">{$t("set_winlink")}</h2>
-  <p>{$t("wl_desc")}</p>
+  <p>{$t(testbetrieb ? "wl_desc_test" : "wl_desc")}</p>
   <p class="mhint" data-hint="account">{$t("wl_need_account")}</p>
   {#if testbetrieb}<p class="mhint warn" data-hint="wl-test-mode">{$t("wl_test_mode_hint")}</p>{/if}
   {#if $settings && eigenesRufzeichen}
@@ -300,7 +300,7 @@
     </div>
   </section>
 
-  {#if !wl.enabled}<p class="mhint" data-hint="wl-locked">{$t("wl_locked")}</p>{/if}
+  {#if !wl.enabled}<p class="mhint" data-hint="wl-locked">{$t(testbetrieb ? "wl_locked_test" : "wl_locked")}</p>{/if}
 
   <section class="msec" id="wl-telnet" tabindex="-1">
     <h3 class="sec-h">{$t("wl_telnet_title")}</h3>
@@ -308,7 +308,7 @@
     <SwitchRow id="wl-telnet-on" title={$t("wl_telnet_switch")} sub={$t("wl_telnet_switch_sub")} checked={telnetAn} onchange={(v) => aendern((w) => ({ ...w, telnet_enabled: v }))} />
     <div class="form-grid">
       <label class="field full"
-        ><span>{$t("wl_host")}</span><input id="wl-host" type="text" class="mono" spellcheck="false" autocomplete="off" value={testbetrieb ? WINLINK_TEST_HOST : wl.host} disabled={testbetrieb} onchange={(e) => text("host", e.currentTarget)} /><small>{$t("wl_host_hint")}</small></label
+        ><span>{$t("wl_host")}</span><input id="wl-host" type="text" class="mono" spellcheck="false" autocomplete="off" value={testbetrieb ? WINLINK_TEST_HOST : wl.host} disabled={testbetrieb} onchange={(e) => text("host", e.currentTarget)} />{#if !testbetrieb}<small>{$t("wl_host_hint")}</small>{/if}</label
       >
       <label class="field"
         ><span>{$t("wl_port")}</span><input id="wl-port" type="number" class="mono" min="1" max="65535" value={testbetrieb ? WINLINK_TEST_PORT : wl.port} disabled={testbetrieb} onchange={(e) => port(e.currentTarget)} /></label

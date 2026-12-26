@@ -723,10 +723,8 @@
           // Ansichtsfilter, die die Station verbergen würden, aufheben.
           if (only && only !== p.key) only = null;
           if (wxMode && !hasWeather(st.weather)) wxMode = 0;
-          if (sel !== p.key) {
-            aprsSelected.set(p.key);
-            aprsSideOpen.set(true);
-          }
+          if (sel !== p.key) aprsSelected.set(p.key);
+          aprsSideOpen.set(true);
           centerOn(pt.pos);
         }
       } else if (sel !== p.key) {

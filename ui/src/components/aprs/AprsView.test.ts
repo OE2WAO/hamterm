@@ -1288,6 +1288,15 @@ describe("AprsView: Spurpunkte anklicken und durchgehen", () => {
     expect(mapObj.setView).not.toHaveBeenCalled();
   });
 
+  it("von außen gesetzt bei schon gewählter Station: öffnet die geschlossene Seitenleiste", async () => {
+    await waehle("N1ABC-9");
+    aprsSideOpen.set(false);
+    await warte();
+    aprsTrackPick.set({ key: "N1ABC-9", ms: ms(1) });
+    await warte();
+    expect(get(aprsSideOpen)).toBe(true);
+  });
+
   it("von außen vor dem Öffnen der Karte gesetzt: wirkt beim Öffnen", async () => {
     unmount(c);
     aprsTrackPick.set({ key: "N1ABC-9", ms: ms(1) });

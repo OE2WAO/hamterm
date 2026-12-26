@@ -463,6 +463,26 @@ describe("WinlinkPanel", () => {
       expect(ziel.textContent).toContain("Testbetrieb: nur Telnet zum Test-Server cms-z.winlink.org");
     });
 
+    it("Texte ohne Packet und ohne Vorgabe unter dem festen Server", async () => {
+      loadSettings(basis({ ...stored(), enabled: false }));
+      einhaengen();
+      await warten();
+      expect(ziel.textContent).not.toContain("Vorgabe: cms.winlink.org");
+      expect(ziel.textContent).toContain("Abgleich mit dem Winlink-Test-Server cms-z.winlink.org über Telnet.");
+      expect(q('[data-hint="wl-locked"]').textContent).toBe("Winlink ist aus: Telnet ist gesperrt, die Einstellungen bleiben erhalten.");
+      expect(ziel.textContent).not.toContain("Mail über das weltweite Winlink-Netz");
+    });
+
+    it("ohne Testbetrieb: die bisherigen Texte", async () => {
+      setWinlinkTestModeForTests(false);
+      loadSettings(basis({ ...stored(), enabled: false }));
+      einhaengen();
+      await warten();
+      expect(ziel.textContent).toContain("Vorgabe: cms.winlink.org");
+      expect(ziel.textContent).toContain("Mail über das weltweite Winlink-Netz");
+      expect(q('[data-hint="wl-locked"]').textContent).toContain("Telnet und Packet sind gesperrt");
+    });
+
     it("Speichern lässt gespeicherten Host, Port und Packet unverändert", async () => {
       loadSettings(basis(stored()));
       einhaengen();
