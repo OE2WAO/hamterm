@@ -10,7 +10,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use hamterm_transport::PortId;
+use hamterm_transport::{ExtModemType, PortId};
 
 use super::link::{ByteLink, LinkError};
 use crate::mail::radio::engine_link::EngineLink;
@@ -45,6 +45,15 @@ pub fn gateway_wait(port_baud: u32, hops: usize) -> Duration {
     let legs = hops as u64 + 1;
     let wait = Duration::from_millis(block_ms.saturating_mul(legs)) + BUFFER;
     wait.max(MIN_WAIT)
+}
+
+/// Höchstdauer je Warten auf die Gegenstelle über ein externes Modem.
+/// ARDOP ist langsam (Rückfall auf die robustesten Betriebsarten).
+pub fn modem_wait(kind: ExtModemType) -> Duration {
+    Duration::from_secs(match kind {
+        ExtModemType::Ardop => 600,
+        ExtModemType::VaraHf | ExtModemType::VaraFm => 300,
+    })
 }
 
 /// Digis und Knoten auf dem Weg (ohne das Gateway selbst).
@@ -136,6 +145,7 @@ impl ByteLink for PacketByteLink<'_> {
 /// B2F-Sitzung. Bis dahin sendet hamterm nichts in die Verbindung.
 /// `on_session` erfährt die Sitzung, sobald die Engine sie angelegt hat.
 /// Fehler beim Aufbau: [`RadioError::Gateway`] (bzw. `Aborted`/`Io`).
+/// `local` gibt das eigene Rufzeichen fest vor (`None`: aus dem Pool).
 pub fn connect_gateway<'a>(
     engine: &EngineHandle,
     port: PortId,
@@ -143,8 +153,10 @@ pub fn connect_gateway<'a>(
     route: &RadioRoute,
     abort: &'a AtomicBool,
     on_session: &dyn Fn(SessionId),
+    local: Option<&str>,
 ) -> Result<PacketByteLink<'a>, RadioError> {
-    let (link, id) = EngineLink::connect_raw(engine, port, profile, route, abort, on_session)?;
+    let (link, id) =
+        EngineLink::connect_raw(engine, port, profile, route, abort, on_session, local)?;
     Ok(PacketByteLink { link, id, abort })
 }
 

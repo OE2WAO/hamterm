@@ -236,7 +236,9 @@ impl Runner {
                 profile,
                 remote,
                 via,
-            } => e.connect_gateway(port, profile, &remote, &via),
+                local,
+            } => e.connect_gateway(port, profile, &remote, &via, local.as_deref()),
+            Command::IsModemPort(port) => Ok(CommandReply::Flag(e.is_modem_port(port))),
             Command::AutomationDidadit { session, on } => e.set_automation_didadit(session, on),
             Command::AbortTransfer { session, direction } => {
                 e.abort_transfer_dir(session, direction)

@@ -1236,6 +1236,19 @@ impl Engine {
         remote: &str,
         via: &[String],
     ) -> Result<CommandReply, String> {
+        self.connect_as(port, profile, remote, via, None)
+    }
+
+    /// Wie `connect`; `local` gibt das eigene Rufzeichen fest vor: genau das
+    /// Grundrufzeichen des Profils mit einer SSID aus dessen Pool.
+    pub fn connect_as(
+        &mut self,
+        port: PortId,
+        profile: ProfileId,
+        remote: &str,
+        via: &[String],
+        local: Option<&str>,
+    ) -> Result<CommandReply, String> {
         if self.restoring {
             return Err(MSG_RESTORING.into());
         }
@@ -1269,14 +1282,28 @@ impl Engine {
             .map(|v| parse_call(v))
             .collect::<Result<Vec<_>, _>>()?;
         let active = self.active();
-        let (local, auto) = ssid::choose_in_pool(
-            &own,
-            &pool,
-            &remote,
-            &active,
-            self.settings.station.auto_ssid,
-        )
-        .map_err(|_| format!("Keine freie SSID in {label}"))?;
+        let (local, auto) = match local {
+            Some(c) => {
+                let call = parse_call(c)
+                    .ok()
+                    .filter(|l| l.call == own.call && pool.contains(&l.ssid))
+                    .ok_or_else(|| {
+                        format!(
+                            "Winlink-Rufzeichen {c} ist auf Port {} nicht eingerichtet",
+                            cfg.name
+                        )
+                    })?;
+                (call, false)
+            }
+            None => ssid::choose_in_pool(
+                &own,
+                &pool,
+                &remote,
+                &active,
+                self.settings.station.auto_ssid,
+            )
+            .map_err(|_| format!("Keine freie SSID in {label}"))?,
+        };
         // Dasselbe eigene Rufzeichen nie zweimal zur selben Gegenstelle –
         // auch nicht über einen anderen Port.
         if let Some(p) = active
@@ -1316,8 +1343,9 @@ impl Engine {
         profile: ProfileId,
         remote: &str,
         via: &[String],
+        local: Option<&str>,
     ) -> Result<CommandReply, String> {
-        let reply = self.connect(port, profile, remote, via)?;
+        let reply = self.connect_as(port, profile, remote, via, local)?;
         if let CommandReply::Session(id) = reply {
             let pure = self.set_raw_tap(id, true).and_then(|_| self.set_pure(id));
             if let Err(e) = pure {

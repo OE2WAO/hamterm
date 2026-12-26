@@ -349,8 +349,16 @@ fn sync_over(rig: &Rig, via: &str, noise: usize) {
     let route = parse_route(via, GATEWAY).unwrap();
     let abort = AtomicBool::new(false);
     let early = std::cell::Cell::new(None);
-    let mut link = connect_gateway(&rig.a, P1, 1, &route, &abort, &|id| early.set(Some(id)))
-        .expect("Gateway erreicht");
+    let mut link = connect_gateway(
+        &rig.a,
+        P1,
+        1,
+        &route,
+        &abort,
+        &|id| early.set(Some(id)),
+        None,
+    )
+    .expect("Gateway erreicht");
     assert_eq!(early.get(), Some(link.session()));
     let params = SessionParams::packet(gateway_wait(1200, route_hops(&route)));
     let rep = sync_with(&s, CALL, &creds(PW), &mut link, &params);
@@ -393,7 +401,7 @@ fn node_reports_failure_is_clear_error() {
     let rig = rig(28144, "OE0NOD", 0, Peer::NodeBusy, Duration::ZERO);
     let route = parse_route("OE0NOD", GATEWAY).unwrap();
     let abort = AtomicBool::new(false);
-    let err = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {})
+    let err = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}, None)
         .err()
         .expect("Fehler erwartet");
     assert!(matches!(err, RadioError::Gateway(_)), "{err:?}");
@@ -416,7 +424,7 @@ fn node_disconnect_names_gateway() {
     let rig = rig(28152, "OE0NOD", 0, Peer::NodeDrops, Duration::ZERO);
     let route = parse_route("OE0NOD", GATEWAY).unwrap();
     let abort = AtomicBool::new(false);
-    let err = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {})
+    let err = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}, None)
         .err()
         .expect("Fehler erwartet");
     assert_eq!(
@@ -434,7 +442,7 @@ fn nothing_sent_before_sid() {
     let rig = rig(28146, "OE2XZR", 11, Peer::Gateway, Duration::from_secs(1));
     let route = parse_route("", GATEWAY).unwrap();
     let abort = AtomicBool::new(false);
-    let mut link = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}).unwrap();
+    let mut link = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}, None).unwrap();
     let r = hamterm_app::mail::winlink::sync::check_account_with(
         &creds(PW),
         &mut link,
@@ -461,7 +469,7 @@ fn gateway_silence_within_wait_is_ok() {
     let route = parse_route("", GATEWAY).unwrap();
     let abort = AtomicBool::new(false);
     let t0 = Instant::now();
-    let mut link = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}).unwrap();
+    let mut link = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}, None).unwrap();
     let r = hamterm_app::mail::winlink::sync::check_account_with(
         &creds(PW),
         &mut link,
@@ -609,7 +617,7 @@ fn slow_link_large_mail_waits_for_delivery() {
     let mid = queue(&s, "Große Mail", 6000);
     let route = parse_route("", GATEWAY).unwrap();
     let abort = AtomicBool::new(false);
-    let mut link = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}).unwrap();
+    let mut link = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}, None).unwrap();
     let wait = Duration::from_secs(2);
     let t0 = radio.now();
     let rep = sync_with(
@@ -654,7 +662,7 @@ fn abort_during_connect_is_abort() {
     });
     let session = std::cell::Cell::new(None);
     let t0 = Instant::now();
-    let err = connect_gateway(&a, P1, 1, &route, &abort, &|id| session.set(Some(id)))
+    let err = connect_gateway(&a, P1, 1, &route, &abort, &|id| session.set(Some(id)), None)
         .err()
         .expect("Abbruch erwartet");
     t.join().unwrap();
@@ -677,7 +685,7 @@ fn abort_during_large_block_disconnects_at_once() {
     queue(&s, "Wird abgebrochen", 6000);
     let route = parse_route("", GATEWAY).unwrap();
     let abort = Arc::new(AtomicBool::new(false));
-    let mut link = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}).unwrap();
+    let mut link = connect_gateway(&rig.a, P1, 1, &route, &abort, &|_| {}, None).unwrap();
     let mut rx = rig.a.subscribe();
     let sid = link.session();
     let flag = abort.clone();

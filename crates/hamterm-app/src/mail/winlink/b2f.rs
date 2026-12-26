@@ -90,6 +90,16 @@ impl SessionParams {
         }
     }
 
+    /// Externes Modem (ARDOP/VARA): Stückgröße wie Telnet, Wartezeit nach
+    /// Modem (`packet::modem_wait`); wie bei Packet zählt sie ab der
+    /// Bestätigung des Gesendeten.
+    pub fn modem(wait: Duration) -> Self {
+        SessionParams {
+            block_size: MAX_BLOCK_DATA,
+            wait,
+        }
+    }
+
     /// Packet-Gateway: 125 Byte je Stück, Wartezeit nach Funkstrecke
     /// (`packet::gateway_wait`).
     pub fn packet(wait: Duration) -> Self {
@@ -1023,6 +1033,13 @@ mod tests {
     const SOH: u8 = 1;
     const STX: u8 = 2;
     const EOT: u8 = 4;
+
+    #[test]
+    fn modem_params_block_and_wait() {
+        let p = SessionParams::modem(Duration::from_secs(600));
+        assert_eq!(p.block_size, SessionParams::telnet().block_size);
+        assert_eq!(p.wait, Duration::from_secs(600));
+    }
 
     /// Test-Leitung: spielt die vorgegebenen Stücke des Servers der Reihe
     /// nach ab (`None` = Zeitüberschreitung), danach „Verbindung getrennt“;

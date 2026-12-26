@@ -592,7 +592,15 @@ impl PacketConnect for EngineGateway {
         abort: &'a AtomicBool,
         on_session: &dyn Fn(u64),
     ) -> Result<Box<dyn ByteLink + 'a>, RadioError> {
-        let link = connect_gateway(&self.0, port, profile, route, abort, &|id| on_session(id.0))?;
+        let link = connect_gateway(
+            &self.0,
+            port,
+            profile,
+            route,
+            abort,
+            &|id| on_session(id.0),
+            None,
+        )?;
         Ok(Box::new(link))
     }
 }

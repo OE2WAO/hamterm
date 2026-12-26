@@ -1145,3 +1145,77 @@ async fn no_beacon_or_aprs_on_a_modem_port() {
     let what = t.e.aprs_setup().unwrap_err();
     assert!(what.contains(&"port_not_assigned".to_string()), "{what:?}");
 }
+
+/// Rufzeichen OE0ABC mit den SSIDs `pool` auf dem Modemport.
+fn gateway_rig(pool: &[u8]) -> T {
+    T::with(AcceptMode::All, false, |s| {
+        s.calls.clear();
+        s.set_single_call_on("OE0ABC", 0, P1);
+        s.calls[0].profiles[0].ssids = pool.to_vec();
+    })
+}
+
+fn first_connect(t: &mut T) -> Option<(String, String)> {
+    t.cmds().into_iter().find_map(|c| match c {
+        ExtModemCmd::Connect { local, remote } => Some((local, remote)),
+        _ => None,
+    })
+}
+
+#[tokio::test]
+async fn gateway_connect_uses_given_local_call() {
+    let mut t = gateway_rig(&[0, 5]);
+    t.e.connect_gateway(P1, 1, "OE0RMS", &[], Some("OE0ABC-5"))
+        .unwrap();
+    assert_eq!(
+        first_connect(&mut t),
+        Some(("OE0ABC-5".into(), "OE0RMS".into()))
+    );
+}
+
+#[tokio::test]
+async fn gateway_connect_rejects_local_outside_pool() {
+    let mut t = gateway_rig(&[5]);
+    // SSID nicht im Pool, fremdes Grundrufzeichen, kein Rufzeichen.
+    for local in ["OE0ABC", "OE0RMS-5", "??"] {
+        let err =
+            t.e.connect_gateway(P1, 1, "OE0RMS", &[], Some(local))
+                .unwrap_err();
+        assert_eq!(
+            err,
+            format!("Winlink-Rufzeichen {local} ist auf Port KW nicht eingerichtet")
+        );
+    }
+    assert_eq!(first_connect(&mut t), None);
+}
+
+#[tokio::test]
+async fn gateway_connect_none_keeps_pool_choice() {
+    let mut a = gateway_rig(&[5, 7]);
+    a.e.connect_gateway(P1, 1, "OE0RMS", &[], None).unwrap();
+    let mut b = gateway_rig(&[5, 7]);
+    b.connect("OE0RMS", &[]).unwrap();
+    let got = first_connect(&mut a);
+    assert_eq!(got, Some(("OE0ABC-5".into(), "OE0RMS".into())));
+    assert_eq!(got, first_connect(&mut b));
+}
+
+/// Eine Sitzung je Modemport gilt auch für die Gateway-Sitzung.
+#[tokio::test]
+async fn terminal_connect_refused_while_gateway_session() {
+    let mut t = gateway_rig(&[0]);
+    t.e.connect_gateway(P1, 1, "OE0RMS", &[], Some("OE0ABC"))
+        .unwrap();
+    t.connected("OE0RMS", 1);
+    assert_eq!(
+        t.connect("OE0RMS-10", &[]).unwrap_err(),
+        "Das Modem an Port KW hat schon eine Verbindung"
+    );
+}
+
+#[tokio::test]
+async fn modem_port_is_reported() {
+    let t = gateway_rig(&[0]);
+    assert!(t.e.is_modem_port(P1));
+    assert!(!t.e.is_modem_port(PortId(9)));
+}

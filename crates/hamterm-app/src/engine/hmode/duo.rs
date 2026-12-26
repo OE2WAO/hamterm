@@ -170,7 +170,7 @@ pub(crate) fn duo_gateway() -> Duo {
         LinkParams::default(),
         |_| {},
         |_| {},
-        |a| a.connect_gateway(P1, 1, "OE5DXL", &[]),
+        |a| a.connect_gateway(P1, 1, "OE5DXL", &[], None),
     )
 }
 

@@ -299,12 +299,19 @@ pub enum Command {
     /// Anlegen an eine reine Automatik-Sitzung (wie `RawTap` an und
     /// `PureSession` in einem Schritt), bevor irgendein Frame der
     /// Gegenstelle verarbeitet wird. Antwort: `CommandReply::Session`.
+    ///
+    /// `local`: `None` wählt das eigene Rufzeichen wie `Connect` aus dem
+    /// Pool; `Some` gibt genau dieses vor (Grundrufzeichen des Profils mit
+    /// SSID aus dessen Pool).
     ConnectGateway {
         port: PortId,
         profile: ProfileId,
         remote: String,
         via: Vec<String>,
+        local: Option<String>,
     },
+    /// Ist `0` ein Port eines externen Modems? Antwort: `CommandReply::Flag`.
+    IsModemPort(PortId),
     /// Laufende Übertragung der Sitzung abbrechen (Empfang: `.part` weg,
     /// restliche Bytes still verschlucken; Senden: keine weiteren Blöcke).
     /// Ohne Übertragung wirkungslos. Im hamterm-Modus bricht `direction`
@@ -662,6 +669,8 @@ pub enum CommandReply {
     None,
     Session(SessionId),
     Sent(u64),
+    /// Ja/Nein (Antwort auf `IsModemPort`).
+    Flag(bool),
     /// Zahl laufender Sitzungen (Antwort auf `SetRestoring`).
     Sessions(u32),
     /// Kennung der neuen Spur (Antwort auf `TraceStart`).

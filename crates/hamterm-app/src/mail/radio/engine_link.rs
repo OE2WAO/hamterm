@@ -30,6 +30,9 @@ const BINARY_TAIL: usize = 512;
 
 /// Frist beim Trennen.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Frist beim Trennen auf einem Modemport: Trennzeit des Modems (30 s) und
+/// Reserve.
+const MODEM_CLOSE_TIMEOUT: Duration = Duration::from_secs(35);
 /// Wie oft `abort` mindestens geprüft wird.
 const ABORT_SLICE: Duration = Duration::from_millis(500);
 /// Abfrageabstand der Ereignisse.
@@ -101,6 +104,8 @@ pub struct EngineLink {
     /// Schon dekodierter, noch nicht gelieferter Text.
     pending: String,
     closed: bool,
+    /// Höchstdauer, die `close` auf das Ende der Verbindung wartet.
+    close_timeout: Duration,
     /// Die Sitzung wurde neu aufgebaut (`SessionReset`, Betriebsart Gateway):
     /// `recv_raw` scheitert, die Sitzung steht aber noch und wird beim
     /// Schließen getrennt (anders als `closed`).
@@ -156,7 +161,7 @@ impl EngineLink {
         on_session: &dyn Fn(SessionId),
     ) -> Result<(EngineLink, SessionId), RadioError> {
         Self::open(
-            engine, port, profile, route, charset, abort, on_session, false,
+            engine, port, profile, route, charset, abort, on_session, false, None,
         )
     }
 
@@ -166,7 +171,9 @@ impl EngineLink {
     /// mit dem UA bzw. über Knoten mit dessen Erfolgsmeldung – danach wird
     /// nicht auf eine Eingabeaufforderung gewartet (das Gateway darf
     /// schweigen). Fehler beim Aufbau: [`RadioError::Gateway`]. Empfang nur
-    /// über [`EngineLink::recv_raw`].
+    /// über [`EngineLink::recv_raw`]. `local` gibt das eigene Rufzeichen
+    /// fest vor (`None`: aus dem Pool).
+    #[allow(clippy::too_many_arguments)]
     pub fn connect_raw(
         engine: &EngineHandle,
         port: PortId,
@@ -174,6 +181,7 @@ impl EngineLink {
         route: &RadioRoute,
         abort: &AtomicBool,
         on_session: &dyn Fn(SessionId),
+        local: Option<&str>,
     ) -> Result<(EngineLink, SessionId), RadioError> {
         Self::open(
             engine,
@@ -184,6 +192,7 @@ impl EngineLink {
             abort,
             on_session,
             true,
+            local,
         )
     }
 
@@ -197,6 +206,7 @@ impl EngineLink {
         abort: &AtomicBool,
         on_session: &dyn Fn(SessionId),
         gateway: bool,
+        local: Option<&str>,
     ) -> Result<(EngineLink, SessionId), RadioError> {
         // Nur neue Ereignisse: den Empfänger seit dem Start braucht das Fenster.
         let rx = engine.subscribe_new();
@@ -210,6 +220,7 @@ impl EngineLink {
                 profile,
                 remote: first.clone(),
                 via,
+                local: local.map(str::to_string),
             }
         } else {
             Command::Connect {
@@ -218,6 +229,11 @@ impl EngineLink {
                 remote: first.clone(),
                 via,
             }
+        };
+        // Modemports trennen langsamer.
+        let close_timeout = match engine.command(Command::IsModemPort(port)) {
+            Ok(CommandReply::Flag(true)) => MODEM_CLOSE_TIMEOUT,
+            _ => CLOSE_TIMEOUT,
         };
         let id = match engine.command(connect).map_err(RadioError::Io)? {
             CommandReply::Session(id) => id,
@@ -232,6 +248,7 @@ impl EngineLink {
             dec: ChunkDecoder::new(charset),
             pending: String::new(),
             closed: false,
+            close_timeout,
             reset: false,
             sent: 0,
             received: 0,
@@ -576,7 +593,8 @@ impl BoxLink for EngineLink {
         self.raw_text(wait)
     }
 
-    /// Trennt und wartet höchstens 10 s auf das Ende; wiederholbar.
+    /// Trennt und wartet höchstens 10 s (Modemport: 35 s) auf das Ende;
+    /// wiederholbar.
     fn close(&mut self) {
         if self.closed {
             return;
@@ -589,7 +607,7 @@ impl BoxLink for EngineLink {
         {
             return;
         }
-        let end = Instant::now() + CLOSE_TIMEOUT;
+        let end = Instant::now() + self.close_timeout;
         while let Some(left) = end.checked_duration_since(Instant::now()) {
             match self.next_event(left) {
                 Ok(Some(Event::SessionState {
@@ -713,6 +731,7 @@ mod tests {
             dec: ChunkDecoder::new(MailCharset::Latin1),
             pending: String::new(),
             closed: false,
+            close_timeout: CLOSE_TIMEOUT,
             reset: false,
             sent: 0,
             received: 0,
