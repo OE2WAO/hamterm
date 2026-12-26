@@ -52,6 +52,7 @@ pub const MSG_WL_RUNNING: &str = "Winlink-Abgleich läuft – bitte gleich noch 
 pub const MSG_WL_RESTORING: &str = "Einspielen läuft – Winlink-Abgleich übersprungen";
 pub const MSG_NO_RECIPIENT: &str = "Kein Empfänger";
 pub const MSG_WL_PACKET_OFF: &str = "Winlink über Packet ist aus oder nicht eingerichtet";
+const MSG_WL_MODEM_UNAVAILABLE: &str = "Winlink über Funkmodem ist noch nicht verfügbar";
 pub const MSG_WL_ABORTED: &str = "Winlink-Abgleich abgebrochen";
 
 /// Höchstzeit für den TCP-Verbindungsaufbau zum CMS.
@@ -433,15 +434,18 @@ pub fn choose_route(
     let ready = |r: WinlinkRoute| match r {
         WinlinkRoute::Telnet => w.ready(),
         WinlinkRoute::Packet => packet_ready(w),
+        // Abgleich über Funkmodem folgt; bis dahin nie bereit.
+        WinlinkRoute::Modem => false,
     };
     let why = |r: WinlinkRoute| match r {
         WinlinkRoute::Telnet if !w.telnet_enabled => MSG_WL_TELNET_OFF.to_string(),
         WinlinkRoute::Telnet => MSG_WL_NO_HOST.to_string(),
         WinlinkRoute::Packet => MSG_WL_PACKET_OFF.to_string(),
+        WinlinkRoute::Modem => MSG_WL_MODEM_UNAVAILABLE.to_string(),
     };
     let other = |r: WinlinkRoute| match r {
         WinlinkRoute::Telnet => WinlinkRoute::Packet,
-        WinlinkRoute::Packet => WinlinkRoute::Telnet,
+        WinlinkRoute::Packet | WinlinkRoute::Modem => WinlinkRoute::Telnet,
     };
     match route {
         Some(r) if ready(r) => Ok(r),
@@ -462,6 +466,7 @@ fn route_status(
     let error = c.and_then(|c| match route {
         WinlinkRoute::Telnet => c.telnet_error.clone(),
         WinlinkRoute::Packet => c.packet_error.clone(),
+        WinlinkRoute::Modem => None,
     });
     let state = if c.is_some_and(|c| c.current == Some(route)) {
         RouteState::Running
@@ -708,6 +713,7 @@ pub fn sync_once(
         WinlinkRoute::Packet => {
             Some(packet_plan(ctx.settings, &call, &w).map_err(|e| ctx.refuse(&call, e))?)
         }
+        WinlinkRoute::Modem => return Err(ctx.refuse(&call, MSG_WL_MODEM_UNAVAILABLE.into())),
     };
     let report = {
         let guard = ctx.shared.begin(&call, ctx.restoring)?;
@@ -731,6 +737,7 @@ pub fn sync_once(
             match route {
                 WinlinkRoute::Telnet => c.last_attempt_ms = Some(now_ms),
                 WinlinkRoute::Packet => c.last_packet_ms = Some(now_ms),
+                WinlinkRoute::Modem => {}
             }
             c.note = None;
             c.current = Some(route);
@@ -813,6 +820,7 @@ pub fn sync_once(
             match route {
                 WinlinkRoute::Telnet => c.telnet_error = report.error.clone(),
                 WinlinkRoute::Packet => c.packet_error = report.error.clone(),
+                WinlinkRoute::Modem => {}
             }
             c.last_report = Some(report.clone());
         }

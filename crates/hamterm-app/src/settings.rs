@@ -2013,6 +2013,8 @@ pub struct WinlinkSettings {
     pub prefer: WinlinkRoute,
     /// Weg über ein Packet-Gateway (Funk).
     pub packet: WinlinkPacket,
+    /// Weg über ein Funkmodem (ARDOP, VARA).
+    pub modem: WinlinkModem,
 }
 
 /// Weg zum Winlink-System.
@@ -2021,6 +2023,8 @@ pub struct WinlinkSettings {
 pub enum WinlinkRoute {
     /// Packet-Gateway über einen Port.
     Packet,
+    /// Gateway über einen Port mit externem Funkmodem.
+    Modem,
     /// Telnet zum CMS (unbekannte Werte fallen hierauf zurück).
     #[default]
     #[serde(other)]
@@ -2077,6 +2081,33 @@ impl WinlinkPacket {
     }
 }
 
+/// Unterabschnitt `[calls.winlink.modem]`: Winlink über ein Funkmodem
+/// (externer Modem-Port, ARDOP oder VARA).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", default)]
+pub struct WinlinkModem {
+    /// „Funkmodem nutzen“.
+    pub enabled: bool,
+    /// Port (Kennung); 0 = kein Port gewählt (nie der erste vorhandene).
+    pub port: u32,
+    /// Gateway-Rufzeichen, SSID nicht nötig.
+    pub gateway: String,
+    /// Abgleich-Intervall in Minuten; 0 = aus, sonst mindestens 10.
+    pub interval_min: u32,
+}
+
+impl WinlinkModem {
+    /// Eingeschaltet, Port gewählt, Gateway ein gültiges Rufzeichen.
+    pub fn ready(&self) -> bool {
+        self.enabled && self.port != 0 && modem_gateway_valid(&self.gateway)
+    }
+}
+
+/// AX.25-taugliches Rufzeichen, mit oder ohne SSID.
+fn modem_gateway_valid(g: &str) -> bool {
+    hamterm_ax25::Callsign::parse(&g.to_ascii_uppercase()).is_ok()
+}
+
 /// Rufzeichen mit SSID (`-0` bis `-15`) ohne Leer- oder Steuerzeichen.
 fn gateway_valid(g: &str) -> bool {
     g.contains('-') && hamterm_ax25::Callsign::parse(&g.to_ascii_uppercase()).is_ok()
@@ -2094,6 +2125,7 @@ impl Default for WinlinkSettings {
             interval_min: 0,
             prefer: WinlinkRoute::Telnet,
             packet: WinlinkPacket::default(),
+            modem: WinlinkModem::default(),
         }
     }
 }
@@ -2120,7 +2152,8 @@ impl WinlinkSettings {
 }
 
 /// Bis zur Registrierung von hamterm beim Winlink-Team laufen Release-Bauten nur im
-/// Testbetrieb ([`winlink_test_mode`]): Telnet zu [`WINLINK_TEST_HOST`], kein Packet.
+/// Testbetrieb ([`winlink_test_mode`]): Telnet zu [`WINLINK_TEST_HOST`], kein Packet,
+/// kein Funkmodem.
 /// Entwicklungsbauten und Tests (debug) sehen Winlink uneingeschränkt; ein Release
 /// ohne Einschränkung entsteht mit der Umgebungsvariable `HAMTERM_WINLINK` beim Bauen.
 pub const WINLINK_RELEASED: bool =
@@ -2158,6 +2191,7 @@ impl Settings {
             e.host = WINLINK_TEST_HOST.into();
             e.port = WINLINK_TEST_PORT;
             e.packet.enabled = false;
+            e.modem.enabled = false;
             e.prefer = WinlinkRoute::Telnet;
         }
         e
@@ -2351,6 +2385,24 @@ impl Settings {
                 if let Some(p) = first_port {
                     pk.port = p;
                 }
+            }
+            // Funkmodem: Gateway und Intervall wie bei Packet; der Port
+            // bleibt 0, bis einer gewählt ist.
+            let md = &mut c.winlink.modem;
+            md.gateway = md.gateway.trim().to_ascii_uppercase();
+            if !md.gateway.is_empty() && !modem_gateway_valid(&md.gateway) {
+                notes.push(format!(
+                    "Winlink-Gateway über Funkmodem von {} ungültig, entfernt",
+                    c.call
+                ));
+                md.gateway.clear();
+            }
+            if md.interval_min != 0 && md.interval_min < MAIL_RADIO_INTERVAL_MIN {
+                notes.push(format!(
+                    "Winlink-Intervall über Funkmodem von {} auf {MAIL_RADIO_INTERVAL_MIN} Minuten angehoben",
+                    c.call
+                ));
+                md.interval_min = MAIL_RADIO_INTERVAL_MIN;
             }
             let mail = &mut c.mail;
             let radio_before = mail.radio.clone();
@@ -5120,5 +5172,109 @@ type = "agwpe"
             ..WinlinkSettings::default()
         };
         assert!(!s.winlink_effective(&w).enabled);
+    }
+
+    #[test]
+    fn winlink_modem_roundtrip() {
+        let toml_text = "[[calls]]\ncall = \"OE0ABC\"\n[calls.winlink]\nenabled = true\nprefer = \"modem\"\n\
+            [calls.winlink.modem]\nenabled = true\nport = 3\ngateway = \"OE0RMS\"\ninterval_min = 30\n";
+        let s: Settings = toml::from_str(toml_text).unwrap();
+        let w = &s.calls[0].winlink;
+        assert_eq!(w.prefer, WinlinkRoute::Modem);
+        let want = WinlinkModem {
+            enabled: true,
+            port: 3,
+            gateway: "OE0RMS".into(),
+            interval_min: 30,
+        };
+        assert_eq!(w.modem, want);
+        let text = toml::to_string_pretty(&s).unwrap();
+        assert!(text.contains("prefer = \"modem\""), "{text}");
+        assert!(text.contains("[calls.winlink.modem]"), "{text}");
+        let back: Settings = toml::from_str(&text).unwrap();
+        assert_eq!(back.calls[0].winlink, s.calls[0].winlink);
+    }
+
+    #[test]
+    fn winlink_modem_defaults_when_missing() {
+        let s: Settings =
+            toml::from_str("[[calls]]\ncall = \"OE0ABC\"\n[calls.winlink]\nenabled = true\n")
+                .unwrap();
+        let w = &s.calls[0].winlink;
+        assert_eq!(w.modem, WinlinkModem::default());
+        assert_eq!(w.prefer, WinlinkRoute::Telnet);
+        let d = WinlinkModem::default();
+        assert!(!d.enabled && d.gateway.is_empty());
+        assert_eq!((d.port, d.interval_min), (0, 0));
+        assert!(!d.ready());
+    }
+
+    #[test]
+    fn modem_gateway_without_ssid_ok() {
+        let mut m = WinlinkModem {
+            enabled: true,
+            port: 3,
+            gateway: "OE0RMS".into(),
+            interval_min: 0,
+        };
+        assert!(m.ready());
+        m.gateway = "oe0rms-10".into();
+        assert!(m.ready());
+        for bad in ["", "OE0RMS-99", "OE 0RMS"] {
+            m.gateway = bad.into();
+            assert!(!m.ready(), "{bad:?}");
+        }
+        m.gateway = "OE0RMS".into();
+        m.port = 0;
+        assert!(!m.ready());
+        m.port = 3;
+        m.enabled = false;
+        assert!(!m.ready());
+    }
+
+    #[test]
+    fn winlink_modem_sanitize() {
+        let mut s: Settings = toml::from_str("[[calls]]\ncall = \"OE0ABC\"\n").unwrap();
+        s.ports.push(sample().ports[0].clone());
+        s.calls[0].winlink.modem.gateway = "oe0rms ".into();
+        assert!(s.sanitize().is_empty());
+        assert_eq!(s.calls[0].winlink.modem.gateway, "OE0RMS");
+        // Port 0 bleibt „kein Port gewählt“.
+        assert_eq!(s.calls[0].winlink.modem.port, 0);
+        s.calls[0].winlink.modem.gateway = "OE 0RMS".into();
+        let notes = s.sanitize();
+        assert_eq!(s.calls[0].winlink.modem.gateway, "");
+        assert!(notes.iter().any(|n| n.contains("Winlink")), "{notes:?}");
+        s.calls[0].winlink.modem.interval_min = 5;
+        let notes = s.sanitize();
+        assert_eq!(
+            s.calls[0].winlink.modem.interval_min,
+            MAIL_RADIO_INTERVAL_MIN
+        );
+        assert!(notes.iter().any(|n| n.contains("Funkmodem")), "{notes:?}");
+        s.calls[0].winlink.modem.interval_min = 0;
+        assert!(s.sanitize().is_empty());
+        assert_eq!(s.calls[0].winlink.modem.interval_min, 0);
+    }
+
+    #[test]
+    fn winlink_test_mode_turns_modem_off() {
+        let mut s = Settings::default();
+        s.advanced.emergency.enabled = true;
+        s.advanced.emergency.legal_ack_at = Some(1);
+        let mut w = WinlinkSettings {
+            enabled: true,
+            prefer: WinlinkRoute::Modem,
+            ..WinlinkSettings::default()
+        };
+        w.modem.enabled = true;
+        w.modem.port = 3;
+        w.modem.gateway = "OE0RMS".into();
+        let e = s.winlink_effective_in(&w, false);
+        assert!(!e.modem.enabled);
+        assert_eq!(e.prefer, WinlinkRoute::Telnet);
+        let full = s.winlink_effective_in(&w, true);
+        assert!(full.modem.enabled);
+        assert_eq!(full.prefer, WinlinkRoute::Modem);
     }
 }
