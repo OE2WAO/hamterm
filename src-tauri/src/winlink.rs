@@ -1,11 +1,13 @@
 //! Brücke für das Winlink-Konto: Abgleich von Hand und im Intervall über
-//! Telnet zum Winlink-Server (CMS, W1) oder über ein Packet-Gateway (W2a),
+//! Telnet zum Winlink-Server (CMS, W1), über ein Packet-Gateway (W2a) oder
+//! über ein Funkmodem (ARDOP, VARA; W3),
 //! „Konto prüfen“ je Weg, Passwort im Schlüsselspeicher, Nachrichten in den
 //! Winlink-Postausgang.
 //!
 //! Der Winlink-Abgleich hat eine eigene Sperre je Rufzeichen
 //! ([`WinlinkShared`]); über Telnet läuft er unabhängig vom
-//! PR-Box-Abgleich. Über Packet belegt er zusätzlich Rufzeichen und Port
+//! PR-Box-Abgleich. Über Funk (Packet, Funkmodem) belegt er zusätzlich
+//! Rufzeichen und Port
 //! ([`RadioClaims`], gemeinsam mit dem PR-Box-Abruf über Funk). Ergebnis
 //! und Zwischenstand gehen als Ereignis `mail` mit `account: "winlink"` an
 //! die Oberfläche ([`WinlinkStatus`]).
@@ -21,12 +23,12 @@ use hamterm_app::mail::radio::route::{parse_route, RadioRoute};
 use hamterm_app::mail::winlink::b2f::{Credentials as B2fCredentials, SessionParams, MAX_MESSAGE};
 use hamterm_app::mail::winlink::link::ByteLink;
 use hamterm_app::mail::winlink::message::new_mid;
-use hamterm_app::mail::winlink::packet::{connect_gateway, gateway_wait, route_hops};
+use hamterm_app::mail::winlink::packet::{connect_gateway, gateway_wait, modem_wait, route_hops};
 use hamterm_app::mail::winlink::sync::{self as wl_sync, SyncReport as WlSyncReport};
 use hamterm_app::mail::winlink::{address, telnet};
 use hamterm_app::own_calls::ProfileId;
 use hamterm_app::settings::{
-    MailCharset, Settings, WinlinkRoute, WinlinkSettings, MAIL_RADIO_INTERVAL_MIN,
+    MailCharset, PortKind, Settings, WinlinkRoute, WinlinkSettings, MAIL_RADIO_INTERVAL_MIN,
 };
 use hamterm_app::store::mail::{MailAccount, MailCounts, MailMessage};
 use hamterm_app::store::Store;
@@ -52,7 +54,7 @@ pub const MSG_WL_RUNNING: &str = "Winlink-Abgleich läuft – bitte gleich noch 
 pub const MSG_WL_RESTORING: &str = "Einspielen läuft – Winlink-Abgleich übersprungen";
 pub const MSG_NO_RECIPIENT: &str = "Kein Empfänger";
 pub const MSG_WL_PACKET_OFF: &str = "Winlink über Packet ist aus oder nicht eingerichtet";
-const MSG_WL_MODEM_UNAVAILABLE: &str = "Winlink über Funkmodem ist noch nicht verfügbar";
+pub const MSG_WL_MODEM_OFF: &str = "Winlink über Funkmodem ist aus oder nicht eingerichtet";
 pub const MSG_WL_ABORTED: &str = "Winlink-Abgleich abgebrochen";
 
 /// Höchstzeit für den TCP-Verbindungsaufbau zum CMS.
@@ -140,16 +142,18 @@ pub struct WinlinkStatus {
     pub note: Option<String>,
     /// Nächster Abgleich nach Intervall (fehlt bei Intervall 0 oder aus).
     pub next_ms: Option<i64>,
-    /// Weg-Knöpfe Telnet und Packet (wie beim PR-Box-Konto).
+    /// Weg-Knöpfe Telnet, Packet und Funkmodem (wie beim PR-Box-Konto).
     pub routes: WinlinkRoutes,
-    /// Sitzung (Engine) des laufenden Abgleichs über Packet; die
+    /// Sitzung (Engine) des laufenden Abgleichs über Packet oder Funkmodem; die
     /// Oberfläche öffnet damit den Tab wie beim PR-Box-Abruf über Funk.
     pub packet_session: Option<u64>,
     /// Gateway des Packet-Wegs (leer = nicht eingerichtet).
     pub packet_gateway: String,
-    /// Der laufende Packet-Lauf ist „Konto prüfen“ (kein Abgleich).
+    /// Gateway des Wegs Funkmodem (leer = nicht eingerichtet).
+    pub modem_gateway: String,
+    /// Der laufende Packet- oder Modem-Lauf ist „Konto prüfen“ (kein Abgleich).
     pub checking: bool,
-    /// Ergebnis der letzten Kontoprüfung über Packet.
+    /// Ergebnis der letzten Kontoprüfung über Funk.
     pub last_check: Option<WinlinkCheckResult>,
 }
 
@@ -158,6 +162,7 @@ pub struct WinlinkStatus {
 pub struct WinlinkRoutes {
     pub telnet: RouteStatus,
     pub packet: RouteStatus,
+    pub modem: RouteStatus,
 }
 
 #[derive(Default)]
@@ -167,6 +172,8 @@ struct CallState {
     last_attempt_ms: Option<i64>,
     /// Letzter Versuch über Packet (eigenes Intervall).
     last_packet_ms: Option<i64>,
+    /// Letzter Versuch über Funkmodem (eigenes Intervall).
+    last_modem_ms: Option<i64>,
     last_report: Option<WinlinkReport>,
     note: Option<String>,
     /// Weg des laufenden Abgleichs.
@@ -176,13 +183,14 @@ struct CallState {
     /// Fehler des letzten Versuchs je Weg.
     telnet_error: Option<String>,
     packet_error: Option<String>,
-    /// Sitzung des laufenden Abgleichs über Packet.
+    modem_error: Option<String>,
+    /// Sitzung des laufenden Abgleichs über Funk.
     session: Option<u64>,
-    /// Laufender Packet-Lauf ist eine Kontoprüfung.
+    /// Laufender Funk-Lauf ist eine Kontoprüfung.
     checking: bool,
-    /// Ergebnis der letzten Kontoprüfung über Packet.
+    /// Ergebnis der letzten Kontoprüfung über Funk.
     last_check: Option<WinlinkCheckResult>,
-    /// „Abbrechen“ (nur über Packet wirksam); zu Beginn jedes Laufs gelöscht.
+    /// „Abbrechen“ (nur über Funk wirksam); zu Beginn jedes Laufs gelöscht.
     abort: Arc<AtomicBool>,
 }
 
@@ -339,7 +347,58 @@ impl WinlinkShared {
         due
     }
 
-    /// Nächste Fälligkeit von `call` über beide Wege (ohne laufenden Abgleich).
+    /// Wie [`WinlinkShared::claim_due_packet`] für den Weg über Funkmodem
+    /// (eigenes Intervall).
+    pub fn claim_due_modem(
+        &self,
+        now_ms: i64,
+        settings: &Settings,
+        has_password: &dyn Fn(&str) -> bool,
+        skip: &[String],
+    ) -> Vec<String> {
+        let mut g = self.lock();
+        let started = g.started_ms;
+        let mut due = Vec::new();
+        for entry in &settings.calls {
+            let w = &settings.winlink_effective(&entry.winlink);
+            let interval = modem_interval(w);
+            if !modem_ready(w) || interval == 0 {
+                continue;
+            }
+            let call = base(&entry.call);
+            if skip.contains(&call) || !has_password(&call) {
+                continue;
+            }
+            let c = g.calls.entry(call.clone()).or_default();
+            if !c.running && is_due(now_ms, c.last_modem_ms, started, interval) {
+                c.last_modem_ms = Some(now_ms);
+                due.push(call);
+            }
+        }
+        due
+    }
+
+    /// Fällige Abgleiche einer Runde: je Rufzeichen höchstens ein Weg, in der
+    /// Reihenfolge Telnet, Packet, Funkmodem.
+    fn claim_round(
+        &self,
+        now_ms: i64,
+        settings: &Settings,
+        has_password: &dyn Fn(&str) -> bool,
+    ) -> Vec<(String, WinlinkRoute)> {
+        let telnet = self.claim_due(now_ms, settings, has_password);
+        let packet = self.claim_due_packet(now_ms, settings, has_password, &telnet);
+        let skip: Vec<String> = telnet.iter().chain(&packet).cloned().collect();
+        let modem = self.claim_due_modem(now_ms, settings, has_password, &skip);
+        telnet
+            .into_iter()
+            .map(|c| (c, WinlinkRoute::Telnet))
+            .chain(packet.into_iter().map(|c| (c, WinlinkRoute::Packet)))
+            .chain(modem.into_iter().map(|c| (c, WinlinkRoute::Modem)))
+            .collect()
+    }
+
+    /// Nächste Fälligkeit von `call` über alle Wege (ohne laufenden Abgleich).
     fn due_of(g: &Inner, call: &str, w: &WinlinkSettings) -> Option<i64> {
         let c = g.calls.get(&base(call));
         if c.is_some_and(|c| c.running) {
@@ -364,10 +423,16 @@ impl WinlinkShared {
                 )
             })
             .flatten();
-        match (telnet, packet) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        }
+        let modem = modem_ready(w)
+            .then(|| {
+                next_due_ms(
+                    c.and_then(|c| c.last_modem_ms),
+                    g.started_ms,
+                    modem_interval(w),
+                )
+            })
+            .flatten();
+        [telnet, packet, modem].into_iter().flatten().min()
     }
 
     /// Zeit bis zum nächsten fälligen Winlink-Abgleich (mindestens 1 s);
@@ -395,7 +460,7 @@ impl WinlinkShared {
     }
 }
 
-/// „Abbrechen“ des Winlink-Abgleichs von `call` (über Packet: Verbindung
+/// „Abbrechen“ des Winlink-Abgleichs von `call` (über Funk: Verbindung
 /// trennen; Telnet läuft zu Ende). Ohne laufenden Abgleich ohne Wirkung:
 /// jeder Lauf beginnt mit gelöschtem Kennzeichen.
 pub fn winlink_abort_in(shared: &WinlinkShared, call: &str) {
@@ -421,8 +486,22 @@ fn packet_interval(w: &WinlinkSettings) -> u32 {
     }
 }
 
+/// Weg über Funkmodem nutzbar: Winlink an, Funkmodem an und eingerichtet.
+fn modem_ready(w: &WinlinkSettings) -> bool {
+    w.enabled && w.modem.ready()
+}
+
+/// Intervall über Funkmodem: 0 = aus, sonst mindestens 10 Minuten.
+fn modem_interval(w: &WinlinkSettings) -> u32 {
+    match w.modem.interval_min {
+        0 => 0,
+        n => n.max(MAIL_RADIO_INTERVAL_MIN),
+    }
+}
+
 /// Weg eines Abgleichs: der gewählte (nie Rückfall), ohne Wahl der
-/// bevorzugte; ist der nicht eingerichtet, der andere. Fehler = Grund des
+/// bevorzugte; ist der nicht eingerichtet, der erste bereite in der
+/// Reihenfolge Telnet, Packet, Funkmodem. Fehler = Grund des
 /// gewählten bzw. bevorzugten Wegs.
 pub fn choose_route(
     w: &WinlinkSettings,
@@ -434,25 +513,26 @@ pub fn choose_route(
     let ready = |r: WinlinkRoute| match r {
         WinlinkRoute::Telnet => w.ready(),
         WinlinkRoute::Packet => packet_ready(w),
-        // Abgleich über Funkmodem folgt; bis dahin nie bereit.
-        WinlinkRoute::Modem => false,
+        WinlinkRoute::Modem => modem_ready(w),
     };
     let why = |r: WinlinkRoute| match r {
         WinlinkRoute::Telnet if !w.telnet_enabled => MSG_WL_TELNET_OFF.to_string(),
         WinlinkRoute::Telnet => MSG_WL_NO_HOST.to_string(),
         WinlinkRoute::Packet => MSG_WL_PACKET_OFF.to_string(),
-        WinlinkRoute::Modem => MSG_WL_MODEM_UNAVAILABLE.to_string(),
-    };
-    let other = |r: WinlinkRoute| match r {
-        WinlinkRoute::Telnet => WinlinkRoute::Packet,
-        WinlinkRoute::Packet | WinlinkRoute::Modem => WinlinkRoute::Telnet,
+        WinlinkRoute::Modem => MSG_WL_MODEM_OFF.to_string(),
     };
     match route {
         Some(r) if ready(r) => Ok(r),
         Some(r) => Err(why(r)),
-        None if ready(w.prefer) => Ok(w.prefer),
-        None if ready(other(w.prefer)) => Ok(other(w.prefer)),
-        None => Err(why(w.prefer)),
+        None => [
+            w.prefer,
+            WinlinkRoute::Telnet,
+            WinlinkRoute::Packet,
+            WinlinkRoute::Modem,
+        ]
+        .into_iter()
+        .find(|&r| ready(r))
+        .ok_or_else(|| why(w.prefer)),
     }
 }
 
@@ -466,7 +546,7 @@ fn route_status(
     let error = c.and_then(|c| match route {
         WinlinkRoute::Telnet => c.telnet_error.clone(),
         WinlinkRoute::Packet => c.packet_error.clone(),
-        WinlinkRoute::Modem => None,
+        WinlinkRoute::Modem => c.modem_error.clone(),
     });
     let state = if c.is_some_and(|c| c.current == Some(route)) {
         RouteState::Running
@@ -525,6 +605,12 @@ pub fn status_of(
                 w.enabled && w.packet.enabled,
                 c,
             ),
+            modem: route_status(
+                WinlinkRoute::Modem,
+                w.modem.port != 0 && !w.modem.gateway.trim().is_empty(),
+                w.enabled && w.modem.enabled,
+                c,
+            ),
         };
         let (running, last_report, note, session) = c.map_or((false, None, None, None), |c| {
             (c.running, c.last_report.clone(), c.note.clone(), c.session)
@@ -558,6 +644,7 @@ pub fn status_of(
         routes,
         packet_session,
         packet_gateway: w.packet.gateway.trim().to_ascii_uppercase(),
+        modem_gateway: w.modem.gateway.trim().to_ascii_uppercase(),
         checking,
         last_check,
         call,
@@ -566,15 +653,17 @@ pub fn status_of(
 
 // ------------------------------------------------------------ Abgleich
 
-/// Leitung zu einem Packet-Gateway (Läufer: über die Engine; Tests:
+/// Leitung zu einem Gateway über Funk (Läufer: über die Engine; Tests:
 /// Gateway-Simulator). AX.25-Quelle ist das eigene Rufzeichen aus
-/// `profile`; `on_session` erfährt die Sitzung der Engine (Tab).
+/// `profile`; auf Modemports meldet sich hamterm mit `local`.
+/// `on_session` erfährt die Sitzung der Engine (Tab).
 pub trait PacketConnect: Sync {
     fn connect<'a>(
         &self,
         port: PortId,
         profile: ProfileId,
         route: &RadioRoute,
+        local: Option<&str>,
         abort: &'a AtomicBool,
         on_session: &dyn Fn(u64),
     ) -> Result<Box<dyn ByteLink + 'a>, RadioError>;
@@ -589,6 +678,7 @@ impl PacketConnect for EngineGateway {
         port: PortId,
         profile: ProfileId,
         route: &RadioRoute,
+        local: Option<&str>,
         abort: &'a AtomicBool,
         on_session: &dyn Fn(u64),
     ) -> Result<Box<dyn ByteLink + 'a>, RadioError> {
@@ -599,7 +689,7 @@ impl PacketConnect for EngineGateway {
             route,
             abort,
             &|id| on_session(id.0),
-            None,
+            local,
         )?;
         Ok(Box::new(link))
     }
@@ -617,7 +707,7 @@ pub struct WlCtx<'a> {
     pub emit: &'a dyn Fn(WinlinkStatus),
     /// Funk-Belegung (gemeinsam mit dem PR-Box-Abruf über Funk).
     pub radio: &'a RadioClaims,
-    /// Leitung zum Packet-Gateway.
+    /// Leitung zum Gateway über Funk.
     pub gateway: &'a dyn PacketConnect,
 }
 
@@ -652,16 +742,50 @@ fn winlink_of(settings: &Settings, call: &str) -> Result<(String, WinlinkSetting
     Ok((call, w))
 }
 
-/// Alles für einen Lauf über Packet, vor dem Senden geprüft.
+/// Alles für einen Lauf über Funk (Packet, Funkmodem), vor dem Senden geprüft.
 struct PacketPlan {
+    /// Über ein Funkmodem (sonst Packet).
+    modem: bool,
     port: PortId,
     /// Unterkonfiguration des Winlink-Rufzeichens auf `port` (AX.25-Quelle).
     profile: ProfileId,
     /// Winlink-Rufzeichen (Quelle und Anmeldung).
     source: String,
     route: RadioRoute,
-    /// Höchstdauer je Warten ([`gateway_wait`]).
+    /// Höchstdauer je Warten ([`gateway_wait`] bzw. [`modem_wait`]).
     wait: Duration,
+}
+
+impl PacketPlan {
+    fn user(&self) -> RadioUser {
+        if self.modem {
+            RadioUser::WinlinkModem
+        } else {
+            RadioUser::WinlinkPacket
+        }
+    }
+
+    /// Rufzeichen, mit dem sich das Modem meldet (Packet: keines).
+    fn local(&self) -> Option<&str> {
+        self.modem.then_some(self.source.as_str())
+    }
+
+    fn params(&self) -> SessionParams {
+        if self.modem {
+            SessionParams::modem(self.wait)
+        } else {
+            SessionParams::packet(self.wait)
+        }
+    }
+
+    /// Bezeichnung des Wegs in der Diagnose.
+    fn via_name(&self) -> &'static str {
+        if self.modem {
+            "Funkmodem"
+        } else {
+            "Packet"
+        }
+    }
 }
 
 /// Port, Quelle und Weg für Winlink über Packet. Das Winlink-Rufzeichen
@@ -676,6 +800,14 @@ fn packet_plan(settings: &Settings, call: &str, w: &WinlinkSettings) -> Result<P
             .ok_or(MSG_WL_PACKET_OFF)?,
         n => PortId(n),
     };
+    // Modemports gehören dem Weg Funkmodem.
+    if settings
+        .ports
+        .iter()
+        .any(|p| p.id == port && p.is_ext_modem())
+    {
+        return Err(MSG_WL_PACKET_OFF.into());
+    }
     let source = w.effective_call(call);
     let profile = settings.mail_profile_for_port(&source, port).map_err(|_| {
         format!(
@@ -690,11 +822,49 @@ fn packet_plan(settings: &Settings, call: &str, w: &WinlinkSettings) -> Result<P
         .find(|p| p.id == port)
         .map_or(0, |p| p.link.radio_baud);
     Ok(PacketPlan {
+        modem: false,
         port,
         profile,
         source,
         wait: gateway_wait(baud, route_hops(&route)),
         route,
+    })
+}
+
+/// Port, Quelle und Ziel für Winlink über Funkmodem. Das Winlink-Rufzeichen
+/// muss eine Unterkonfiguration auf dem Port haben und zu den Rufzeichen des
+/// Modems gehören.
+fn modem_plan(settings: &Settings, call: &str, w: &WinlinkSettings) -> Result<PacketPlan, String> {
+    let port = PortId(w.modem.port);
+    let kind = settings
+        .ports
+        .iter()
+        .find(|p| p.id == port)
+        .and_then(|p| match &p.kind {
+            PortKind::ExternalModem { modem, .. } => Some(*modem),
+            _ => None,
+        })
+        .ok_or(MSG_WL_MODEM_OFF)?;
+    let source = w.effective_call(call);
+    let missing = || {
+        format!(
+            "Winlink über Funkmodem: {source} ist auf Port {} nicht eingerichtet",
+            port_label(settings, port)
+        )
+    };
+    let profile = settings
+        .mail_profile_for_port(&source, port)
+        .map_err(|_| missing())?;
+    if !settings.ext_modem_calls(port).contains(&source) {
+        return Err(missing());
+    }
+    Ok(PacketPlan {
+        modem: true,
+        port,
+        profile,
+        route: parse_route("", &w.modem.gateway)?,
+        wait: modem_wait(kind),
+        source,
     })
 }
 
@@ -721,15 +891,17 @@ pub fn sync_once(
         WinlinkRoute::Packet => {
             Some(packet_plan(ctx.settings, &call, &w).map_err(|e| ctx.refuse(&call, e))?)
         }
-        WinlinkRoute::Modem => return Err(ctx.refuse(&call, MSG_WL_MODEM_UNAVAILABLE.into())),
+        WinlinkRoute::Modem => {
+            Some(modem_plan(ctx.settings, &call, &w).map_err(|e| ctx.refuse(&call, e))?)
+        }
     };
     let report = {
         let guard = ctx.shared.begin(&call, ctx.restoring)?;
-        // Über Packet: Rufzeichen und Port belegen (nie zugleich mit dem
+        // Über Funk: Rufzeichen und Port belegen (nie zugleich mit dem
         // PR-Box-Abruf über Funk, kein zweiter Verbindungsaufbau).
         let _claim = match &plan {
             None => None,
-            Some(p) => match ctx.radio.claim(&p.source, p.port, RadioUser::WinlinkPacket) {
+            Some(p) => match ctx.radio.claim(&p.source, p.port, p.user()) {
                 Ok(c) => Some(c),
                 Err(other) => {
                     drop(guard);
@@ -745,7 +917,7 @@ pub fn sync_once(
             match route {
                 WinlinkRoute::Telnet => c.last_attempt_ms = Some(now_ms),
                 WinlinkRoute::Packet => c.last_packet_ms = Some(now_ms),
-                WinlinkRoute::Modem => {}
+                WinlinkRoute::Modem => c.last_modem_ms = Some(now_ms),
             }
             c.note = None;
             c.current = Some(route);
@@ -777,10 +949,11 @@ pub fn sync_once(
             Some(p) => {
                 tracing::info!(
                     target: TARGET_APP,
-                    "Winlink {call}: Abgleich als {wl_call} über Packet {} (Port {}, Weg „{}“)",
+                    "Winlink {call}: Abgleich als {wl_call} über {} {} (Port {}, Weg „{}“)",
+                    p.via_name(),
                     p.route.target(),
                     port_label(ctx.settings, p.port),
-                    w.packet.via.trim()
+                    if p.modem { "" } else { w.packet.via.trim() }
                 );
                 let on_session = |id: u64| {
                     ctx.shared
@@ -791,17 +964,17 @@ pub fn sync_once(
                         .session = Some(id);
                     (ctx.emit)(ctx.status(&call));
                 };
-                match ctx
-                    .gateway
-                    .connect(p.port, p.profile, &p.route, &abort, &on_session)
-                {
-                    Ok(mut link) => wl_sync::sync_with(
-                        ctx.store,
-                        &call,
-                        &creds,
-                        link.as_mut(),
-                        &SessionParams::packet(p.wait),
-                    ),
+                match ctx.gateway.connect(
+                    p.port,
+                    p.profile,
+                    &p.route,
+                    p.local(),
+                    &abort,
+                    &on_session,
+                ) {
+                    Ok(mut link) => {
+                        wl_sync::sync_with(ctx.store, &call, &creds, link.as_mut(), &p.params())
+                    }
                     Err(e) => WlSyncReport {
                         error: Some(e.to_string()),
                         ..WlSyncReport::default()
@@ -809,7 +982,7 @@ pub fn sync_once(
                 }
             }
         };
-        // Abbruch von Hand (nur über Packet wirksam): als solcher melden,
+        // Abbruch von Hand (nur über Funk wirksam): als solcher melden,
         // nicht als Leitungsfehler (`PacketByteLink` meldet ihn als
         // `LinkError::Io`). Über Telnet bleibt der echte Fehler stehen.
         if plan.is_some() && rep.error.is_some() && abort.load(Ordering::SeqCst) {
@@ -828,7 +1001,7 @@ pub fn sync_once(
             match route {
                 WinlinkRoute::Telnet => c.telnet_error = report.error.clone(),
                 WinlinkRoute::Packet => c.packet_error = report.error.clone(),
-                WinlinkRoute::Modem => {}
+                WinlinkRoute::Modem => c.modem_error = report.error.clone(),
             }
             c.last_report = Some(report.clone());
         }
@@ -881,7 +1054,8 @@ pub fn check_in(settings: &Settings, call: &str, creds: &dyn Credentials) -> Res
 
 /// Weg für „Konto prüfen“: wie beim Abgleich, aber auch vor dem
 /// Einschalten („Winlink nutzen“). Der Weg selbst muss eingeschaltet sein
-/// („Telnet nutzen“ bzw. „Packet nutzen“, wie die Knöpfe der Oberfläche).
+/// („Telnet nutzen“, „Packet nutzen“ bzw. „Funkmodem nutzen“, wie die Knöpfe
+/// der Oberfläche).
 /// Die Kopplung an die Notfallfunktionen gilt nach dem Übersteuern
 /// (`Settings::winlink_effective`): geschlossen → `MSG_WL_OFF`, bevor
 /// irgendeine Verbindung aufgebaut wird.
@@ -897,29 +1071,31 @@ fn check_route_of(
 
 /// „Konto prüfen“ über `route` (ohne: bevorzugter Weg). Prüft auch vor
 /// dem Einschalten („Winlink nutzen“), solange der Weg eingerichtet und
-/// eingeschaltet ist. Über Packet wie ein Abgleich: dieselbe Sperre (kein
+/// eingeschaltet ist. Über Funk wie ein Abgleich: dieselbe Sperre (kein
 /// Prüfen, während ein Abgleich desselben Rufzeichens oder Einspielen
 /// läuft), Rufzeichen und Port belegt, Stand „läuft“ samt Sitzung (Tab)
 /// gemeldet; „Abbrechen“ trennt. Über Telnet unverändert ohne Sperre.
 pub fn check_via(ctx: &WlCtx<'_>, route: Option<WinlinkRoute>) -> Result<(), String> {
     let settings = ctx.settings;
     let (call, w) = winlink_of(settings, ctx.call)?;
-    if check_route_of(settings, &w, route)? == WinlinkRoute::Telnet {
-        return check_in(settings, &call, ctx.creds);
-    }
-    let p = packet_plan(settings, &call, &w)?;
+    let route = check_route_of(settings, &w, route)?;
+    let p = match route {
+        WinlinkRoute::Telnet => return check_in(settings, &call, ctx.creds),
+        WinlinkRoute::Packet => packet_plan(settings, &call, &w)?,
+        WinlinkRoute::Modem => modem_plan(settings, &call, &w)?,
+    };
     let pw = password(&call, ctx.creds)?.ok_or(MSG_WL_NO_PASSWORD)?;
     let r = {
         let guard = ctx.shared.begin(&call, ctx.restoring)?;
         let _claim = ctx
             .radio
-            .claim(&p.source, p.port, RadioUser::WinlinkPacket)
+            .claim(&p.source, p.port, p.user())
             .map_err(|other| radio_busy_text(settings, &p.source, p.port, other))?;
         let abort = ctx.shared.fresh_abort(&call);
         {
             let mut g = ctx.shared.lock();
             let c = g.calls.entry(call.clone()).or_default();
-            c.current = Some(WinlinkRoute::Packet);
+            c.current = Some(route);
             c.session = None;
             c.checking = true;
         }
@@ -942,14 +1118,15 @@ pub fn check_via(ctx: &WlCtx<'_>, route: Option<WinlinkRoute>) -> Result<(), Str
                 .session = Some(id);
             (ctx.emit)(ctx.status(&call));
         };
-        let r = match ctx
-            .gateway
-            .connect(p.port, p.profile, &p.route, &abort, &on_session)
-        {
-            Ok(mut link) => wl_sync::check_account_with(&creds, link.as_mut(), p.wait)
-                .map_err(|e| aborted().unwrap_or_else(|| wl_sync::error_text(&e))),
-            Err(e) => Err(aborted().unwrap_or_else(|| e.to_string())),
-        };
+        let r =
+            match ctx
+                .gateway
+                .connect(p.port, p.profile, &p.route, p.local(), &abort, &on_session)
+            {
+                Ok(mut link) => wl_sync::check_account_with(&creds, link.as_mut(), p.wait)
+                    .map_err(|e| aborted().unwrap_or_else(|| wl_sync::error_text(&e))),
+                Err(e) => Err(aborted().unwrap_or_else(|| e.to_string())),
+            };
         // Ergebnis merken; Sperre lösen (setzt „läuft“, Weg, Sitzung und
         // „prüft“ zurück), dann melden.
         ctx.shared
@@ -968,12 +1145,17 @@ pub fn check_via(ctx: &WlCtx<'_>, route: Option<WinlinkRoute>) -> Result<(), Str
     match &r {
         Ok(()) => tracing::info!(
             target: TARGET_APP,
-            "Winlink {call}: Konto {} über Packet {} geprüft",
+            "Winlink {call}: Konto {} über {} {} geprüft",
             p.source,
+            p.via_name(),
             p.route.target()
         ),
         Err(e) => {
-            tracing::warn!(target: TARGET_APP, "Winlink {call}: Konto prüfen über Packet: {e}")
+            tracing::warn!(
+                target: TARGET_APP,
+                "Winlink {call}: Konto prüfen über {}: {e}",
+                p.via_name()
+            )
         }
     }
     r
@@ -1123,7 +1305,7 @@ fn run_for(
 
 /// Vom Mail-Läufer je Runde: fällige Winlink-Abgleiche in eigenen Threads
 /// starten (sie blockieren den PR-Box-Abgleich nicht). Je Rufzeichen
-/// höchstens ein Weg je Runde, Telnet zuerst.
+/// höchstens ein Weg je Runde: Telnet vor Packet vor Funkmodem.
 pub fn start_due(app: &AppHandle, settings: &Settings) {
     let state = app.state::<AppState>();
     if state.restore_flag().load(Ordering::SeqCst) {
@@ -1132,15 +1314,7 @@ pub fn start_due(app: &AppHandle, settings: &Settings) {
     let creds = VaultCredentials(state.vault.clone());
     let has_pw = |c: &str| matches!(password(c, &creds), Ok(Some(_)));
     let now = now_ms();
-    let telnet = state.mail.winlink.claim_due(now, settings, &has_pw);
-    let packet = state
-        .mail
-        .winlink
-        .claim_due_packet(now, settings, &has_pw, &telnet);
-    let due = telnet
-        .into_iter()
-        .map(|c| (c, WinlinkRoute::Telnet))
-        .chain(packet.into_iter().map(|c| (c, WinlinkRoute::Packet)));
+    let due = state.mail.winlink.claim_round(now, settings, &has_pw);
     for (call, route) in due {
         let app = app.clone();
         let name = format!("winlink-{call}");
@@ -1180,7 +1354,7 @@ pub(crate) fn emit_status(app: &AppHandle, call: &str) {
 }
 
 /// Abgleich von Hand über `route` (ohne: bevorzugter Weg, Rückfall auf
-/// den anderen nur, wenn der bevorzugte nicht eingerichtet ist); kehrt nach
+/// einen anderen nur, wenn der bevorzugte nicht eingerichtet ist); kehrt nach
 /// dem Lauf zurück. Ergebnis als Ereignis `mail` (`account: "winlink"`);
 /// `Err` nur, wenn nicht abgeglichen wurde.
 #[tauri::command]
@@ -1229,7 +1403,7 @@ pub async fn winlink_check(
     .await
 }
 
-/// „Abbrechen“ des Winlink-Abgleichs von `call` über Packet (Verbindung
+/// „Abbrechen“ des Winlink-Abgleichs von `call` über Funk (Verbindung
 /// wird getrennt, nicht Gesendetes bleibt im Postausgang).
 #[tauri::command]
 pub fn winlink_abort(state: State<'_, AppState>, call: String) -> Result<(), String> {
@@ -1861,7 +2035,7 @@ mod tests {
     use hamterm_app::mail::winlink::cmssim::{CmsState, GatewaySim};
     use hamterm_app::mail::winlink::link::{ByteLink, LinkError};
     use hamterm_app::own_calls::ProfileId;
-    use hamterm_app::settings::{WinlinkPacket, WinlinkRoute};
+    use hamterm_app::settings::{PortSettings, WinlinkModem, WinlinkPacket, WinlinkRoute};
     use hamterm_transport::PortId;
 
     use crate::mail::{radio_once, MailShared, RadioUser, RouteState, SyncCtx};
@@ -1949,7 +2123,7 @@ mod tests {
     #[derive(Default)]
     struct SimGateway {
         cms: Option<CmsState>,
-        connects: Mutex<Vec<(PortId, ProfileId, String)>>,
+        connects: Mutex<Vec<Connect>>,
         on_block: Option<Arc<dyn Fn() + Send + Sync>>,
         closed: Arc<AtomicBool>,
         /// Aufbau hält an: meldet sich hier und wartet auf die Freigabe
@@ -1960,6 +2134,9 @@ mod tests {
         /// diese Funktion (z. B. „Abbrechen“ von Hand).
         until_abort: Option<Arc<dyn Fn() + Send + Sync>>,
     }
+
+    /// (Port, Unterkonfiguration, Ziel, eigenes Rufzeichen für das Modem).
+    type Connect = (PortId, ProfileId, String, Option<String>);
 
     /// (meldet „Aufbau begonnen“, wartet auf Freigabe).
     type Hold = (Mutex<mpsc::Sender<()>>, Mutex<mpsc::Receiver<()>>);
@@ -1983,13 +2160,16 @@ mod tests {
             port: PortId,
             profile: ProfileId,
             route: &RadioRoute,
+            local: Option<&str>,
             abort: &'a AtomicBool,
             on_session: &dyn Fn(u64),
         ) -> Result<Box<dyn ByteLink + 'a>, RadioError> {
-            self.connects
-                .lock()
-                .unwrap()
-                .push((port, profile, route.target().to_string()));
+            self.connects.lock().unwrap().push((
+                port,
+                profile,
+                route.target().to_string(),
+                local.map(str::to_string),
+            ));
             on_session(77);
             if let Some(f) = &self.until_abort {
                 f();
@@ -2024,6 +2204,7 @@ mod tests {
             _: PortId,
             _: ProfileId,
             _: &RadioRoute,
+            _: Option<&str>,
             _: &'a AtomicBool,
             _: &dyn Fn(u64),
         ) -> Result<Box<dyn ByteLink + 'a>, RadioError> {
@@ -2048,13 +2229,26 @@ mod tests {
         gateway: &dyn PacketConnect,
         route: Option<WinlinkRoute>,
     ) -> Run {
+        run_call("oe2wao-1", mail, settings, creds, store, gateway, route)
+    }
+
+    /// Wie [`run_route`] für das eigene Rufzeichen `call`.
+    fn run_call(
+        call: &str,
+        mail: &MailShared,
+        settings: &Settings,
+        creds: &dyn Credentials,
+        store: &Store,
+        gateway: &dyn PacketConnect,
+        route: Option<WinlinkRoute>,
+    ) -> Run {
         let events = Mutex::new(Vec::new());
         let emit = |s: WinlinkStatus| events.lock().unwrap().push(s);
         let restoring = AtomicBool::new(false);
         let ctx = WlCtx {
             shared: &mail.winlink,
             settings,
-            call: "oe2wao-1",
+            call,
             creds,
             store,
             restoring: &restoring,
@@ -2247,7 +2441,7 @@ mod tests {
         let profile = settings.mail_profile_for_port("OE2WAO", PortId(1)).unwrap();
         assert_eq!(
             *gw.connects.lock().unwrap(),
-            vec![(PortId(1), profile, GW.to_string())]
+            vec![(PortId(1), profile, GW.to_string(), None)]
         );
         // Packet-Blockgröße.
         assert!(!sim.block_sizes().is_empty());
@@ -2889,5 +3083,336 @@ mod tests {
             assert!(l.trim_end().ends_with(";PR: ***"), "{l}");
         }
         assert!(log.lines().any(|l| l.contains(";PR: ***")), "{log}");
+    }
+
+    // -------------------------------------------------- W3: Funkmodem
+
+    const MODEM_GW: &str = "OE0RMS";
+
+    /// Tresor-Attrappe: Winlink-Passwort für OE0ABC.
+    struct AbcCreds;
+
+    impl Credentials for AbcCreds {
+        fn secret(&self, call: &str, _: SecretKind) -> Result<Option<Zeroizing<String>>, String> {
+            assert_eq!(call, "OE0ABC");
+            Ok(Some(Zeroizing::new(PW.to_string())))
+        }
+    }
+
+    /// OE0ABC mit Winlink nur über Funkmodem (Port 3, ARDOP).
+    fn modem_settings() -> Settings {
+        let mut s = Settings::default();
+        allow_winlink(&mut s);
+        let port = |json: &str| -> PortSettings { serde_json::from_str(json).unwrap() };
+        s.ports = vec![
+            port(
+                r#"{"id":1,"name":"axudp","kind":{"type":"axudp","remote_host":"127.0.0.1",
+                    "remote_port":10093,"local_port":10093}}"#,
+            ),
+            port(
+                r#"{"id":3,"name":"ardop3","kind":{"type":"external_modem","modem":"ardop",
+                    "ptt":"none"}}"#,
+            ),
+        ];
+        s.set_single_call("OE0ABC", 0);
+        let w = &mut s.calls[0].winlink;
+        w.enabled = true;
+        w.host.clear();
+        w.port = 0;
+        w.prefer = WinlinkRoute::Modem;
+        w.modem = WinlinkModem {
+            enabled: true,
+            port: 3,
+            gateway: "oe0rms".into(),
+            interval_min: 0,
+        };
+        s
+    }
+
+    fn run_modem(
+        mail: &MailShared,
+        settings: &Settings,
+        store: &Store,
+        gateway: &dyn PacketConnect,
+    ) -> Run {
+        run_call("OE0ABC", mail, settings, &AbcCreds, store, gateway, None)
+    }
+
+    #[test]
+    fn modem_route_syncs_with_winlink_call() {
+        let (sim, _) = CmsSim::start();
+        sim.add_account("OE0ABC", PW);
+        let (_d, store) = store();
+        let settings = modem_settings();
+        // Schwer zu komprimieren, damit mehrere volle Blöcke entstehen.
+        let mut x = 1u32;
+        let body: String = (0..3000)
+            .map(|_| {
+                x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                char::from(b' ' + ((x >> 16) % 90) as u8)
+            })
+            .collect();
+        queue_in(
+            &settings,
+            &store,
+            "OE0ABC",
+            &["OE0RMS".into()],
+            &[],
+            "Über Funkmodem",
+            &body,
+            &[],
+        )
+        .unwrap();
+        let mail = MailShared::default();
+        let gw = SimGateway::new(&sim);
+        let r = run_modem(&mail, &settings, &store, &gw);
+        let rep = r.result.unwrap();
+        assert_eq!(rep.error, None, "{rep:?}");
+        assert_eq!(rep.sent, 1);
+        let profile = settings.mail_profile_for_port("OE0ABC", PortId(3)).unwrap();
+        assert_eq!(
+            *gw.connects.lock().unwrap(),
+            vec![(
+                PortId(3),
+                profile,
+                MODEM_GW.to_string(),
+                Some("OE0ABC".to_string())
+            )]
+        );
+        // Blockgröße des Modems, nicht die von Packet.
+        assert!(
+            sim.block_sizes().iter().any(|&n| n > 125),
+            "{:?}",
+            sim.block_sizes()
+        );
+        let first = r.events.first().unwrap();
+        assert_eq!(first.routes.modem.state, RouteState::Running);
+        assert_eq!(first.routes.packet.state, RouteState::Idle);
+        assert!(r.events.iter().any(|e| e.packet_session == Some(77)));
+        let last = r.events.last().unwrap();
+        assert_eq!(last.routes.modem.state, RouteState::Active);
+        assert!(last.routes.modem.configured && last.routes.modem.enabled);
+        assert_eq!(last.modem_gateway, MODEM_GW);
+        let json = serde_json::to_value(last).unwrap();
+        assert_eq!(json["routes"]["modem"]["state"], "active");
+        assert_eq!(json["modem_gateway"], MODEM_GW);
+    }
+
+    #[test]
+    fn modem_check_over_modem() {
+        let (sim, _) = CmsSim::start();
+        sim.add_account("OE0ABC", PW);
+        let (_d, store) = store();
+        let settings = modem_settings();
+        let mail = MailShared::default();
+        let gw = SimGateway::new(&sim);
+        let events = Mutex::new(Vec::new());
+        let emit = |s: WinlinkStatus| events.lock().unwrap().push(s);
+        let restoring = AtomicBool::new(false);
+        let ctx = WlCtx {
+            shared: &mail.winlink,
+            settings: &settings,
+            call: "OE0ABC",
+            creds: &AbcCreds,
+            store: &store,
+            restoring: &restoring,
+            emit: &emit,
+            radio: &mail.radio_claims,
+            gateway: &gw,
+        };
+        assert_eq!(check_via(&ctx, None), Ok(()));
+        assert_eq!(gw.connects.lock().unwrap()[0].3.as_deref(), Some("OE0ABC"));
+        let events = events.into_inner().unwrap();
+        assert!(events[0].checking);
+        assert_eq!(events[0].routes.modem.state, RouteState::Running);
+        assert!(!mail.winlink.any_running());
+    }
+
+    #[test]
+    fn modem_route_off_in_test_mode() {
+        let s = modem_settings();
+        let w = s.winlink_effective_in(&s.calls[0].winlink, false);
+        assert_eq!(
+            choose_route(&w, Some(WinlinkRoute::Modem)),
+            Err(MSG_WL_MODEM_OFF.into())
+        );
+        assert_eq!(w.prefer, WinlinkRoute::Telnet);
+        let mut w = w;
+        w.prefer = WinlinkRoute::Modem;
+        assert_eq!(choose_route(&w, None), Ok(WinlinkRoute::Telnet));
+    }
+
+    /// Rückfall ohne Wahl: bevorzugt, dann Telnet, Packet, Modem.
+    #[test]
+    fn modem_fallback_order() {
+        use WinlinkRoute::*;
+        let mut w = modem_settings().calls[0].winlink.clone();
+        w.packet = WinlinkPacket {
+            enabled: true,
+            port: 1,
+            gateway: GW.into(),
+            ..WinlinkPacket::default()
+        };
+        assert_eq!(choose_route(&w, None), Ok(Modem));
+        w.modem.enabled = false;
+        // Telnet nicht eingerichtet: Packet.
+        assert_eq!(choose_route(&w, None), Ok(Packet));
+        w.host = "h".into();
+        w.port = 1;
+        assert_eq!(choose_route(&w, None), Ok(Telnet));
+        w.modem.enabled = true;
+        w.prefer = Packet;
+        w.packet.enabled = false;
+        assert_eq!(choose_route(&w, None), Ok(Telnet));
+        w.telnet_enabled = false;
+        assert_eq!(choose_route(&w, None), Ok(Modem));
+        w.modem.enabled = false;
+        assert_eq!(choose_route(&w, None), Err(MSG_WL_PACKET_OFF.into()));
+    }
+
+    /// Kein Aufbau, Fehler `want`.
+    fn assert_refused(settings: &Settings, want: &str) {
+        let (sim, _) = CmsSim::start();
+        let (_d, store) = store();
+        let mail = MailShared::default();
+        let gw = SimGateway::new(&sim);
+        let r = run_modem(&mail, settings, &store, &gw);
+        assert_eq!(r.result.unwrap_err(), want);
+        assert_eq!(gw.count(), 0);
+        assert!(!mail.winlink.any_running());
+    }
+
+    #[test]
+    fn modem_plan_requires_ext_modem_port() {
+        let mut s = modem_settings();
+        s.ports[1].kind = s.ports[0].kind.clone();
+        assert_refused(&s, MSG_WL_MODEM_OFF);
+        // Port, den es nicht gibt.
+        let mut s = modem_settings();
+        s.calls[0].winlink.modem.port = 9;
+        assert_refused(&s, MSG_WL_MODEM_OFF);
+    }
+
+    #[test]
+    fn modem_plan_requires_call_on_modem() {
+        let want = "Winlink über Funkmodem: OE0ABC ist auf Port ardop3 nicht eingerichtet";
+        // Vorrat ohne SSID 0.
+        let mut s = modem_settings();
+        for p in &mut s.calls[0].profiles {
+            p.ssids = vec![5];
+        }
+        assert_refused(&s, want);
+        // Keine Unterkonfiguration auf dem Port.
+        let mut s = modem_settings();
+        for p in &mut s.calls[0].profiles {
+            p.ports.retain(|&n| n != 3);
+        }
+        assert_refused(&s, want);
+    }
+
+    #[test]
+    fn packet_route_rejects_modem_port() {
+        let mut s = modem_settings();
+        let w = &mut s.calls[0].winlink;
+        w.prefer = WinlinkRoute::Packet;
+        w.modem.enabled = false;
+        w.packet = WinlinkPacket {
+            enabled: true,
+            port: 3,
+            gateway: GW.into(),
+            ..WinlinkPacket::default()
+        };
+        assert_refused(&s, MSG_WL_PACKET_OFF);
+        // „Erster Port“ ist ein Modemport: ebenso.
+        s.calls[0].winlink.packet.port = 0;
+        s.ports.swap(0, 1);
+        assert_refused(&s, MSG_WL_PACKET_OFF);
+    }
+
+    #[test]
+    fn modem_busy_with_radio_claim() {
+        let (sim, _) = CmsSim::start();
+        let (_d, store) = store();
+        let settings = modem_settings();
+        let mail = MailShared::default();
+        let gw = SimGateway::new(&sim);
+        let claim = mail
+            .radio_claims
+            .claim("OE0ABC", PortId(3), RadioUser::PrBox);
+        assert!(claim.is_ok());
+        let r = run_modem(&mail, &settings, &store, &gw);
+        assert_eq!(
+            r.result.unwrap_err(),
+            "Port ardop3 ist belegt: PR-Box-Abruf über Funk von OE0ABC läuft – bitte gleich noch einmal versuchen"
+        );
+        assert_eq!(gw.count(), 0);
+        assert!(!mail.winlink.any_running());
+    }
+
+    #[test]
+    fn modem_abort_reports_aborted() {
+        let (sim, _) = CmsSim::start();
+        let (_d, store) = store();
+        let settings = modem_settings();
+        let mail = Arc::new(MailShared::default());
+        let m2 = mail.clone();
+        let mut gw = SimGateway::new(&sim);
+        gw.until_abort = Some(Arc::new(move || {
+            winlink_abort_in(&m2.winlink, "OE0ABC");
+        }));
+        let r = run_modem(&mail, &settings, &store, &gw);
+        let rep = r.result.unwrap();
+        assert_eq!(rep.error.as_deref(), Some(MSG_WL_ABORTED), "{rep:?}");
+        let last = r.events.last().unwrap();
+        assert_eq!(last.routes.modem.state, RouteState::Failed);
+        assert_eq!(last.routes.modem.detail.as_deref(), Some(MSG_WL_ABORTED));
+    }
+
+    #[test]
+    fn start_due_order_telnet_packet_modem() {
+        use WinlinkRoute::*;
+        let mut s = modem_settings();
+        let w = &mut s.calls[0].winlink;
+        w.host = "127.0.0.1".into();
+        w.port = 8772;
+        w.interval_min = 10;
+        w.packet = WinlinkPacket {
+            enabled: true,
+            port: 1,
+            gateway: GW.into(),
+            via: String::new(),
+            interval_min: 10,
+        };
+        w.modem.interval_min = 10;
+        let t0 = 1_000_000_000_000i64;
+        let now = t0 + 3_600_000;
+        let due = |shared: &WinlinkShared, now, s: &Settings| {
+            shared
+                .claim_round(now, s, &|_| true)
+                .into_iter()
+                .map(|(_, r)| r)
+                .collect::<Vec<_>>()
+        };
+        let shared = WinlinkShared::default();
+        shared.set_started(t0);
+        // Alle drei fällig: je Runde nur ein Weg.
+        assert_eq!(due(&shared, now, &s), vec![Telnet]);
+        assert_eq!(due(&shared, now, &s), vec![Packet]);
+        assert_eq!(due(&shared, now, &s), vec![Modem]);
+        assert!(due(&shared, now, &s).is_empty());
+        // Nur das Funkmodem: eigenes Intervall, mindestens 10 Minuten.
+        s.calls[0].winlink.interval_min = 0;
+        s.calls[0].winlink.packet.interval_min = 0;
+        s.calls[0].winlink.modem.interval_min = 5;
+        assert!(due(&shared, now + 9 * 60_000, &s).is_empty());
+        assert_eq!(
+            shared.next_wait(now + 9 * 60_000, &s),
+            Some(Duration::from_secs(60))
+        );
+        assert_eq!(due(&shared, now + 10 * 60_000, &s), vec![Modem]);
+        // Intervall 0 oder Modem aus: nie.
+        s.calls[0].winlink.modem.interval_min = 0;
+        assert!(due(&shared, now * 2, &s).is_empty());
+        assert_eq!(shared.next_wait(now, &s), None);
     }
 }

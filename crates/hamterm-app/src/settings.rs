@@ -2184,7 +2184,9 @@ impl Settings {
         self.winlink_effective_in(w, WINLINK_RELEASED)
     }
 
-    fn winlink_effective_in(&self, w: &WinlinkSettings, released: bool) -> WinlinkSettings {
+    /// Nur für Tests (auch der Brücke): `released` statt [`WINLINK_RELEASED`].
+    #[doc(hidden)]
+    pub fn winlink_effective_in(&self, w: &WinlinkSettings, released: bool) -> WinlinkSettings {
         let mut e = w.clone();
         e.enabled &= self.emergency_on();
         if !released {

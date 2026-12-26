@@ -252,8 +252,8 @@ pub struct MailShared {
     /// PR-Box-Abgleich).
     pub(crate) winlink: crate::winlink::WinlinkShared,
     /// Funk-Belegung je Rufzeichen und Port (PR-Box-Funkabruf und Winlink
-    /// über Packet laufen nie gleichzeitig mit demselben Rufzeichen auf
-    /// demselben Port).
+    /// über Packet oder Funkmodem laufen nie gleichzeitig mit demselben
+    /// Rufzeichen auf demselben Port).
     pub(crate) radio_claims: RadioClaims,
 }
 
@@ -264,6 +264,8 @@ pub enum RadioUser {
     PrBox,
     /// Winlink über ein Packet-Gateway.
     WinlinkPacket,
+    /// Winlink über ein Funkmodem (ARDOP, VARA).
+    WinlinkModem,
 }
 
 impl RadioUser {
@@ -271,6 +273,7 @@ impl RadioUser {
         match self {
             RadioUser::PrBox => "PR-Box-Abruf über Funk",
             RadioUser::WinlinkPacket => "Winlink über Packet",
+            RadioUser::WinlinkModem => "Winlink über Funkmodem",
         }
     }
 }

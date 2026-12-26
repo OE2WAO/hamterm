@@ -176,6 +176,13 @@ mod tests {
     }
 
     #[test]
+    fn modem_wait_per_type() {
+        assert_eq!(modem_wait(ExtModemType::Ardop), Duration::from_secs(600));
+        assert_eq!(modem_wait(ExtModemType::VaraHf), Duration::from_secs(300));
+        assert_eq!(modem_wait(ExtModemType::VaraFm), Duration::from_secs(300));
+    }
+
+    #[test]
     fn hops_count_digis_and_nodes() {
         let r = parse_route("V DB0A V DB0B, OE0NOD, V OE0DIG", "OE2XZR-11").unwrap();
         assert_eq!(route_hops(&r), 4);
