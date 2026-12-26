@@ -21,11 +21,10 @@ function sidebar(lang: Lang) {
       ],
     },
   ];
-  // Englisch folgt nach Abnahme der deutschen Seiten.
   const monitor = [
     {
       text: label(lang, "nav_monitor"),
-      items: [page("Überblick", "monitor/"), page("TRACE", "monitor/trace"), page("Bake senden", "monitor/beacon")],
+      items: [page(de ? "Überblick" : "Overview", "monitor/"), page("TRACE", "monitor/trace"), page(de ? "Bake senden" : "Sending a beacon", "monitor/beacon")],
     },
   ];
   const mailAndAprs = [
@@ -76,7 +75,7 @@ function sidebar(lang: Lang) {
       ],
     },
     ...terminal,
-    ...(de ? monitor : []),
+    ...monitor,
     ...mailAndAprs,
   ];
 }
