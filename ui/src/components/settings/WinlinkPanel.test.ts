@@ -406,6 +406,17 @@ describe("WinlinkPanel", () => {
       expect(namen("#wl-packet-port")).toEqual(["AXUDP"]);
     });
 
+    it("nur Modemports: Packet meldet, dass kein Packet-Port da ist", async () => {
+      const s = mitModem();
+      s.calls[0].profiles[0].ports = [2];
+      loadSettings(s);
+      einhaengen();
+      await warten();
+      expect(q<HTMLSelectElement>("#wl-packet-port").disabled).toBe(true);
+      expect(q("[data-hint='wl-no-port']").textContent).toContain("Kein Packet-Port für OE2WAO");
+      expect(q("[data-hint='wl-no-port']").textContent).not.toContain("keinem Port zugeordnet");
+    });
+
     it("ohne passenden Port: Hinweis", async () => {
       loadSettings(basis({ enabled: true }));
       einhaengen();

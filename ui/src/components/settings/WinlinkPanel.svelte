@@ -373,7 +373,7 @@
       <label class="field"
         ><span>{$t("ml_radio_port")}</span><select id="wl-packet-port" disabled={ports.length === 0} value={portWahl} onchange={(e) => packet.change((p) => ({ ...p, port: Number(e.currentTarget.value) }))}
           >{#each ports as p (p.id)}<option value={p.id}>{p.name}</option>{:else}<option value="0">{$t("ml_radio_port_none")}</option>{/each}</select
-        >{#if ports.length === 0}<small class="mhint warn" data-hint="wl-no-port">{fill($t("ml_radio_no_port"), { call: eigenesRufzeichen })}</small>{:else if portUngueltig}<small
+        >{#if ports.length === 0}<small class="mhint warn" data-hint="wl-no-port">{fill($t(modemPorts.length > 0 ? "wl_packet_only_modem" : "ml_radio_no_port"), { call: eigenesRufzeichen })}</small>{:else if portUngueltig}<small
             class="mhint warn"
             data-hint="wl-port-invalid">{fill($t("ml_radio_port_invalid"), { call: eigenesRufzeichen })}</small
           >{/if}</label
