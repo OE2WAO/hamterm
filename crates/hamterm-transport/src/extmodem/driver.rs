@@ -2350,13 +2350,7 @@ mod tests {
         up_event(&mut h).await;
         drop(h);
         let gone = timeout(Duration::from_secs(3), async {
-            while std::process::Command::new("kill")
-                .args(["-0", &pid])
-                .stderr(std::process::Stdio::null())
-                .status()
-                .unwrap()
-                .success()
-            {
+            while crate::extmodem::launch::process_alive(&pid) {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
         })

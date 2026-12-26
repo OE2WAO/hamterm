@@ -179,6 +179,25 @@ async fn await_port(
     ))
 }
 
+/// Läuft der Prozess noch? Ein Zombie zählt als beendet: In Containern holt
+/// Prozess 1 verwaiste Enkel oft nicht ab, `kill -0` träfe sie dann noch.
+#[cfg(all(test, unix))]
+pub(crate) fn process_alive(pid: &str) -> bool {
+    if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        // Zustand steht hinter dem Programmnamen in Klammern.
+        return !matches!(
+            stat.rsplit_once(") ")
+                .and_then(|(_, rest)| rest.chars().next()),
+            Some('Z' | 'X')
+        );
+    }
+    std::process::Command::new("kill")
+        .args(["-0", pid])
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -375,13 +394,7 @@ mod tests {
         let _ = std::fs::remove_file(&marker);
         let pid = pid.expect("Enkel hat seine Nummer nicht geschrieben");
         timeout(Duration::from_secs(3), async {
-            while std::process::Command::new("kill")
-                .args(["-0", &pid])
-                .stderr(Stdio::null())
-                .status()
-                .unwrap()
-                .success()
-            {
+            while process_alive(&pid) {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
         })
