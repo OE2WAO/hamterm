@@ -496,4 +496,45 @@ export const SHOTS = [
       await page.waitForSelector(".v-protokoll tbody tr");
     },
   },
+  {
+    name: "appearance",
+    height: 860,
+    dock: false,
+    async setup(page) {
+      await portsUp(page);
+      await openPanel(page, "appearance");
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    name: "notify",
+    height: 560,
+    dock: false,
+    async setup(page) {
+      await portsUp(page);
+      await openPanel(page, "notify");
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    name: "backup",
+    height: 1080,
+    dock: false,
+    commands: { vault_available: true, list_safety_backups: [] },
+    async setup(page) {
+      await portsUp(page);
+      await openPanel(page, "backup");
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    name: "diagnostics",
+    height: 820,
+    dock: false,
+    async setup(page) {
+      await portsUp(page);
+      await openPanel(page, "diagnostics");
+      await page.waitForTimeout(300);
+    },
+  },
 ];
