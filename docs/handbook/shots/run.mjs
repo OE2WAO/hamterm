@@ -8,6 +8,7 @@ import { chromium } from "playwright-core";
 import { installBridge } from "./bridge.js";
 import { commands } from "./fixtures.mjs";
 import { SHOTS } from "./shots.mjs";
+import { tile } from "./tiles.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const UI = join(HERE, "../../../ui");
@@ -36,7 +37,14 @@ try {
       const page = await browser.newPage({ viewport: { width: 1280, height: shot.height ?? 800 } });
       page.setDefaultTimeout(8000);
       try {
-        await page.addInitScript(installBridge, commands(lang, shot.ports));
+        // Karte: erfundene Kacheln statt fremder Kartendaten (Adresse je nach System, siehe `tileUrl`).
+        await page.route(/^http:\/\/hamtile\.localhost\//, (r) => {
+          const [z, x, y] = r.request().url().split("/").slice(-3).map(Number);
+          return r.fulfill({ contentType: "image/png", body: tile(z, x, y) });
+        });
+        const data = { ...commands(lang, shot.ports, shot.dock), ...shot.commands };
+        shot.adjust?.(data, lang);
+        await page.addInitScript(installBridge, data);
         await page.goto(URL_UI);
         await page.waitForSelector("nav.rail");
         await shot.setup(page, lang);
@@ -47,7 +55,7 @@ try {
         const foreign = await page.evaluate(() => {
           const fields = [...document.querySelectorAll("input,textarea")].map((f) => f.value || f.placeholder);
           const text = [document.body.innerText, ...fields].join("\n");
-          return [...new Set(text.match(/\b(?!OE0(?:AAA|BBB|XBB)\b|G3RUH\b|EA5HVK\b)[A-Z]{1,2}\d[A-Z]{2,3}\b/g) ?? [])];
+          return [...new Set(text.match(/\b(?!OE0(?:AAA|BBB|XBB)\b|OE2WAO\b|G3RUH\b|EA5HVK\b)[A-Z]{1,2}\d[A-Z]{2,3}\b/g) ?? [])];
         });
         if (foreign.length) throw new Error(`fremde Rufzeichen im Bild: ${foreign.join(", ")}`);
         const path = join(HERE, `../public/shots/${lang}/${shot.name}.png`);

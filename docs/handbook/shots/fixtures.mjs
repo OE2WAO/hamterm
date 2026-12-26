@@ -86,14 +86,33 @@ export function settings(lang, ports = PORTS) {
     diagnostics: { log_level: "info" },
     notify: { flash: true, toast: false, badge: false, sound: false },
     incoming: { accept: "all", focus_tab: false },
-    texts: { ctext_known: { enabled: true, text: "" }, ctext_unknown: { enabled: true, text: "" } },
+    texts: { ctext_known: { enabled: true, text: CTEXT_KNOWN }, ctext_unknown: { enabled: true, text: "" } },
   };
 }
 
+const contact = (call, kind, name, qth, locator) => ({
+  station: { call, kind, name, qth, locator, email: "", website: "", notes: "", preferred_port: 1, path: "", login_user: "", login_method: "none", login_auto: false },
+  stats: { last_ms: Date.UTC(2026, 10, 14, 17, 20), count: 12 },
+  distance_km: 24.6,
+  bearing_deg: 48,
+  compass: "NE",
+});
+const MAILBOX_INFO = contact("OE0XBB-8", "Mailbox", "Testbox", "", "JN68");
+const USER_INFO = contact("OE0BBB", "User", "Anna", "", "JN68");
+
+/** Vorschau der Begrüßung, wie sie der Kern für bekannte Stationen liefert. */
+const TEXT_PREVIEW = {
+  text: `Hello Max, welcome to OE0AAA (hamterm ${VERSION}).\nLast connection: 14.11.2026 18:20\n`,
+  unknown: [],
+};
+const CTEXT_KNOWN = "Hello %name%, welcome to %mycall% (hamterm %version%).\nLast connection: %last_conn%\n";
+
 /** Antworten der Brücke je Tauri-Befehl. */
-export function commands(lang, ports) {
+export function commands(lang, ports, dock = true) {
+  const s = settings(lang, ports);
+  s.monitor.dock_open = dock;
   return {
-    get_settings: settings(lang, ports),
+    get_settings: s,
     start_events: null,
     startup_notes: [],
     "plugin:app|version": VERSION,
@@ -112,9 +131,15 @@ export function commands(lang, ports) {
     aprs_beacon_status: { state: "off" },
     aprs_routes: [],
     load_tabs: null,
+    put_tabs: null,
     save_settings: null,
     station_key_info: { fingerprint: "4K7Q 9M2X WAHD 6TPA", created_ms: Date.UTC(2026, 0, 15) },
     preview_ssid: { call: "OE0AAA", auto: false },
+    "station_info:OE0XBB-8": MAILBOX_INFO,
+    "station_info:OE0BBB": USER_INFO,
+    file_info: { name: "antenne.jpg", size: 2_411_724, suggest_zip: false },
+    prepare_image: { path: "C:\\Temp\\antenne.jpg", bytes: 41_984 },
+    render_text_preview: TEXT_PREVIEW,
     query_log: [],
     list_stations: [],
     serial_ports: [
