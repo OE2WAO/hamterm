@@ -55,14 +55,13 @@ function sidebar(lang: Lang) {
       items: [page(label(lang, "nav_stations"), "contacts/"), page(de ? "Automatisch anmelden" : "Logging in automatically", "contacts/login"), page(label(lang, "nav_log"), "contacts/log")],
     },
   ];
-  // Englisch folgt nach Abnahme der deutschen Seiten.
   const options = [
     {
       text: label(lang, "nav_settings"),
       items: [
-        page("Überblick", "settings/"),
-        page("Darstellung, Sprache, Hinweise", "settings/appearance"),
-        page("Sichern und umziehen", "settings/backup"),
+        page(de ? "Überblick" : "Overview", "settings/"),
+        page(de ? "Darstellung, Sprache, Hinweise" : "Appearance, language, notifications", "settings/appearance"),
+        page(de ? "Sichern und umziehen" : "Backing up and moving", "settings/backup"),
         page(label(lang, "set_diagnostics"), "settings/diagnostics"),
       ],
     },
@@ -96,7 +95,7 @@ function sidebar(lang: Lang) {
     ...monitor,
     ...mailAndAprs,
     ...contacts,
-    ...(de ? options : []),
+    ...options,
   ];
 }
 
