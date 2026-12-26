@@ -4071,8 +4071,10 @@ paclen = 128
             p
         };
         let a = with_ptt(ext_modem(1, 8515), "COM5");
+        // Groß-/Kleinschreibung zählt nur unter Windows nicht (same_device).
+        let other_dev = if cfg!(windows) { "com5" } else { "COM5" };
         for other in [
-            with_ptt(ext_modem(2, 8525), "com5"),
+            with_ptt(ext_modem(2, 8525), other_dev),
             soundcard(2, "In", "Out", "COM5"),
             kiss_serial(2, "COM5"),
         ] {
