@@ -73,7 +73,7 @@ Below that you find name, location and distance from your contacts, as far as th
 
 hamterm saves open tabs with their history and shows them again, disconnected, the next time it starts. This includes what you have typed. You can switch it off with **[[te_restore]]** under **[[nav_settings]] › [[set_terminal]] › [[set_nav_display]]**. There, **[[te_max_entries]]** also sets how much hamterm keeps: 100 to 20000, 1500 by default.
 
-## Keys
+## Keys {#keys}
 
 | Key | Effect |
 |---|---|

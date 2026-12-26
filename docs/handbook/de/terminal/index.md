@@ -73,7 +73,7 @@ Darunter stehen Name, Standort und Entfernung aus den Kontakten, soweit sie beka
 
 hamterm speichert offene Tabs samt Verlauf und zeigt sie beim nächsten Start getrennt wieder an. Gespeichert wird auch, was du getippt hast. Ausschalten kannst du das mit **[[te_restore]]** unter **[[nav_settings]] › [[set_terminal]] › [[set_nav_display]]**. Dort stellst du mit **[[te_max_entries]]** auch ein, wie viel hamterm behält: 100 bis 20000, ab Werk 1500.
 
-## Tasten
+## Tasten {#keys}
 
 | Taste | Wirkung |
 |---|---|
