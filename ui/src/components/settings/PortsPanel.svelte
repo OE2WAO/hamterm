@@ -528,6 +528,8 @@
     if (nutzer) return { key: "po_md_err_base_used", vars: { name: nutzer.name } };
     if (f.kind === "axudp") {
       if (!f.host.trim()) return { key: "po_err_host" };
+      // Der AXUDP-Transport bindet einen IPv4-Socket.
+      if (/^\[.*\]$/.test(f.host.trim()) || f.host.includes(":")) return { key: "po_err_host_ipv4" };
       if (!hostOk(f.host.trim())) return { key: "po_err_host_invalid" };
       if (!portOk(f.remote)) return { key: "po_err_remote" };
       if (!portOk(f.local)) return { key: "po_err_local" };
@@ -782,6 +784,7 @@
         k.ptt_device.trim(),
         k.civ_address,
         k.civ_baud,
+        k.ptt_gpio ?? GPIO_STANDARD,
         k.tnc ? [k.tnc.txdelay_ms, k.tnc.persist, k.tnc.slottime_ms, k.tnc.txtail_ms, k.tnc.full_duplex] : null,
       ]);
     // Wie die Engine: die ganze Modem-Konfiguration samt Name.

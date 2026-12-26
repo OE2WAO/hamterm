@@ -26,6 +26,13 @@ describe("i18n", () => {
     const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
     for (const [k, v] of Object.entries(en)) expect(ph((frTab as Record<string, string>)[k]), k).toEqual(ph(v));
   });
+  it("Hinweise nennen nur Beispielrufzeichen, Windows-1252 heißt nicht Standard", () => {
+    for (const tab of [de, en, itTab, esTab, frTab]) {
+      for (const s of [tab.nc_via_ph, tab.nc_via_hint])
+        for (const call of s.match(/\b[A-Z]{1,2}\d[A-Z]{2,3}\b/g) ?? []) expect(call).toMatch(/^OE0/);
+      expect(tab.cs_Windows1252).toBe("Windows-1252");
+    }
+  });
   it("Sprachliste: Englisch zuerst, jede Sprache hat eine Tabelle", () => {
     expect(LANGS.map((l) => l.id)).toEqual(["en", "de", "it", "es", "fr"]);
     expect(isLang("it")).toBe(true);

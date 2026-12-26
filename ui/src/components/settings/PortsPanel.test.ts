@@ -381,7 +381,7 @@ describe("PortsPanel", () => {
     unmount(c);
   });
 
-  it("lehnt ungültige Hosts ab, nimmt Hostnamen, IPv4 und IPv6", async () => {
+  it("lehnt ungültige Hosts ab, nimmt Hostnamen und IPv4", async () => {
     const c = mount(PortsPanel, { target: ziel });
     for (const h of ["a b", "300.1.1.1", "1.2.3", "-x.de", "host_name", "a..b"]) {
       ausfuellen(ziel, "T", h, "93", "93");
@@ -390,12 +390,23 @@ describe("PortsPanel", () => {
       expect(ziel.querySelector(".form-error")?.textContent, h).toContain("Host");
     }
     expect(saveSettings).not.toHaveBeenCalled();
-    for (const [i, h] of ["db0xyz.ampr.org", "44.143.40.90", "fe80::1"].entries()) {
+    for (const [i, h] of ["db0xyz.ampr.org", "44.143.40.90"].entries()) {
       ausfuellen(ziel, "T" + i, h, "93", String(1000 + i));
       absenden(ziel);
       await warten();
     }
-    expect(saveSettings).toHaveBeenCalledTimes(3);
+    expect(saveSettings).toHaveBeenCalledTimes(2);
+    unmount(c);
+  });
+  it("AXUDP lehnt IPv6-Adressen ab (der Transport kann nur IPv4)", async () => {
+    const c = mount(PortsPanel, { target: ziel });
+    for (const h of ["fe80::1", "[::1]", "::ffff:44.143.40.90"]) {
+      ausfuellen(ziel, "T", h, "93", "93");
+      absenden(ziel);
+      await warten();
+      expect(ziel.querySelector(".form-error")?.textContent, h).toContain("AXUDP kann nur IPv4");
+    }
+    expect(saveSettings).not.toHaveBeenCalled();
     unmount(c);
   });
   it("belegter Port: Status übersetzt, Erneut versuchen ruft retryPort", async () => {
@@ -982,6 +993,28 @@ describe("PortsPanel: Rufzeichen je Port", () => {
       });
       expect(p.link.radio_baud).toBe(1200);
       expect(ziel.querySelector(".portcard[data-kind='soundcard'] [data-kind-tag]")?.textContent).toBe("Soundkarte");
+      unmount(c);
+    });
+
+    it("changing only the gpio pin warns about open connections, saving unchanged does not", async () => {
+      // Ältere Einstellungen ohne ptt_gpio: gilt als Vorgabe 3.
+      mitPorts(karte(1, { ptt: "cm108", ptt_device: "hid-a", ptt_gpio: undefined }));
+      applyEvent({ type: "SessionOpened", id: 1, local: "OE2WAO", remote: "OE1XBB", port: 1, via: [], incoming: false, ssid_auto: false, port_name: "" });
+      applyEvent({ type: "SessionState", id: 1, state: "Connected", reason: null });
+      const c = mount(PortsPanel, { target: ziel });
+      await warten();
+      (ziel.querySelector("button[data-edit]") as HTMLButtonElement).click();
+      await warten();
+      absenden(ziel);
+      await warten();
+      expect(saveSettings).toHaveBeenCalledTimes(1);
+      (ziel.querySelector("button[data-edit]") as HTMLButtonElement).click();
+      await warten();
+      waehlen(ziel, "p-sc-gpio", "4");
+      absenden(ziel);
+      await warten();
+      expect(saveSettings).toHaveBeenCalledTimes(1);
+      expect(da(ziel, "p-warn")).not.toBeNull();
       unmount(c);
     });
 
