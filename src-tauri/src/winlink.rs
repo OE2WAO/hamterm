@@ -194,6 +194,25 @@ struct CallState {
     abort: Arc<AtomicBool>,
 }
 
+impl CallState {
+    /// Letzter Versuch über `route`.
+    fn last_ms(&self, route: WinlinkRoute) -> Option<i64> {
+        match route {
+            WinlinkRoute::Telnet => self.last_attempt_ms,
+            WinlinkRoute::Packet => self.last_packet_ms,
+            WinlinkRoute::Modem => self.last_modem_ms,
+        }
+    }
+
+    fn last_ms_mut(&mut self, route: WinlinkRoute) -> &mut Option<i64> {
+        match route {
+            WinlinkRoute::Telnet => &mut self.last_attempt_ms,
+            WinlinkRoute::Packet => &mut self.last_packet_ms,
+            WinlinkRoute::Modem => &mut self.last_modem_ms,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Inner {
     calls: HashMap<String, CallState>,
@@ -284,94 +303,36 @@ impl WinlinkShared {
             .retain(|call, c| c.running || settings.call_entry(call).is_some());
     }
 
-    /// Nach Intervall fällige Rufzeichen (Winlink an, Intervall > 0, kein
-    /// Abgleich läuft); belegt sie mit `now_ms` als letztem Versuch, damit
-    /// sie nicht gleich noch einmal fällig sind.
-    pub fn claim_due(
+    /// Über `route` nach Intervall fällige Rufzeichen (Weg bereit, Intervall
+    /// nicht 0, Passwort hinterlegt, kein Abgleich läuft); belegt sie mit `now_ms`
+    /// als letztem Versuch auf diesem Weg, damit sie nicht gleich noch einmal
+    /// fällig sind. Rufzeichen in `skip` (in dieser Runde schon über einen
+    /// anderen Weg dran) bleiben fällig.
+    fn claim_due_via(
         &self,
+        route: WinlinkRoute,
         now_ms: i64,
         settings: &Settings,
         has_password: &dyn Fn(&str) -> bool,
+        skip: &[String],
     ) -> Vec<String> {
         let mut g = self.lock();
         let started = g.started_ms;
         let mut due = Vec::new();
         for entry in &settings.calls {
             let w = &settings.winlink_effective(&entry.winlink);
-            if !w.ready() || w.interval_min == 0 {
+            let interval = route_interval(w, route);
+            if !route_ready(w, route) || interval == 0 {
                 continue;
             }
             let call = base(&entry.call);
             // Ohne Passwort kein Versuch (kein Thread, kein Hinweis im Takt).
-            if !has_password(&call) {
-                continue;
-            }
-            let c = g.calls.entry(call.clone()).or_default();
-            if !c.running && is_due(now_ms, c.last_attempt_ms, started, w.interval_min) {
-                c.last_attempt_ms = Some(now_ms);
-                due.push(call);
-            }
-        }
-        due
-    }
-
-    /// Wie [`WinlinkShared::claim_due`] für den Weg über Packet (eigenes
-    /// Intervall, mindestens [`MAIL_RADIO_INTERVAL_MIN`] Minuten). Rufzeichen
-    /// in `skip` (in dieser Runde schon über Telnet dran) bleiben fällig.
-    pub fn claim_due_packet(
-        &self,
-        now_ms: i64,
-        settings: &Settings,
-        has_password: &dyn Fn(&str) -> bool,
-        skip: &[String],
-    ) -> Vec<String> {
-        let mut g = self.lock();
-        let started = g.started_ms;
-        let mut due = Vec::new();
-        for entry in &settings.calls {
-            let w = &settings.winlink_effective(&entry.winlink);
-            let interval = packet_interval(w);
-            if !packet_ready(w) || interval == 0 {
-                continue;
-            }
-            let call = base(&entry.call);
             if skip.contains(&call) || !has_password(&call) {
                 continue;
             }
             let c = g.calls.entry(call.clone()).or_default();
-            if !c.running && is_due(now_ms, c.last_packet_ms, started, interval) {
-                c.last_packet_ms = Some(now_ms);
-                due.push(call);
-            }
-        }
-        due
-    }
-
-    /// Wie [`WinlinkShared::claim_due_packet`] für den Weg über Funkmodem
-    /// (eigenes Intervall).
-    pub fn claim_due_modem(
-        &self,
-        now_ms: i64,
-        settings: &Settings,
-        has_password: &dyn Fn(&str) -> bool,
-        skip: &[String],
-    ) -> Vec<String> {
-        let mut g = self.lock();
-        let started = g.started_ms;
-        let mut due = Vec::new();
-        for entry in &settings.calls {
-            let w = &settings.winlink_effective(&entry.winlink);
-            let interval = modem_interval(w);
-            if !modem_ready(w) || interval == 0 {
-                continue;
-            }
-            let call = base(&entry.call);
-            if skip.contains(&call) || !has_password(&call) {
-                continue;
-            }
-            let c = g.calls.entry(call.clone()).or_default();
-            if !c.running && is_due(now_ms, c.last_modem_ms, started, interval) {
-                c.last_modem_ms = Some(now_ms);
+            if !c.running && is_due(now_ms, c.last_ms(route), started, interval) {
+                *c.last_ms_mut(route) = Some(now_ms);
                 due.push(call);
             }
         }
@@ -386,16 +347,13 @@ impl WinlinkShared {
         settings: &Settings,
         has_password: &dyn Fn(&str) -> bool,
     ) -> Vec<(String, WinlinkRoute)> {
-        let telnet = self.claim_due(now_ms, settings, has_password);
-        let packet = self.claim_due_packet(now_ms, settings, has_password, &telnet);
-        let skip: Vec<String> = telnet.iter().chain(&packet).cloned().collect();
-        let modem = self.claim_due_modem(now_ms, settings, has_password, &skip);
-        telnet
-            .into_iter()
-            .map(|c| (c, WinlinkRoute::Telnet))
-            .chain(packet.into_iter().map(|c| (c, WinlinkRoute::Packet)))
-            .chain(modem.into_iter().map(|c| (c, WinlinkRoute::Modem)))
-            .collect()
+        let mut due: Vec<(String, WinlinkRoute)> = Vec::new();
+        for route in ROUTES {
+            let skip: Vec<String> = due.iter().map(|(call, _)| call.clone()).collect();
+            let calls = self.claim_due_via(route, now_ms, settings, has_password, &skip);
+            due.extend(calls.into_iter().map(|call| (call, route)));
+        }
+        due
     }
 
     /// Nächste Fälligkeit von `call` über alle Wege (ohne laufenden Abgleich).
@@ -404,35 +362,17 @@ impl WinlinkShared {
         if c.is_some_and(|c| c.running) {
             return None;
         }
-        let telnet = w
-            .ready()
-            .then(|| {
+        ROUTES
+            .into_iter()
+            .filter(|&r| route_ready(w, r))
+            .filter_map(|r| {
                 next_due_ms(
-                    c.and_then(|c| c.last_attempt_ms),
+                    c.and_then(|c| c.last_ms(r)),
                     g.started_ms,
-                    w.interval_min,
+                    route_interval(w, r),
                 )
             })
-            .flatten();
-        let packet = packet_ready(w)
-            .then(|| {
-                next_due_ms(
-                    c.and_then(|c| c.last_packet_ms),
-                    g.started_ms,
-                    packet_interval(w),
-                )
-            })
-            .flatten();
-        let modem = modem_ready(w)
-            .then(|| {
-                next_due_ms(
-                    c.and_then(|c| c.last_modem_ms),
-                    g.started_ms,
-                    modem_interval(w),
-                )
-            })
-            .flatten();
-        [telnet, packet, modem].into_iter().flatten().min()
+            .min()
     }
 
     /// Zeit bis zum nächsten fälligen Winlink-Abgleich (mindestens 1 s);
@@ -473,29 +413,33 @@ pub fn winlink_abort_in(shared: &WinlinkShared, call: &str) {
         .store(true, Ordering::SeqCst);
 }
 
-/// Weg über Packet nutzbar: Winlink an, Packet an und eingerichtet.
-fn packet_ready(w: &WinlinkSettings) -> bool {
-    w.enabled && w.packet.ready()
-}
+/// Alle Wege in der Reihenfolge, in der sie drankommen.
+const ROUTES: [WinlinkRoute; 3] = [
+    WinlinkRoute::Telnet,
+    WinlinkRoute::Packet,
+    WinlinkRoute::Modem,
+];
 
-/// Intervall über Packet: 0 = aus, sonst mindestens 10 Minuten.
-fn packet_interval(w: &WinlinkSettings) -> u32 {
-    match w.packet.interval_min {
-        0 => 0,
-        n => n.max(MAIL_RADIO_INTERVAL_MIN),
+/// Weg nutzbar: Winlink an, der Weg an und eingerichtet.
+fn route_ready(w: &WinlinkSettings, route: WinlinkRoute) -> bool {
+    match route {
+        WinlinkRoute::Telnet => w.ready(),
+        WinlinkRoute::Packet => w.enabled && w.packet.ready(),
+        WinlinkRoute::Modem => w.enabled && w.modem.ready(),
     }
 }
 
-/// Weg über Funkmodem nutzbar: Winlink an, Funkmodem an und eingerichtet.
-fn modem_ready(w: &WinlinkSettings) -> bool {
-    w.enabled && w.modem.ready()
-}
-
-/// Intervall über Funkmodem: 0 = aus, sonst mindestens 10 Minuten.
-fn modem_interval(w: &WinlinkSettings) -> u32 {
-    match w.modem.interval_min {
+/// Intervall des Wegs in Minuten, 0 = aus; über Funk sonst mindestens
+/// 10 Minuten.
+fn route_interval(w: &WinlinkSettings, route: WinlinkRoute) -> u32 {
+    let radio = |n: u32| match n {
         0 => 0,
         n => n.max(MAIL_RADIO_INTERVAL_MIN),
+    };
+    match route {
+        WinlinkRoute::Telnet => w.interval_min,
+        WinlinkRoute::Packet => radio(w.packet.interval_min),
+        WinlinkRoute::Modem => radio(w.modem.interval_min),
     }
 }
 
@@ -510,11 +454,7 @@ pub fn choose_route(
     if !w.enabled {
         return Err(MSG_WL_OFF.into());
     }
-    let ready = |r: WinlinkRoute| match r {
-        WinlinkRoute::Telnet => w.ready(),
-        WinlinkRoute::Packet => packet_ready(w),
-        WinlinkRoute::Modem => modem_ready(w),
-    };
+    let ready = |r: WinlinkRoute| route_ready(w, r);
     let why = |r: WinlinkRoute| match r {
         WinlinkRoute::Telnet if !w.telnet_enabled => MSG_WL_TELNET_OFF.to_string(),
         WinlinkRoute::Telnet => MSG_WL_NO_HOST.to_string(),
@@ -524,15 +464,10 @@ pub fn choose_route(
     match route {
         Some(r) if ready(r) => Ok(r),
         Some(r) => Err(why(r)),
-        None => [
-            w.prefer,
-            WinlinkRoute::Telnet,
-            WinlinkRoute::Packet,
-            WinlinkRoute::Modem,
-        ]
-        .into_iter()
-        .find(|&r| ready(r))
-        .ok_or_else(|| why(w.prefer)),
+        None => std::iter::once(w.prefer)
+            .chain(ROUTES)
+            .find(|&r| ready(r))
+            .ok_or_else(|| why(w.prefer)),
     }
 }
 
@@ -914,11 +849,7 @@ pub fn sync_once(
         {
             let mut g = ctx.shared.lock();
             let c = g.calls.entry(call.clone()).or_default();
-            match route {
-                WinlinkRoute::Telnet => c.last_attempt_ms = Some(now_ms),
-                WinlinkRoute::Packet => c.last_packet_ms = Some(now_ms),
-                WinlinkRoute::Modem => c.last_modem_ms = Some(now_ms),
-            }
+            *c.last_ms_mut(route) = Some(now_ms);
             c.note = None;
             c.current = Some(route);
             c.session = None;
@@ -947,13 +878,18 @@ pub fn sync_once(
                 }
             }
             Some(p) => {
+                // Den Weg (Digis, Knoten) gibt es nur bei Packet.
+                let via = if p.modem {
+                    String::new()
+                } else {
+                    format!(", Weg „{}“", w.packet.via.trim())
+                };
                 tracing::info!(
                     target: TARGET_APP,
-                    "Winlink {call}: Abgleich als {wl_call} über {} {} (Port {}, Weg „{}“)",
+                    "Winlink {call}: Abgleich als {wl_call} über {} {} (Port {}{via})",
                     p.via_name(),
                     p.route.target(),
-                    port_label(ctx.settings, p.port),
-                    if p.modem { "" } else { w.packet.via.trim() }
+                    port_label(ctx.settings, p.port)
                 );
                 let on_session = |id: u64| {
                     ctx.shared
@@ -1948,6 +1884,25 @@ mod tests {
     }
 
     impl WinlinkShared {
+        fn claim_due(
+            &self,
+            now_ms: i64,
+            s: &Settings,
+            has_password: &dyn Fn(&str) -> bool,
+        ) -> Vec<String> {
+            self.claim_due_via(WinlinkRoute::Telnet, now_ms, s, has_password, &[])
+        }
+
+        fn claim_due_packet(
+            &self,
+            now_ms: i64,
+            s: &Settings,
+            has_password: &dyn Fn(&str) -> bool,
+            skip: &[String],
+        ) -> Vec<String> {
+            self.claim_due_via(WinlinkRoute::Packet, now_ms, s, has_password, skip)
+        }
+
         /// `claim_due` mit hinterlegtem Passwort.
         fn claim_due_with(&self, now_ms: i64, s: &Settings) -> Vec<String> {
             self.claim_due(now_ms, s, &|_| true)
