@@ -66,9 +66,8 @@ function sidebar(lang: Lang) {
       ],
     },
   ];
-  // Englisch folgt nach Abnahme der deutschen Seiten.
   const help = [
-    { text: "Hilfe", items: [page("Häufige Fragen", "help/"), page("Fachbegriffe", "help/glossary")] },
+    { text: de ? "Hilfe" : "Help", items: [page(de ? "Häufige Fragen" : "Frequently asked questions", "help/"), page(de ? "Fachbegriffe" : "Glossary", "help/glossary")] },
   ];
   return [
     {
@@ -100,7 +99,7 @@ function sidebar(lang: Lang) {
     ...mailAndAprs,
     ...contacts,
     ...options,
-    ...(de ? help : []),
+    ...help,
   ];
 }
 

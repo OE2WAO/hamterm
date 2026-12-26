@@ -79,6 +79,6 @@ Mit einer Sicherung, siehe [Sichern und umziehen](../settings/backup). Mails üb
 
 ## Nichts davon hilft?
 
-Sieh in den [Fachbegriffen](./glossary) nach, wenn dir ein Wort unklar ist. Was hamterm noch nicht kann oder nicht mit echten Geräten erprobt ist, steht in den [bekannten Einschränkungen](https://github.com/OE2WAO/hamterm/blob/main/docs/bekannte-einschraenkungen.md).
+Sieh in den [Fachbegriffen](./glossary) nach, wenn dir ein Wort unklar ist. Was hamterm noch nicht kann oder nicht mit echten Geräten erprobt ist, steht in den [bekannten Einschränkungen](https://github.com/OE2WAO/hamterm/blob/main/docs/bekannte-einschraenkungen.md) (recht technisch).
 
 Einen Fehler gefunden? So [meldest du ihn](../settings/diagnostics#report).
