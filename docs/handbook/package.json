@@ -6,9 +6,11 @@
     "dev": "vitepress dev",
     "build": "vitepress build",
     "preview": "vitepress preview",
-    "test": "vitepress build && node --test tests/*.test.mjs"
+    "test": "vitepress build && node --test tests/*.test.mjs",
+    "shots": "node shots/run.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "vitepress": "^1.6.4"
   }
 }

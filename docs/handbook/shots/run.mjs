@@ -1,0 +1,64 @@
+// Nimmt die Bilder des Handbuchs je Sprache aus der echten Oberfläche auf (npm run shots [-- name …]).
+// Voraussetzungen: `npm --prefix ../../ui ci` und installiertes Chrome.
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+import { installBridge } from "./bridge.js";
+import { commands } from "./fixtures.mjs";
+import { SHOTS } from "./shots.mjs";
+
+const HERE = fileURLToPath(new URL(".", import.meta.url));
+const UI = join(HERE, "../../../ui");
+const URL_UI = "http://localhost:5199";
+const only = process.argv.slice(2);
+
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--port", "5199", "--strictPort"], { cwd: UI, stdio: "ignore" });
+const failed = [];
+let browser;
+try {
+  for (let i = 0; ; i++) {
+    if (server.exitCode !== null) throw new Error("Vite der Oberfläche startet nicht (Port 5199 belegt oder npm ci in ui/ fehlt)");
+    try {
+      await fetch(URL_UI);
+      break;
+    } catch (e) {
+      if (i > 60) throw e;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  browser = await chromium.launch({ channel: "chrome" });
+  for (const lang of ["de", "en"]) {
+    mkdirSync(join(HERE, `../public/shots/${lang}`), { recursive: true });
+    for (const shot of SHOTS.filter((s) => !only.length || only.includes(s.name))) {
+      const page = await browser.newPage({ viewport: { width: 1280, height: shot.height ?? 800 } });
+      page.setDefaultTimeout(8000);
+      try {
+        await page.addInitScript(installBridge, commands(lang, shot.ports));
+        await page.goto(URL_UI);
+        await page.waitForSelector("nav.rail");
+        await shot.setup(page, lang);
+        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(() => document.activeElement?.blur());
+        const unknown = await page.evaluate(() => [...new Set(window.__shots.unknown)]);
+        if (unknown.length) throw new Error(`ohne Beispieldaten: ${unknown.join(", ")}`);
+        const path = join(HERE, `../public/shots/${lang}/${shot.name}.png`);
+        if (shot.clip) await page.locator(shot.clip).first().screenshot({ path });
+        else await page.screenshot({ path });
+        console.log(`${lang}/${shot.name}`);
+      } catch (e) {
+        failed.push(`${lang}/${shot.name}: ${String(e.message).split("\n")[0]}`);
+      } finally {
+        await page.close();
+      }
+    }
+  }
+} finally {
+  await browser?.close();
+  server.kill();
+}
+if (failed.length) {
+  console.error(failed.join("\n"));
+  process.exitCode = 1;
+}
