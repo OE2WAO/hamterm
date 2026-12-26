@@ -425,6 +425,7 @@ fn main() {
             mail::sevenplus_plan,
             mail::sevenplus_send,
             commands::aprs_stations,
+            commands::aprs_track_frames,
             commands::aprs_messages,
             commands::aprs_send,
             commands::aprs_msg_action,

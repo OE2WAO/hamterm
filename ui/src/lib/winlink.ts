@@ -69,18 +69,40 @@ export function splitWinlinkAddrs(s: string): string[] {
 }
 
 /**
- * Winlink ist bis zur Registrierung von hamterm beim Winlink-Team ganz ausgeblendet. Freigeben für einen
- * eigenen Bau mit `VITE_HAMTERM_WINLINK=1`; Tests und Entwicklungsserver sehen Winlink immer (wie `WINLINK_RELEASED` in settings.rs).
+ * Bis zur Registrierung von hamterm beim Winlink-Team laufen Release-Bauten im Testbetrieb (nur Telnet zum
+ * Test-Server). Voll freigeben für einen eigenen Bau mit `VITE_HAMTERM_WINLINK=1`; Tests und Entwicklungsserver
+ * sind immer freigegeben (wie `WINLINK_RELEASED` in settings.rs).
  */
 export const WINLINK_RELEASED: boolean = import.meta.env.VITE_HAMTERM_WINLINK === "1" || import.meta.env.MODE === "test" || import.meta.env.DEV;
 
+/** Test-Server des Testbetriebs (wie `WINLINK_TEST_HOST`/`WINLINK_TEST_PORT` in settings.rs). */
+export const WINLINK_TEST_HOST = "cms-z.winlink.org";
+export const WINLINK_TEST_PORT = 8772;
+
+let testModeOverride: boolean | null = null;
+
+/** Testbetrieb: Winlink nur über Telnet zum Test-Server, kein Packet. */
+export function winlinkTestMode(): boolean {
+  return testModeOverride ?? !WINLINK_RELEASED;
+}
+
+/** Nur für Tests: Testbetrieb erzwingen; `null` stellt den Bau-Zustand wieder her. */
+export function setWinlinkTestModeForTests(on: boolean | null): void {
+  testModeOverride = on;
+}
+
 /**
- * Winlink ist freigegeben. Vorübergehend an die Notfallfunktionen gekoppelt; das ist die einzige
+ * Winlink ist verfügbar. Vorübergehend an die Notfallfunktionen gekoppelt; das ist die einzige
  * Stelle dieser Kopplung in der Oberfläche. Dieselbe Regel wie `Settings::emergency_on` im Backend:
  * eingeschaltet und Rechtshinweis bestätigt.
  */
 export function winlinkAllowed(s: Settings | null | undefined): boolean {
-  return WINLINK_RELEASED && emergencyOn(s);
+  return emergencyOn(s);
+}
+
+/** Packet-Weg verfügbar (im Testbetrieb nie). */
+export function winlinkPacketAllowed(s: Settings | null | undefined): boolean {
+  return winlinkAllowed(s) && !winlinkTestMode();
 }
 
 /** Winlink wirksam für dieses Rufzeichen: freigegeben und „Winlink nutzen“ an (`calls[].winlink.enabled`). */
@@ -95,7 +117,7 @@ export function winlinkTelnetOn(s: Settings | null | undefined, call: string): b
 
 /** Winlink über Packet wirksam. */
 export function winlinkPacketOn(s: Settings | null | undefined, call: string): boolean {
-  return winlinkEnabled(s, call) && callEntry(s, call)?.winlink?.packet?.enabled === true;
+  return winlinkPacketAllowed(s) && winlinkEnabled(s, call) && callEntry(s, call)?.winlink?.packet?.enabled === true;
 }
 
 /**

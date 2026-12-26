@@ -1524,7 +1524,7 @@ impl Default for UiSettings {
             aprs_side_width: 360,
             dist_unit: "metric".into(),
             temp_unit: "c".into(),
-            coord_format: "dm".into(),
+            coord_format: "dd".into(),
         }
     }
 }
@@ -2119,11 +2119,22 @@ impl WinlinkSettings {
     }
 }
 
-/// Winlink ist bis zur Registrierung von hamterm beim Winlink-Team in Release-Bauten gesperrt
-/// (auch ein schon eingerichtetes Konto ruht). Entwicklungsbauten und Tests (debug) sehen es;
-/// ein Release mit Winlink entsteht mit der Umgebungsvariable `HAMTERM_WINLINK` beim Bauen.
+/// Bis zur Registrierung von hamterm beim Winlink-Team laufen Release-Bauten nur im
+/// Testbetrieb ([`winlink_test_mode`]): Telnet zu [`WINLINK_TEST_HOST`], kein Packet.
+/// Entwicklungsbauten und Tests (debug) sehen Winlink uneingeschränkt; ein Release
+/// ohne Einschränkung entsteht mit der Umgebungsvariable `HAMTERM_WINLINK` beim Bauen.
 pub const WINLINK_RELEASED: bool =
     cfg!(debug_assertions) || option_env!("HAMTERM_WINLINK").is_some();
+
+/// Server im Testbetrieb (fest, nicht einstellbar).
+pub const WINLINK_TEST_HOST: &str = "cms-z.winlink.org";
+/// Telnet-Port im Testbetrieb.
+pub const WINLINK_TEST_PORT: u16 = 8772;
+
+/// Testbetrieb: Winlink nur über Telnet zu [`WINLINK_TEST_HOST`].
+pub fn winlink_test_mode() -> bool {
+    !WINLINK_RELEASED
+}
 
 impl Settings {
     /// Notfallfunktionen an (nur mit bestätigtem Rechtshinweis).
@@ -2134,10 +2145,21 @@ impl Settings {
 
     /// Wirksame Winlink-Einstellung. Vorübergehend, bis das Winlink-Team
     /// freigibt: Winlink ist nur mit eingeschalteten Notfallfunktionen
-    /// wirksam. Einzige Stelle der Kopplung.
+    /// wirksam; im Testbetrieb zudem nur über Telnet zum Testserver (die
+    /// gespeicherten Werte bleiben). Einzige Stelle der Kopplung.
     pub fn winlink_effective(&self, w: &WinlinkSettings) -> WinlinkSettings {
+        self.winlink_effective_in(w, WINLINK_RELEASED)
+    }
+
+    fn winlink_effective_in(&self, w: &WinlinkSettings, released: bool) -> WinlinkSettings {
         let mut e = w.clone();
-        e.enabled &= WINLINK_RELEASED && self.emergency_on();
+        e.enabled &= self.emergency_on();
+        if !released {
+            e.host = WINLINK_TEST_HOST.into();
+            e.port = WINLINK_TEST_PORT;
+            e.packet.enabled = false;
+            e.prefer = WinlinkRoute::Telnet;
+        }
         e
     }
 
@@ -2542,7 +2564,7 @@ auto_accept_encryption = true
                 l.ui.temp_unit.as_str(),
                 l.ui.coord_format.as_str()
             ),
-            ("metric", "c", "dm")
+            ("metric", "c", "dd")
         );
         let mut s = Settings::default();
         s.ui.dist_unit = "imperial".into();
@@ -2558,6 +2580,9 @@ auto_accept_encryption = true
             ),
             ("imperial", "f", "loc")
         );
+        // Ein gespeichertes „dm“ bleibt erhalten.
+        std::fs::write(dir.path().join(FILE_NAME), "[ui]\ncoord_format = \"dm\"\n").unwrap();
+        assert_eq!(Settings::load(dir.path()).ui.coord_format, "dm");
     }
 
     #[test]
@@ -5050,6 +5075,37 @@ type = "agwpe"
         assert!(s.winlink_effective(&w).enabled);
         w.enabled = false;
         assert!(!s.winlink_effective(&w).enabled);
+    }
+
+    #[test]
+    fn winlink_test_mode_forces_telnet_to_cms_z() {
+        let mut s = Settings::default();
+        s.advanced.emergency.enabled = true;
+        s.advanced.emergency.legal_ack_at = Some(1);
+        let mut w = WinlinkSettings {
+            enabled: true,
+            host: "cms.winlink.org".into(),
+            port: 8772,
+            prefer: WinlinkRoute::Packet,
+            ..WinlinkSettings::default()
+        };
+        w.packet.enabled = true;
+        w.packet.gateway = "OE2XZR-11".into();
+        let e = s.winlink_effective_in(&w, false);
+        assert!(e.enabled && e.telnet_enabled);
+        assert_eq!((e.host.as_str(), e.port), ("cms-z.winlink.org", 8772));
+        assert!(!e.packet.enabled);
+        assert_eq!(e.prefer, WinlinkRoute::Telnet);
+        // Ein gespeicherter anderer Port und ausgeschaltetes Telnet.
+        w.port = 1234;
+        w.telnet_enabled = false;
+        let e = s.winlink_effective_in(&w, false);
+        assert_eq!((e.port, e.telnet_enabled), (8772, false));
+        // Mit Freigabe bleiben Host, Port, Packet und Weg.
+        let full = s.winlink_effective_in(&w, true);
+        assert_eq!(full, w);
+        s.advanced.emergency.enabled = false;
+        assert!(!s.winlink_effective_in(&w, false).enabled);
     }
 
     #[test]

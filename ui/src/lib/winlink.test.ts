@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { splitWinlinkAddrs, winlinkAddressValid, winlinkAllowed, winlinkEnabled, winlinkGroupVisible, WINLINK_ATTACH_WARN, WINLINK_SUBJECT_MAX } from "./winlink";
+import { setWinlinkTestModeForTests, WINLINK_TEST_HOST, winlinkPacketAllowed, winlinkPacketOn, winlinkTestMode } from "./winlink";
 
 describe("Winlink-Adressen (wie address::validate im Backend)", () => {
   it("gültig: Rufzeichen, …@winlink.org, Internet-Adresse, SMTP:-Präfix", () => {
@@ -57,5 +58,35 @@ describe("Winlink-Adressen (wie address::validate im Backend)", () => {
     expect(winlinkGroupVisible(no, "OE2WAO", st(0, 0, 123))).toBe(true);
     // Nur Entwürfe da: Gruppe bleibt sichtbar.
     expect(winlinkGroupVisible(no, "OE2WAO", { counts: { inbox_unread: 0, outbox: 0, drafts: 1, boards: [] }, last_ok_ms: null } as never)).toBe(true);
+  });
+});
+
+describe("Winlink-Testbetrieb", () => {
+  afterEach(() => setWinlinkTestModeForTests(null));
+  const s = (on: boolean) =>
+    ({ advanced: { emergency: { enabled: on, legal_ack_at: 1 } }, calls: [{ call: "OE2WAO", winlink: { enabled: true, packet: { enabled: true } } }] }) as never;
+
+  it("Tests laufen ohne Testbetrieb; umschaltbar und zurücksetzbar", () => {
+    expect(winlinkTestMode()).toBe(false);
+    setWinlinkTestModeForTests(true);
+    expect(winlinkTestMode()).toBe(true);
+    setWinlinkTestModeForTests(null);
+    expect(winlinkTestMode()).toBe(false);
+    expect(WINLINK_TEST_HOST).toBe("cms-z.winlink.org");
+  });
+
+  it("Freigabe folgt den Notfallfunktionen; Packet im Testbetrieb nie", () => {
+    setWinlinkTestModeForTests(true);
+    expect(winlinkAllowed(s(true))).toBe(true);
+    expect(winlinkAllowed(s(false))).toBe(false);
+    expect(winlinkPacketAllowed(s(true))).toBe(false);
+    expect(winlinkPacketAllowed(s(false))).toBe(false);
+    expect(winlinkPacketOn(s(true), "OE2WAO")).toBe(false);
+  });
+
+  it("außerhalb des Testbetriebs ist Packet wie bisher", () => {
+    expect(winlinkPacketAllowed(s(true))).toBe(true);
+    expect(winlinkPacketAllowed(s(false))).toBe(false);
+    expect(winlinkPacketOn(s(true), "OE2WAO")).toBe(true);
   });
 });

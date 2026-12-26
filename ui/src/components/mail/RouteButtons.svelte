@@ -17,7 +17,7 @@
     type WinlinkRoute,
   } from "../../lib/api";
   import { mailAnchor, mailCall, mailSettings, mailSettingsCall, mailState, refreshWinlinkStatus, winlinkStates } from "../../lib/mail";
-  import { winlinkPacketOn, winlinkTelnetOn } from "../../lib/winlink";
+  import { winlinkPacketOn, winlinkTelnetOn, winlinkTestMode } from "../../lib/winlink";
   import { callEntry } from "../../lib/ownCalls";
   import { changeSettings, lastError, loadSettings, settings, settingsPanel, view } from "../../lib/stores";
 
@@ -26,7 +26,7 @@
   let { account = "prbox" }: { account?: MailAccount } = $props();
   let winlink = $derived(account === "winlink");
 
-  let wege = $derived<Weg[]>(winlink ? ["telnet", "packet"] : ["tcp", "radio"]);
+  let wege = $derived<Weg[]>(winlink ? (winlinkTestMode() ? ["telnet"] : ["telnet", "packet"]) : ["tcp", "radio"]);
 
   let m = $derived(mailSettings($settings, $mailCall));
   let wl = $derived(callEntry($settings, $mailCall)?.winlink);
@@ -39,7 +39,8 @@
     // nicht erst mit dem nächsten Stand vom Backend.
     telnet: {
       ...(wlStand?.routes.telnet ?? {
-        configured: (wl?.host ?? "").trim() !== "" && (wl?.port ?? 0) !== 0,
+        // Testbetrieb: Server fest vorgegeben, also immer eingerichtet.
+        configured: winlinkTestMode() || ((wl?.host ?? "").trim() !== "" && (wl?.port ?? 0) !== 0),
         state: "idle" as const,
         detail: null,
       }),

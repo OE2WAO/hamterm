@@ -86,6 +86,14 @@ export interface MonitorEntry {
   plain?: string | null;
   /** Gepackter Chat, Verlauf fehlt bis zum nächsten Neuvorladen. */
   plain_missing?: boolean;
+  /** Empfangener Frame: Spurpunkt der Position, die die Karte aus ihm übernahm. */
+  aprs?: { key: string; ms: number };
+}
+
+/** Rohframe eines Spurpunkts. */
+export interface AprsTrackFrame {
+  ms: number;
+  raw: string;
 }
 
 /** Ergebnis einer Stationsdaten-Anfrage; `changed` enthält JSON-Schlüssel (name, qth, locator, email, website, note). */
@@ -2006,6 +2014,8 @@ export interface AprsNetStatus {
 export type AprsRoute = "auto" | "rf" | "net";
 
 export const aprsStations = (): Promise<AprsStation[]> => invoke("aprs_stations");
+/** Rohframes der Spur einer Station, Reihenfolge wie `track`. */
+export const aprsTrackFrames = (key: string): Promise<AprsTrackFrame[]> => invoke("aprs_track_frames", { key });
 /** Nachrichten des eigenen APRS-Rufzeichens mit allen SSIDs. */
 export const aprsMessages = (): Promise<AprsMsgRow[]> => invoke("aprs_messages");
 export const aprsSend = (to: string, text: string): Promise<AprsMsgRow> => invoke("aprs_send", { to, text });

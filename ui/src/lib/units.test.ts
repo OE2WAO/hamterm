@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { fmtCoord, fmtDist, fmtHeight, speedValue, tempValue, toLocator, unitsOf } from "./units";
 
-const dir = (d: "N" | "S" | "O" | "W") => d;
-
 describe("Einheiten der Anzeige", () => {
   it("Vorgaben und Unbekanntes", () => {
-    expect(unitsOf(null)).toEqual({ dist: "metric", temp: "c", coord: "dm" });
+    expect(unitsOf(null)).toEqual({ dist: "metric", temp: "c", coord: "dd" });
     expect(unitsOf({ dist_unit: "imperial", temp_unit: "f", coord_format: "loc" })).toEqual({ dist: "imperial", temp: "f", coord: "loc" });
-    expect(unitsOf({ dist_unit: "x", temp_unit: "k", coord_format: "utm" } as never)).toEqual({ dist: "metric", temp: "c", coord: "dm" });
+    expect(unitsOf({ dist_unit: "x", temp_unit: "k", coord_format: "utm" } as never)).toEqual({ dist: "metric", temp: "c", coord: "dd" });
   });
 
   it("Entfernung metrisch und in Meilen", () => {
@@ -34,13 +32,19 @@ describe("Einheiten der Anzeige", () => {
     expect(toLocator({ lat: -33.9, lon: 18.4 })).toBe("JF96EC");
   });
 
-  it("Koordinaten in vier Formaten", () => {
+  it("Koordinaten in vier Formaten, Buchstaben immer N/S/E/W", () => {
     const p = { lat: 47.858833, lon: 13.109667 };
-    expect(fmtCoord(p, "dm", dir)).toBe("47°51.530 N 13°06.580 O");
-    expect(fmtCoord(p, "dd", dir)).toBe("47.85883 13.10967");
-    expect(fmtCoord({ lat: 47.714444, lon: 13.109722 }, "dms", dir)).toBe(`47°42'52" N 13°06'35" O`);
-    expect(fmtCoord(p, "loc", dir)).toBe("JN67NU");
-    expect(fmtCoord({ lat: -33.9, lon: -70.65 }, "dd", dir)).toBe("-33.90000 -70.65000");
-    expect(fmtCoord({ lat: -33.9, lon: -70.65 }, "dm", dir)).toBe("33°54.000 S 70°39.000 W");
+    expect(fmtCoord(p, "dm")).toBe("47°51.530 N 13°06.580 E");
+    expect(fmtCoord(p, "dd")).toBe("47.85883 N 13.10967 E");
+    expect(fmtCoord({ lat: 47.714444, lon: 13.109722 }, "dms")).toBe(`47°42'52" N 13°06'35" E`);
+    expect(fmtCoord(p, "loc")).toBe("JN67NU");
+    expect(fmtCoord({ lat: -33.5, lon: -70.25 }, "dd")).toBe("33.50000 S 70.25000 W");
+    expect(fmtCoord({ lat: -33.9, lon: -70.65 }, "dm")).toBe("33°54.000 S 70°39.000 W");
+  });
+
+  it("ohne gespeicherten Wert gilt Dezimalgrad, gespeichertes dm bleibt", () => {
+    expect(unitsOf(null).coord).toBe("dd");
+    expect(unitsOf({}).coord).toBe("dd");
+    expect(unitsOf({ coord_format: "dm" } as never).coord).toBe("dm");
   });
 });

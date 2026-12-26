@@ -11,9 +11,10 @@ nicht in Eingabefeldern und nicht mit Strg/Alt.
 | Taste | Wirkung |
 |---|---|
 | `w` | Nur Wetterstationen; nochmals: Temperaturkarte (Karte grau, Farbflächen −30 … +50 °C); nochmals: aus |
-| `ESC` | Filter beenden (alle Stationen), Kürzelliste schließen |
+| `ESC` | Kürzelliste schließen, gewählten Spurpunkt aufheben, Filter beenden (alle Stationen) |
 | `0` | Alle Stationen zeigen |
 | `.` | Auf die Spur der gewählten Station zoomen, nur sie zeigen |
+| `<` `>` | Gewählte Station: einen Punkt der angezeigten Spur älter / neuer (ohne Auswahl der neueste); Punkt auf der Karte markiert, sein Frame rechts hervorgehoben. Auch Klick auf einen Wegpunkt wählt ihn |
 | `b`, Rücktaste, Rechtsklick | Vorherige Ansicht |
 | `Tab` | Zwischen zwei Ansichten wechseln (erster Druck merkt die Ansicht) |
 | `c` | Karte auf den Mauszeiger zentrieren |
@@ -30,7 +31,7 @@ nicht in Eingabefeldern und nicht mit Strg/Alt.
 
 ## Noch offen (aus aprsmap)
 
-`W` Regenkarte, `a` Animation, `d` Kartendownload ein/aus, `e`/`<` `>` Wegpunkte einer Station durchgehen,
+`W` Regenkarte, `a` Animation, `d` Kartendownload ein/aus, `e` Wegpunkte einer Station durchgehen (in hamterm: `<` `>`),
 `h` Heard (über welches iGate gehört), `i` interner Status, `m` stehende Stationen dimmen,
 `o` Objekte/Items ein/aus, `p` Hinweise beim Überfahren, `r` Funkstrecken, `s` nur ausgewählte Symbole,
 `u` Monitorfenster, `x`/`y`/`/` Marker 1/2, Linie, Geländeschnitt, Rechteck, `B` Bakeneditor, `C` POI-Kategorien,

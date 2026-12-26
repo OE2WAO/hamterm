@@ -1,5 +1,5 @@
 // Weg-Knöpfe des Winlink-Kontos (Telnet, Packet): gleiche Bedienung wie bei der PR-Box.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, tick } from "svelte";
 import { get } from "svelte/store";
 
@@ -16,6 +16,7 @@ import RouteButtons from "./RouteButtons.svelte";
 import { mailRouteSetEnabled, mailSyncNow, saveSettings, winlinkAbort, winlinkSyncNow, type RouteStatus, type Settings, type WinlinkStatus } from "../../lib/api";
 import { mailAnchor, mailSettingsCall, mailState, MAIL_DEFAULTS, winlinkStates } from "../../lib/mail";
 import { setLang } from "../../lib/i18n";
+import { setWinlinkTestModeForTests } from "../../lib/winlink";
 import { settings, settingsPanel, view } from "../../lib/stores";
 
 const aus: RouteStatus = { configured: true, enabled: false, state: "idle", detail: null };
@@ -193,5 +194,23 @@ describe("Weg-Knöpfe Winlink", () => {
     expect(knopf(t, "tcp")).not.toBeNull();
     expect(knopf(t, "radio")).not.toBeNull();
     expect(knopf(t, "telnet")).toBeNull();
+  });
+});
+
+describe("Winlink im Testbetrieb", () => {
+  afterEach(() => setWinlinkTestModeForTests(null));
+
+  it("nur der Telnet-Knopf, auch mit gespeichertem Gateway, und eingerichtet ohne gespeicherten Host", async () => {
+    setWinlinkTestModeForTests(true);
+    einstellungen();
+    settings.update((s) => {
+      s!.calls[0].winlink!.host = "";
+      return s;
+    });
+    winlinkStates.set({});
+    const t = einhaengen("winlink");
+    await warten();
+    expect(knopf(t, "packet")).toBeNull();
+    expect(knopf(t, "telnet")!.className).not.toContain("route-off");
   });
 });

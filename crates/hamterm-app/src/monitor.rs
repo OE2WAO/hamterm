@@ -15,6 +15,15 @@ pub enum Dir {
     Debug,
 }
 
+/// Verweis eines empfangenen Frames auf den APRS-Spurpunkt seiner Position.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MonitorAprs {
+    /// Schlüssel der Station bzw. des Objekts.
+    pub key: String,
+    /// Zeit (Unix-ms) des Spurpunkts.
+    pub ms: i64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MonitorEntry {
     /// Wanduhrzeit in ms seit 1970 (UTC).
@@ -35,6 +44,10 @@ pub struct MonitorEntry {
     /// nächsten Neuvorladen (Einstieg mitten in der Verbindung).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plain_missing: bool,
+    /// Nur bei empfangenen Frames, deren APRS-Position die Karte verarbeitet
+    /// hat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aprs: Option<MonitorAprs>,
 }
 
 impl MonitorEntry {
@@ -48,6 +61,7 @@ impl MonitorEntry {
             raw,
             plain: None,
             plain_missing: false,
+            aprs: None,
         }
     }
 
@@ -61,6 +75,7 @@ impl MonitorEntry {
             raw,
             plain: None,
             plain_missing: false,
+            aprs: None,
         }
     }
 }

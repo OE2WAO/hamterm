@@ -196,6 +196,9 @@ impl Runner {
                 Ok(CommandReply::None)
             }
             Command::AprsStations => Ok(CommandReply::AprsStations(e.aprs_stations())),
+            Command::AprsTrackFrames { key } => {
+                Ok(CommandReply::AprsTrackFrames(e.aprs_track_frames(&key)))
+            }
             Command::AprsBeaconNow => e.aprs_beacon_now(),
             Command::AprsBeaconPause(on) => {
                 e.aprs_beacon_pause(on);

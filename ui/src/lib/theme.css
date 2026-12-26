@@ -443,6 +443,10 @@ input:focus,select:focus,textarea:focus{outline:none; border-color:var(--accent)
 .mon-empty{margin:0; padding:14px 12px; color:var(--faint)}
 .fr{display:flex; flex-wrap:wrap; column-gap:10px; align-items:baseline; padding:var(--row-pad) 12px; border-bottom:1px solid var(--line-soft); min-width:560px}
 .fr:hover{background:var(--surface-2)}
+/* APRS-Position: kleines Kartensymbol, ohne die Zeile höher zu machen. */
+.mon-map{flex:0 0 auto; align-self:flex-start; display:inline-grid; place-items:center; width:22px; height:1.4em; padding:0; border:0; border-radius:5px; background:transparent; color:var(--accent); vertical-align:bottom}
+.mon-map:hover{background:var(--accent-soft)}
+.tnc-head .mon-map{margin-left:6px}
 .c-time{flex:0 0 68px; color:var(--faint)}
 .c-dir{flex:0 0 16px}
 .c-port{flex:0 0 auto; max-width:12ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:.92em}

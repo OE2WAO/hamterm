@@ -186,9 +186,9 @@ describe("SettingsView", () => {
     const c = mount(SettingsView, { target: ziel });
     expect(ziel.querySelector('[data-dist-unit="metric"]')?.getAttribute("aria-pressed")).toBe("true");
     expect([...ziel.querySelectorAll("[data-coord-format] .mono")].map((e) => e.textContent)).toEqual([
-      "47°51.530 N 13°06.580 O",
-      "47.85883 13.10967",
-      `47°51'32" N 13°06'35" O`,
+      "47°51.530 N 13°06.580 E",
+      "47.85883 N 13.10967 E",
+      `47°51'32" N 13°06'35" E`,
       "JN67NU",
     ]);
     (ziel.querySelector('[data-dist-unit="imperial"]') as HTMLButtonElement).click();

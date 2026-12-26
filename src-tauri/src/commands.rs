@@ -2875,6 +2875,28 @@ pub async fn aprs_stations(
     }
 }
 
+/// Rohframe eines Spurpunkts.
+#[derive(serde::Serialize)]
+pub struct AprsTrackFrame {
+    pub ms: i64,
+    pub raw: String,
+}
+
+/// Rohframes der Spur einer Station, Reihenfolge wie `track`.
+#[tauri::command]
+pub async fn aprs_track_frames(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<Vec<AprsTrackFrame>, String> {
+    match run_command(&state.engine, Command::AprsTrackFrames { key }).await? {
+        CommandReply::AprsTrackFrames(v) => Ok(v
+            .into_iter()
+            .map(|(ms, raw)| AprsTrackFrame { ms, raw })
+            .collect()),
+        other => Err(format!("Unerwartete Antwort: {other:?}")),
+    }
+}
+
 /// Nachrichten des eigenen APRS-Rufzeichens mit allen SSIDs (aus der Datenbank).
 #[tauri::command]
 pub async fn aprs_messages(state: State<'_, AppState>) -> Result<Vec<AprsMsgRow>, String> {
