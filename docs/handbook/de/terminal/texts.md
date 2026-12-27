@@ -68,7 +68,7 @@ Beginnt eine Zeile der Gegenstelle mit `//`, antwortet hamterm selbst:
 | `//MHEARD` | `//MH` | die zehn zuletzt gehörten Stationen |
 | `//TIME` | `//DATE` | Datum und Uhrzeit bei dir |
 | `//VERSION` | `//VER`, `//V` | Version von hamterm |
-| `//ECHO Text` | `//E` | schickt den Text zurück |
+| `//ECHO Text` | `//E` | schickt den Text unverändert zurück; mit `//E //MH` löst die Gegenstelle so `//MH` bei sich selbst aus |
 | `//RING` | | ruft dich mit Ton und Hinweis, außer bei **[[avail_dnd]]** |
 | `//QUIT` | `//BYE`, `//Q`, `//B` | sendet den Abschied und trennt |
 

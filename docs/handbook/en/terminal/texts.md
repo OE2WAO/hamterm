@@ -68,7 +68,7 @@ If a line from the other station starts with `//`, hamterm answers by itself:
 | `//MHEARD` | `//MH` | the ten stations heard most recently |
 | `//TIME` | `//DATE` | date and time at your end |
 | `//VERSION` | `//VER`, `//V` | version of hamterm |
-| `//ECHO text` | `//E` | sends the text back |
+| `//ECHO text` | `//E` | sends the text back unchanged; with `//E //MH` the other station triggers `//MH` at its own end |
 | `//RING` | | calls you with a sound and an alert, except with **[[avail_dnd]]** |
 | `//QUIT` | `//BYE`, `//Q`, `//B` | sends the farewell and disconnects |
 

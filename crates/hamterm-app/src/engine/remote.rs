@@ -7,8 +7,10 @@
 //! FlexPacket): Der Empfänger antwortet mit `//E //RT <Kennung>`. Die
 //! Gegenstelle schickt per Echo `//RT <Kennung>` zurück; die Zeit zwischen
 //! Senden und Empfang ist die Umlaufzeit von Endpunkt zu Endpunkt, auch über
-//! Digipeater und Knoten. Ein Echo gibt nur diese eine Form unverändert am
-//! Zeilenanfang zurück, jeder andere Echo-Text wird entschärft.
+//! Digipeater und Knoten.
+//!
+//! **Echo (`//E <Text>`)** schickt den Text unverändert am Zeilenanfang
+//! zurück; so löst `//E //MH` den Befehl beim Absender aus (siehe `echo_text`).
 //!
 //! Befehle ohne Angaben gelten nur ohne weiteren Text in der Zeile: Eine
 //! Befehlsliste wie „//HELP //INFO …“ (z. B. die Antwort eines anderen
@@ -18,14 +20,15 @@
 //! `station.remote_commands`; nie bei Zielen, die im Stationsverzeichnis als
 //! Mailbox oder Digi stehen (sonst schaukeln sich Programme hoch); höchstens
 //! [`MAX_PER_MINUTE`] Befehle je Minute und Sitzung. Antworten beginnen nie mit
-//! `/` (außer den beiden Zeilen der Umlaufzeit-Messung).
+//! `/` (außer Umlaufzeit-Messung und Echo).
 
 use std::collections::BTreeMap;
 
+use super::comp::parse_comp_line;
 use super::state::Engine;
 use super::{Event, PeerInfoOutcome, SessionId};
 use crate::incoming;
-use crate::peer::PeerInfo;
+use crate::peer::{parse_control, PeerInfo};
 use crate::settings::{AcceptMode, TextTemplate};
 use crate::store::StationKind;
 use crate::template::{self, format_duration};
@@ -114,13 +117,22 @@ pub fn parse_remote(line: &str) -> Option<RemoteCmd> {
     Some(cmd)
 }
 
-/// Echo-Text in der Form `//RT <Kennung>` (Rückmeldung einer Umlaufzeit-Messung):
-/// liefert die Kennung.
-fn echo_rt_token(args: &str) -> Option<&str> {
-    let rest = args.trim().strip_prefix("//")?;
-    let (name, tok) = rest.split_once(char::is_whitespace)?;
-    let tok = tok.trim();
-    (matches!(name.to_ascii_uppercase().as_str(), "RT" | "RTT") && token_ok(tok)).then_some(tok)
+/// Antwort auf `//ECHO`: der Text unverändert, damit ein Befehl darin bei der
+/// Gegenstelle auslöst. Schleifen gibt es nicht, jedes Echo nimmt ein `//E`
+/// weg. Nur Zeilen, die Kompression, Dateiübertragung oder den hamterm-Modus
+/// schalten, bekommen „> “ davor: Hier schaltet niemand mit.
+fn echo_text(args: &str) -> String {
+    let upper = args.to_ascii_uppercase();
+    let switches = parse_comp_line(args.as_bytes()).is_some()
+        || parse_control(args).is_some()
+        || ["#BIN#", "#OK#", "#NO#", "#ABORT#", "#DIDADIT#"]
+            .iter()
+            .any(|m| upper.starts_with(m));
+    if switches {
+        format!("> {args}")
+    } else {
+        args.to_string()
+    }
 }
 
 /// Antworttext ohne Befehlszeilen: Jede Zeile, die (nach Leerraum) mit „/“
@@ -173,7 +185,7 @@ pub const HEARD_MAX: usize = 200;
 enum Reply {
     /// Text, entschärft (keine Zeile beginnt mit „/“).
     Text(String),
-    /// Zeile der Umlaufzeit-Messung, unverändert am Zeilenanfang.
+    /// Umlaufzeit-Messung oder Echo, unverändert am Zeilenanfang.
     Raw(String),
     /// Nichts senden.
     None,
@@ -385,14 +397,10 @@ impl Engine {
                 ))
             }
             RemoteCmd::Version => Reply::Text(format!("hamterm {}", template::VERSION)),
-            RemoteCmd::Echo(t) => match echo_rt_token(t) {
-                // Rückmeldung einer Umlaufzeit-Messung der Gegenstelle.
-                Some(tok) => Reply::Raw(format!("//RT {tok}")),
-                None if t.is_empty() => {
-                    Reply::Text(tr(de, "Echo: (leer)", "Echo: (empty)").to_string())
-                }
-                None => Reply::Text(format!("Echo: {t}")),
-            },
+            RemoteCmd::Echo(t) if t.is_empty() => {
+                Reply::Text(tr(de, "Echo: (leer)", "Echo: (empty)").to_string())
+            }
+            RemoteCmd::Echo(t) => Reply::Raw(echo_text(t)),
             RemoteCmd::Ring => {
                 if self.settings.incoming.accept == AcceptMode::None {
                     Reply::Text(format!(
@@ -642,13 +650,28 @@ mod tests {
     }
 
     #[test]
-    fn echo_returns_only_rt_answers_raw() {
-        assert_eq!(echo_rt_token("//RT H12AB"), Some("H12AB"));
-        assert_eq!(echo_rt_token(" //rtt abc "), Some("abc"));
-        assert_eq!(echo_rt_token("//RT"), None);
-        assert_eq!(echo_rt_token("//QUIT"), None);
-        assert_eq!(echo_rt_token("//RT a b"), None);
-        assert_eq!(echo_rt_token("RT 1"), None);
+    fn echo_returns_text_unchanged_except_link_switches() {
+        for t in [
+            "//mh",
+            "//RT H12AB",
+            "//e //mh",
+            "//QUIT",
+            "hallo",
+            "/x",
+            "#5 bitte",
+        ] {
+            assert_eq!(echo_text(t), t);
+        }
+        // Schaltet Kompression, Dateiübertragung oder hamterm-Modus: nicht am Zeilenanfang.
+        for t in [
+            "//COMP 1",
+            "//comp off",
+            "#BIN#100#|1#x.bin",
+            "#abort#",
+            "[hamterm-9.9.9-H]",
+        ] {
+            assert_eq!(echo_text(t), format!("> {t}"));
+        }
     }
 
     #[test]

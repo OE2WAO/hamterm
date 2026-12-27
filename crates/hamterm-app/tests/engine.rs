@@ -1567,8 +1567,9 @@ async fn journal_channel_survives_broadcast_lag() {
         let mut buf = [0u8; 2048];
         if let Ok(Ok(n)) = timeout(Duration::from_millis(500), peer.sock.recv(&mut buf)).await {
             let f = Frame::decode(&axudp::decode(&buf[..n]).unwrap()).unwrap();
-            // Eine wiederholte Kennzeile (unquittiert) ist keine Antwort auf DISC.
-            if matches!(f.control, Control::I { .. }) {
+            // Die unquittierte Kennzeile wird wiederholt oder nach T1 mit RR
+            // nachgefragt (langsamer Rechner): keine Antwort auf DISC.
+            if matches!(f.control, Control::I { .. } | Control::RR { .. }) {
                 continue;
             }
             assert!(
@@ -2497,6 +2498,43 @@ async fn remote_commands_info_name_rt_quit() {
     a.send(sa, "//QUIT\n");
     until_text(&mut a, sa, "Auf Wiederhören Mike!").await;
     a.wait_state(sa, LinkState::Disconnected).await;
+}
+
+#[tokio::test]
+async fn remote_echo_returns_line_and_triggers_command_at_sender() {
+    let mut sa_cfg = settings("OE2WAO", 0, 27776, 27777);
+    sa_cfg.ui.lang = "de".into();
+    let mut sb_cfg = settings("OE5DXL", 0, 27777, 27776);
+    sb_cfg.ui.lang = "de".into();
+    let mut a = Eng::start(sa_cfg);
+    let mut b = Eng::start(sb_cfg);
+    a.wait_up().await;
+    b.wait_up().await;
+    let sa = a.connect("OE5DXL");
+    let (sb, _, _) = b.wait_opened().await;
+    a.wait_state(sa, LinkState::Connected).await;
+    a.send(sa, "//e hallo\n");
+    let t = until_text(&mut a, sa, "hallo").await;
+    assert!(t.lines().any(|l| l == "hallo"), "{t}");
+    // „//mh“ kommt am Zeilenanfang zurück und löst bei A die Antwort aus.
+    a.send(sa, "//e //mh\n");
+    let t = until_text(&mut a, sa, "//mh").await;
+    assert!(t.lines().any(|l| l == "//mh"), "{t}");
+    until_text(&mut b, sb, "Gehört bei OE2WAO").await;
+    // Jedes Echo nimmt ein „//e“ weg: B bekommt „//mh“ zurück und antwortet.
+    a.send(sa, "//e //e //mh\n");
+    until_text(&mut a, sa, "Gehört bei OE5DXL").await;
+    // Danach ist Ruhe.
+    let ev = a.collect_for(Duration::from_millis(1500)).await;
+    let n = ev
+        .iter()
+        .filter(|e| matches!(e, Event::RemoteCommand { .. }))
+        .count();
+    assert_eq!(n, 0, "{ev:#?}");
+    // Die Kompression schaltet ein Echo nicht um.
+    a.send(sa, "//e //COMP 1\n");
+    let t = until_text(&mut a, sa, "//COMP 1").await;
+    assert!(t.lines().any(|l| l == "> //COMP 1"), "{t}");
 }
 
 #[tokio::test]
