@@ -1,0 +1,75 @@
+name: macOS-Test
+
+# Einmaliger Testbau für macOS (Intel und Apple Silicon), nicht von Apple signiert.
+# Läuft nur auf dem Zweig `macos-test`; kein Release, nur ein Artefakt.
+on:
+  push:
+    branches: [macos-test]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-test
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: UI installieren
+        working-directory: ui
+        run: npm ci
+      - name: Paket bauen (.dmg, universal)
+        run: npm --prefix ui run tauri -- build --target universal-apple-darwin
+      - name: Paket ansehen
+        run: |
+          app=target/universal-apple-darwin/release/bundle/macos/hamterm.app
+          lipo -archs "$app"/Contents/MacOS/*
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d --entitlements - "$app"
+          plutil -p "$app/Contents/Info.plist"
+      - name: Startet das Programm?
+        run: |
+          app=target/universal-apple-darwin/release/bundle/macos/hamterm.app
+          "$app"/Contents/MacOS/* > start.log 2>&1 &
+          pid=$!
+          sleep 15
+          if kill -0 "$pid"; then echo "läuft nach 15 s"; kill "$pid"; else cat start.log; exit 1; fi
+          cat start.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos
+          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+  # Eigener Job: läuft neben dem Bau, das Paket hängt nicht an einem roten Test.
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Oberfläche bauen (für src-tauri)
+        working-directory: ui
+        run: npm ci && npm run build
+      - name: Rust testen
+        run: cargo test --workspace --no-fail-fast

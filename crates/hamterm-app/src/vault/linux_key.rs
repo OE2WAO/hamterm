@@ -1,9 +1,9 @@
-//! Schlüsselschutz unter Linux: System-Schlüsselbund (Secret Service) oder
-//! Schlüsseldatei.
+//! Schlüsselschutz unter Linux und macOS: System-Schlüsselbund (Secret Service
+//! bzw. Schlüsselbund von macOS) oder Schlüsseldatei.
 //!
 //! Die Formatlogik (Präfixe, Wahl des Wegs, Fehlerzuordnung) ist
 //! plattformunabhängig und hinter [`SecretStore`] getrennt vom echten
-//! Schlüsselbund; nur [`KeyringStore`] ist unter Linux eingebunden.
+//! Schlüsselbund; nur [`KeyringStore`] ist unter Linux und macOS eingebunden.
 //!
 //! Inhalt von `vault.key`:
 //! - Schlüsselbund: `HTKR1` + 16 Byte Kennung (Konto = Kennung als Hex),
@@ -109,20 +109,20 @@ impl KeyProtector for LinuxProtector {
     }
 }
 
-/// Dünner Adapter auf den Secret Service des Systems.
-#[cfg(all(unix, not(target_os = "macos")))]
+/// Dünner Adapter auf den Schlüsselbund des Systems.
+#[cfg(unix)]
 pub struct KeyringStore;
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(unix)]
 const KEYRING_SERVICE: &str = "org.hamterm.app";
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(unix)]
 fn entry(account: &str) -> Result<keyring::Entry, StoreError> {
     keyring::Entry::new(KEYRING_SERVICE, account)
         .map_err(|e| StoreError::Unavailable(e.to_string()))
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(unix)]
 impl SecretStore for KeyringStore {
     fn get(&self, account: &str) -> Result<Option<Zeroizing<Vec<u8>>>, StoreError> {
         match entry(account)?.get_secret() {

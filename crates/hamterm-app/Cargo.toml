@@ -46,6 +46,9 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["apple-native"] }
+
 [dev-dependencies]
 # Nachgebaute OpenBCM-Box (`BcmSim`) für die Integrationstests.
 hamterm-app = { path = ".", features = ["testbox"] }

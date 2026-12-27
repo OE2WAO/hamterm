@@ -31,7 +31,7 @@ const MSG_UNREADABLE: &str = "Passwortspeicher nicht lesbar (anderer Benutzer, a
 /// Schlüsselbund gesperrt o. Ä.: kein Hinweis aufs Zurücksetzen.
 pub const MSG_TRANSIENT: &str =
     "Schlüsselbund gesperrt oder nicht erreichbar. Bitte entsperren und erneut versuchen.";
-#[cfg(not(any(windows, all(unix, not(target_os = "macos")))))]
+#[cfg(not(any(windows, unix)))]
 const MSG_UNAVAILABLE: &str = "Passwortspeicher auf diesem System noch nicht verfügbar";
 const MSG_WRITE: &str = "Passwortspeicher nicht schreibbar";
 /// Lesefehler der Datei (gesperrt, Virenscanner, Netzlaufwerk): kein Hinweis
@@ -110,22 +110,22 @@ pub fn system_protector() -> Box<dyn KeyProtector> {
     {
         Box::new(dpapi::Dpapi)
     }
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(unix)]
     {
         Box::new(linux_key::LinuxProtector::new(Some(Box::new(
             linux_key::KeyringStore,
         ))))
     }
-    #[cfg(not(any(windows, all(unix, not(target_os = "macos")))))]
+    #[cfg(not(any(windows, unix)))]
     {
         Box::new(Unavailable)
     }
 }
 
-#[cfg(not(any(windows, all(unix, not(target_os = "macos")))))]
+#[cfg(not(any(windows, unix)))]
 struct Unavailable;
 
-#[cfg(not(any(windows, all(unix, not(target_os = "macos")))))]
+#[cfg(not(any(windows, unix)))]
 impl KeyProtector for Unavailable {
     fn protect(&self, _key: &[u8]) -> Result<Vec<u8>, String> {
         Err(MSG_UNAVAILABLE.to_string())
@@ -1636,8 +1636,8 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         assert!(vault(d.path()).available());
         assert!(!Vault::new(d.path().to_path_buf(), Box::new(NoProtectProtector)).available());
-        // macOS und andere: kein Schlüsselschutz; Windows und Linux: vorhanden.
-        let expected = cfg!(any(windows, all(unix, not(target_os = "macos"))));
+        // Windows, Linux und macOS: vorhanden; andere: kein Schlüsselschutz.
+        let expected = cfg!(any(windows, unix));
         assert_eq!(
             Vault::new(d.path().to_path_buf(), system_protector()).available(),
             expected
