@@ -11,7 +11,9 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Linux-Pakete:** Die .deb- und .rpm-Pakete enthalten jetzt den GPL-Text, die Copyright-Angabe und die Lizenzen der Bestandteile Dritter.
 
 ### Geändert
+- **Fernsteuerbefehl //ECHO (//E):** Der Text kommt jetzt unverändert am Zeilenanfang zurück statt mit „Echo:“ davor. So löst man einen Befehl bei sich selbst aus: `//e //mh` schickt `//mh` zurück.
 - **Neu verbinden:** „Neu verbinden“ und „Port oder Pfad ändern …“ übernehmen jetzt den ganzen Weg aus dem Kopf des Tabs, auch die von Hand verbundenen Knoten.
+- **APRS-Nachrichten:** Weblinks (http und https) in Nachrichten und Bulletins sind anklickbar.
 - **APRS-Karte:** Unplausible Temperaturen stehen neben dem Rufzeichen jetzt auf grauem statt auf farbigem Grund, in jeder Kartenansicht.
 
 ### Behoben

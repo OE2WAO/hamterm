@@ -9,6 +9,7 @@
     aprsMsgAction,
     aprsSend,
     aprsSetRoute,
+    openUrl,
     type AprsMsgAction,
     type AprsMsgRow,
     type AprsRoute,
@@ -35,6 +36,8 @@
   } from "../../lib/aprs";
   import { dateStyle, fmtTime } from "../../lib/datetime";
   import { fill, lang, t } from "../../lib/i18n";
+  import { errText } from "../../lib/engineText";
+  import { linkify } from "../../lib/linkify";
   import { baseCall } from "../../lib/ownCalls";
   import { aprsNet, loadAprsNet, normalizeTermStyle, settings, settingsPanel, view, windowActive } from "../../lib/stores";
 
@@ -269,6 +272,10 @@
     if (ok) aprsPeer.set(null);
   }
 
+  function openLink(url: string): void {
+    openUrl(url).catch((e) => (error = errText(e)));
+  }
+
   function setup(): void {
     settingsPanel.set("aprs");
     view.set("settings");
@@ -279,6 +286,20 @@
     !r.outgoing && !r.bulletin && r.own_call === ownCall && r.port !== NET_PORT && !($settings?.aprs?.tx_ports ?? []).includes(r.port);
   const otherSsid = (r: AprsMsgRow): boolean => !!ownCall && r.own_call !== ownCall;
 </script>
+
+{#snippet body(s: string)}{#each linkify(s) as p, j (j)}{#if p.kind === "url"}<span
+        class="lnk"
+        role="link"
+        tabindex="0"
+        title={p.value}
+        onclick={() => openLink(p.value)}
+        onkeydown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openLink(p.value);
+          }
+        }}>{p.value}</span
+      >{:else}{p.value}{/if}{/each}{/snippet}
 
 <div class="msgs" data-slot="aprs-messages">
   <div class="convs">
@@ -346,12 +367,12 @@
         {#if r.bulletin}
           {@const b = splitBulletin(r.peer)}
           <div class="bub" data-id={r.id}>
-            <span class="who">{b.from}›</span>{r.text}
+            <span class="who">{b.from}›</span>{@render body(r.text)}
             <div class="meta"><span>{b.id}</span><span>{b.from}</span><span>{fmt(r.created_ms)}</span></div>
           </div>
         {:else if r.outgoing}
           <div class="bub me" data-id={r.id}>
-            <span class="who">{r.own_call}›</span>{r.text}
+            <span class="who">{r.own_call}›</span>{@render body(r.text)}
             <div class="meta">
               <span>{fmt(r.created_ms)}</span>{#if r.port > 0}<span class="way" data-testid="aprs-way-tag"
                   >{$t(r.port === NET_PORT ? "aprs_msg_way_net" : "aprs_msg_way_rf")}</span
@@ -370,7 +391,7 @@
           </div>
         {:else}
           <div class="bub" data-id={r.id}>
-            <span class="who">{r.peer}›</span>{r.text}
+            <span class="who">{r.peer}›</span>{@render body(r.text)}
             <div class="meta">
               <span>{r.peer} · {fmt(r.created_ms)}</span>
               {#if otherSsid(r)}<span>{fill($t("aprs_msg_to_own"), { call: r.own_call })}</span>{/if}
@@ -546,6 +567,9 @@
   .thread.simple {
     gap: 0;
     font-family: var(--font-term);
+  }
+  .bub .lnk {
+    cursor: pointer;
   }
   .thread.simple .bub {
     max-width: none;

@@ -51,4 +51,6 @@ Nachrichten an dein Rufzeichen bestätigt hamterm von selbst, wenn es senden dar
 
 Unter **[[aprs_conv_bulletins]]** stehen Rundsprüche an alle. Lesen kannst du sie, eigene senden nicht.
 
+Weblinks in Nachrichten und Bulletins sind anklickbar, wenn sie mit `http://` oder `https://` beginnen.
+
 **[[aprs_msg_delete]]** entfernt den Verlauf auf deinem Rechner. Noch offene Nachrichten daraus werden nicht mehr gesendet.

@@ -12,13 +12,14 @@ vi.mock("../../lib/api", async () => {
     aprsDeletePeer: vi.fn(() => Promise.resolve()),
     aprsRoutes: vi.fn(() => Promise.resolve([])),
     aprsSetRoute: vi.fn(() => Promise.resolve()),
+    openUrl: vi.fn(() => Promise.resolve()),
   };
 });
 
 import AprsMessages from "./AprsMessages.svelte";
-import { aprsDeletePeer, aprsMarkRead, aprsMsgAction, aprsRoutes, aprsSend, aprsSetRoute } from "../../lib/api";
+import { aprsDeletePeer, aprsMarkRead, aprsMsgAction, aprsRoutes, aprsSend, aprsSetRoute, openUrl } from "../../lib/api";
 import type { AprsBeaconStatus, AprsMsgRow, Settings } from "../../lib/api";
-import { aprsBeacon, aprsMessages, aprsMsgStyle, aprsPeer, aprsRouteMap, aprsUnread, NET_PORT } from "../../lib/aprs";
+import { aprsBeacon, aprsMessages, aprsMsgStyle, aprsPeer, aprsRouteMap, aprsUnread, BULLETINS_PEER, NET_PORT } from "../../lib/aprs";
 import { setLang } from "../../lib/i18n";
 import { aprsNet, loadSettings, settingsPanel, view, windowActive } from "../../lib/stores";
 
@@ -111,6 +112,30 @@ describe("AprsMessages", () => {
     i.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
     expect(eingabe().value.length).toBe(67);
+    unmount(c);
+  });
+
+  it("Weblinks sind anklickbar: empfangen, gesendet und in Bulletins; anderer Text nicht", async () => {
+    vi.mocked(openUrl).mockClear();
+    aprsMessages.set([
+      msg(1, { text: "Info: https://a.example/x." }),
+      msg(2, { outgoing: true, state: "acked", text: "http://b.example" }),
+      msg(3, { text: "javascript:alert(1) OE0AAA" }),
+      msg(4, { peer: "OE0XBB>BLN1", bulletin: true, text: "https://c.example/bln" }),
+    ]);
+    aprsPeer.set("OE2ABC-7");
+    const c = mount(AprsMessages, { target: ziel });
+    await tick();
+    const links = () => [...ziel.querySelectorAll<HTMLElement>('[data-testid="aprs-thread"] [role="link"]')];
+    expect(links().map((l) => l.textContent)).toEqual(["https://a.example/x", "http://b.example"]);
+    expect(ziel.querySelector('[data-id="1"]')?.textContent).toContain("Info: https://a.example/x.");
+    links()[0]!.click();
+    expect(openUrl).toHaveBeenLastCalledWith("https://a.example/x");
+    links()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(openUrl).toHaveBeenLastCalledWith("http://b.example");
+    aprsPeer.set(BULLETINS_PEER);
+    await tick();
+    expect(links().map((l) => l.textContent)).toEqual(["https://c.example/bln"]);
     unmount(c);
   });
 

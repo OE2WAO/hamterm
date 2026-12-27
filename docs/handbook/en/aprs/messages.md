@@ -51,4 +51,6 @@ hamterm acknowledges messages to your callsign by itself if it is allowed to tra
 
 **[[aprs_conv_bulletins]]** holds announcements to everyone. You can read them but not send your own.
 
+Web links in messages and bulletins can be clicked if they start with `http://` or `https://`.
+
 **[[aprs_msg_delete]]** removes the history on your computer. Messages in it that are still open are no longer sent.
