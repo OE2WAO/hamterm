@@ -263,7 +263,7 @@
   "st_auto": "Use another SSID automatically if needed",
   "st_auto_sub": "Only when a connection to the same station already exists, e.g. a second connect to the mailbox.",
   "st_remote": "Answer remote commands (//)",
-  "st_remote_sub": "The other station can send //HELP, //INFO, //NEWS, //NAME, //RT (measure round trip time), //UPTIME, //ACTIVITY (last input), //MHEARD (heard stations), //TIME, //VERSION, //ECHO, //RING and //QUIT. Not for mailboxes and digis in the contacts.",
+  "st_remote_sub": "The other station can send //HELP, //INFO, //NEWS, //NAME, //RT (measure round trip time), //UPTIME, //ACTIVITY (last input), //MHEARD (heard stations), //CSTAT (open connections), //TIME, //VERSION, //ECHO, //RING and //QUIT. Not for mailboxes and digis in the contacts.",
   "st_sid": "Send hamterm identification",
   "st_sid_sub": "On incoming connections the first line is the identification {sid}, followed by the greeting. Two hamterm stations recognise each other by it, which enables extended functions during the connection. Name, QTH, locator, e-mail, website and note are sent to any hamterm peer on request; leave empty what should not be passed on. Currently always on.",
   "st_save": "Save",

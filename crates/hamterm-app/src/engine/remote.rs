@@ -1,7 +1,7 @@
 //! Fernsteuerbefehle der Gegenstelle („//“), wie in Packet-Terminals üblich:
 //! `//HELP`, `//INFO`, `//NEWS`, `//NAME`, `//RT` (Umlaufzeit), `//UPTIME`,
-//! `//ACTIVITY`, `//MHEARD`, `//TIME`, `//VERSION`, `//ECHO`, `//RING`,
-//! `//QUIT` (`//BYE`). `//COMP` hat einen eigenen Weg (`comp.rs`).
+//! `//ACTIVITY`, `//MHEARD`, `//CSTAT` (`//CS`), `//TIME`, `//VERSION`,
+//! `//ECHO`, `//RING`, `//QUIT` (`//BYE`). `//COMP` hat einen eigenen Weg (`comp.rs`).
 //!
 //! **Umlaufzeit (`//RT`, `//RTT`)** wie in Packet-Programmen üblich (z. B.
 //! FlexPacket): Der Empfänger antwortet mit `//E //RT <Kennung>`. Die
@@ -24,6 +24,8 @@
 
 use std::collections::BTreeMap;
 
+use hamterm_ax25::{Callsign, LinkState};
+
 use super::comp::parse_comp_line;
 use super::state::Engine;
 use super::{Event, PeerInfoOutcome, SessionId};
@@ -44,6 +46,8 @@ const MAX_NAME: usize = 40;
 const MAX_TOKEN: usize = 32;
 /// Einträge in der Antwort auf `//MHEARD`.
 pub const MHEARD_LINES: usize = 10;
+/// Höchstzahl der Verbindungen in der Antwort auf `//CSTAT`.
+const CSTAT_LINES: usize = 10;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RemoteCmd {
@@ -61,6 +65,8 @@ pub enum RemoteCmd {
     Activity,
     /// `//MHEARD`: zuletzt gehörte Stationen.
     Heard,
+    /// `//CSTAT`, `//CS`: offene Verbindungen des angerufenen Rufzeichens.
+    Connections,
     Time,
     Version,
     Echo(String),
@@ -104,6 +110,7 @@ pub fn parse_remote(line: &str) -> Option<RemoteCmd> {
         "UPTIME" | "UP" => RemoteCmd::Uptime,
         "ACTIVITY" | "ACT" => RemoteCmd::Activity,
         "MHEARD" | "MH" => RemoteCmd::Heard,
+        "CSTAT" | "CS" => RemoteCmd::Connections,
         "TIME" | "DATE" => RemoteCmd::Time,
         "VERSION" | "VER" | "V" => RemoteCmd::Version,
         "RING" => RemoteCmd::Ring,
@@ -328,6 +335,7 @@ impl Engine {
                     "//UPTIME",
                     "//ACTIVITY",
                     "//MHEARD",
+                    "//CSTAT",
                     "//TIME",
                     "//VERSION",
                     "//ECHO <text>",
@@ -386,6 +394,7 @@ impl Engine {
                 ),
             }),
             RemoteCmd::Heard => Reply::Text(self.heard_text(&mycall, now, de)),
+            RemoteCmd::Connections => Reply::Text(self.connections_text(id, now, de)),
             RemoteCmd::Time => {
                 let l = chrono::Local::now();
                 let u = chrono::Utc::now();
@@ -513,18 +522,7 @@ impl Engine {
             list.len().min(MHEARD_LINES)
         );
         for (call, h) in list.into_iter().take(MHEARD_LINES) {
-            let port = self
-                .ports
-                .get(&h.port)
-                .map(|p| p.cfg.name.clone())
-                .or_else(|| {
-                    self.settings
-                        .ports
-                        .iter()
-                        .find(|p| p.id == h.port)
-                        .map(|p| p.name.clone())
-                })
-                .unwrap_or_default();
+            let port = self.port_name(h.port);
             let ago = format_duration(now.saturating_sub(h.last_ms));
             let ago = if de {
                 format!("vor {ago}")
@@ -532,6 +530,73 @@ impl Engine {
                 format!("{ago} ago")
             };
             out.push_str(&format!("{call:<10} {ago:<16} {port}\n"));
+        }
+        out
+    }
+
+    /// Name eines Ports, auch wenn er gerade nicht läuft.
+    fn port_name(&self, id: hamterm_transport::PortId) -> String {
+        self.ports
+            .get(&id)
+            .map(|p| p.cfg.name.clone())
+            .or_else(|| {
+                self.settings
+                    .ports
+                    .iter()
+                    .find(|p| p.id == id)
+                    .map(|p| p.name.clone())
+            })
+            .unwrap_or_default()
+    }
+
+    /// Antwort auf `//CSTAT`: stehende Verbindungen des Rufzeichens (jede
+    /// SSID), mit dem die Gegenstelle verbunden ist. Andere eigene Rufzeichen
+    /// und Sitzungen einer Automatik (Mail) bleiben außen vor.
+    fn connections_text(&self, id: SessionId, now: u64, de: bool) -> String {
+        let Some(own) = self.sessions.get(&id).map(|s| s.link.local().clone()) else {
+            return String::new();
+        };
+        let list: Vec<_> = self
+            .sessions
+            .iter()
+            .filter(|(_, s)| {
+                matches!(
+                    s.link.state(),
+                    LinkState::Connected | LinkState::TimerRecovery
+                ) && !s.automation
+                    && s.link.local().call == own.call
+            })
+            .collect();
+        let mut out = format!(
+            "{} {own}: {}\n",
+            tr(de, "Verbindungen bei", "Connections at"),
+            list.len()
+        );
+        for (sid, s) in list.iter().take(CSTAT_LINES) {
+            let call = self.target(**sid).unwrap_or_default();
+            // Weg: Digipeater, dann die Knoten bis vor das Ziel.
+            let mut way: Vec<String> = s.link.via().iter().map(Callsign::to_string).collect();
+            if let Some((_, nodes)) = s.hops.hops().split_last() {
+                way.push(s.link.remote().to_string());
+                way.extend(nodes.iter().cloned());
+            }
+            out.push_str(&format!(
+                "{call:<10} {}, {} {}",
+                self.port_name(s.port),
+                tr(de, "seit", "for"),
+                format_duration(now.saturating_sub(s.opened_ms))
+            ));
+            if !way.is_empty() {
+                out.push_str(&format!(", {} {}", tr(de, "über", "via"), way.join(" ")));
+            }
+            out.push('\n');
+        }
+        if list.len() > CSTAT_LINES {
+            out.push_str(&format!(
+                "… {} {}\n",
+                list.len() - CSTAT_LINES,
+                tr(de, "weitere", "more")
+            ));
         }
         out
     }
@@ -619,6 +684,8 @@ mod tests {
         assert_eq!(parse_remote("//ACTIVITY"), Some(RemoteCmd::Activity));
         assert_eq!(parse_remote("//MHeard"), Some(RemoteCmd::Heard));
         assert_eq!(parse_remote("//mh"), Some(RemoteCmd::Heard));
+        assert_eq!(parse_remote("//cs"), Some(RemoteCmd::Connections));
+        assert_eq!(parse_remote("//CSTAT"), Some(RemoteCmd::Connections));
         // Befehlsliste eines anderen Programms ist kein Befehl (sonst Antwortflut).
         assert_eq!(
             parse_remote("//HELP  //INFO  //NEWS  //NAME <name>  //RT"),

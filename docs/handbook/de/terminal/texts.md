@@ -66,6 +66,7 @@ Beginnt eine Zeile der Gegenstelle mit `//`, antwortet hamterm selbst:
 | `//UPTIME` | `//UP` | wie lange hamterm und die Verbindung schon laufen |
 | `//ACTIVITY` | `//ACT` | wann du zuletzt etwas eingegeben hast |
 | `//MHEARD` | `//MH` | die zehn zuletzt gehörten Stationen |
+| `//CSTAT` | `//CS` | wer gerade mit deinem Rufzeichen verbunden ist, mit Port, Dauer und Weg |
 | `//TIME` | `//DATE` | Datum und Uhrzeit bei dir |
 | `//VERSION` | `//VER`, `//V` | Version von hamterm |
 | `//ECHO Text` | `//E` | schickt den Text unverändert zurück; mit `//E //MH` löst die Gegenstelle so `//MH` bei sich selbst aus |

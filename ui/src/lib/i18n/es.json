@@ -263,7 +263,7 @@
   "st_auto": "Usar otro SSID automáticamente si hace falta",
   "st_auto_sub": "Solo cuando ya existe una conexión con la misma estación, p. ej. una segunda conexión al buzón.",
   "st_remote": "Responder a comandos remotos (//)",
-  "st_remote_sub": "La otra estación puede enviar //HELP, //INFO, //NEWS, //NAME, //RT (medir el tiempo de ida y vuelta), //UPTIME, //ACTIVITY (última entrada), //MHEARD (estaciones oídas), //TIME, //VERSION, //ECHO, //RING y //QUIT. No para buzones y digis de los contactos.",
+  "st_remote_sub": "La otra estación puede enviar //HELP, //INFO, //NEWS, //NAME, //RT (medir el tiempo de ida y vuelta), //UPTIME, //ACTIVITY (última entrada), //MHEARD (estaciones oídas), //CSTAT (conexiones abiertas), //TIME, //VERSION, //ECHO, //RING y //QUIT. No para buzones y digis de los contactos.",
   "st_sid": "Enviar identificación hamterm",
   "st_sid_sub": "En las conexiones entrantes la primera línea es la identificación {sid}, seguida del saludo. Dos estaciones hamterm se reconocen así, lo que activa funciones ampliadas durante la conexión. Nombre, QTH, locator, correo electrónico, sitio web y nota se envían a cualquier estación hamterm que los pida; deja vacío lo que no deba transmitirse. Actualmente siempre activado.",
   "st_save": "Guardar",

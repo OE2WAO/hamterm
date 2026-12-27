@@ -2738,3 +2738,66 @@ async fn remote_info_answers_with_called_calls_values() {
     let info = recv_i_containing(&peer, "Info OE2XKL").await;
     assert!(info.contains("Info OE2XKL Klub"), "{info:?}");
 }
+
+/// Zeile von `src` an `dest` als I-Frame; bestätigt die Kennzeile der Engine.
+fn line_to(dest: &str, src: &str, ns: u8, text: &str) -> Frame {
+    let mut f = from(
+        src,
+        Control::I {
+            ns,
+            nr: 1,
+            p: false,
+        },
+        text.as_bytes(),
+    );
+    f.addr.dest = cs(dest);
+    f.pid = Some(0xF0);
+    f
+}
+
+#[tokio::test]
+async fn remote_cs_lists_only_connections_of_called_call() {
+    let peer = Peer::bind(27779, 27778).await;
+    let mut s = two_call_settings(27778, 27779);
+    s.ui.lang = "de".into();
+    let port = s.ports[0].name.clone();
+    let mut b = Eng::start(s);
+    b.wait_up().await;
+    peer.send(&sabm_to("OE2WAO", "DL1ABC")).await;
+    b.wait_opened().await;
+    let mut via = sabm_to("OE2WAO-3", "DL2ABC");
+    via.addr.digis = vec![Digi {
+        call: cs("OE2XZR-10"),
+        repeated: true,
+    }];
+    peer.send(&via).await;
+    let (second, _, _) = b.wait_opened().await;
+    peer.send(&sabm_to("OE2XKL", "DL3ABC")).await;
+    b.wait_opened().await;
+    peer.send(&line_to("OE2WAO", "DL1ABC", 0, "//CS\r")).await;
+    let t = recv_i_containing(&peer, "Verbindungen bei").await;
+    let l: Vec<&str> = t.trim_end().split('\r').collect();
+    assert_eq!(l.len(), 3, "{t:?}");
+    assert_eq!(l[0], "Verbindungen bei OE2WAO: 2");
+    assert!(
+        l[1].starts_with(&format!("DL1ABC     {port}, seit ")),
+        "{t:?}"
+    );
+    // Das „ü“ kommt im Zeichensatz des Ports, hier also nicht als UTF-8.
+    assert!(!l[1].contains("ber "), "{t:?}");
+    assert!(
+        l[2].starts_with(&format!("DL2ABC     {port}, seit ")),
+        "{t:?}"
+    );
+    assert!(l[2].ends_with("ber OE2XZR-10"), "{t:?}");
+    // Automatische Abrufe (Mail über Funk) erscheinen nicht.
+    let reply = b.cmd(Command::RawTap {
+        session: second,
+        on: true,
+    });
+    assert_eq!(reply, CommandReply::None);
+    peer.send(&line_to("OE2WAO", "DL1ABC", 1, "//cstat\r"))
+        .await;
+    let t = recv_i_containing(&peer, "OE2WAO: 1").await;
+    assert!(!t.contains("DL2ABC"), "{t:?}");
+}

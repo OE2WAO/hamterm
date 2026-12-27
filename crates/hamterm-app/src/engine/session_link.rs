@@ -59,6 +59,14 @@ impl SessionLink {
         }
     }
 
+    /// Digipeater (beim Modem keine).
+    pub(super) fn via(&self) -> &[Callsign] {
+        match self {
+            SessionLink::Ax25(l) => l.via(),
+            SessionLink::Modem(_) => &[],
+        }
+    }
+
     pub(super) fn connect(&mut self, now_ms: u64) -> Vec<LinkOutput> {
         match self {
             SessionLink::Ax25(l) => l.connect(now_ms),

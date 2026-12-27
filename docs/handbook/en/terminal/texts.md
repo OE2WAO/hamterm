@@ -66,6 +66,7 @@ If a line from the other station starts with `//`, hamterm answers by itself:
 | `//UPTIME` | `//UP` | how long hamterm and the connection have been running |
 | `//ACTIVITY` | `//ACT` | when you last typed something |
 | `//MHEARD` | `//MH` | the ten stations heard most recently |
+| `//CSTAT` | `//CS` | who is connected to your callsign right now, with port, duration and path |
 | `//TIME` | `//DATE` | date and time at your end |
 | `//VERSION` | `//VER`, `//V` | version of hamterm |
 | `//ECHO text` | `//E` | sends the text back unchanged; with `//E //MH` the other station triggers `//MH` at its own end |

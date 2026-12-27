@@ -263,7 +263,7 @@
   "st_auto": "Bei Bedarf automatisch andere SSID",
   "st_auto_sub": "Nur wenn zur selben Gegenstelle schon eine Verbindung besteht, z. B. zweiter Connect zur Mailbox.",
   "st_remote": "Fernsteuerbefehle (//) beantworten",
-  "st_remote_sub": "Die Gegenstelle kann //HELP, //INFO, //NEWS, //NAME, //RT (Umlaufzeit messen), //UPTIME, //ACTIVITY (letzte Eingabe), //MHEARD (gehörte Stationen), //TIME, //VERSION, //ECHO, //RING und //QUIT senden. Nicht bei Mailboxen und Digis aus den Kontakten.",
+  "st_remote_sub": "Die Gegenstelle kann //HELP, //INFO, //NEWS, //NAME, //RT (Umlaufzeit messen), //UPTIME, //ACTIVITY (letzte Eingabe), //MHEARD (gehörte Stationen), //CSTAT (offene Verbindungen), //TIME, //VERSION, //ECHO, //RING und //QUIT senden. Nicht bei Mailboxen und Digis aus den Kontakten.",
   "st_sid": "hamterm-Kennung senden",
   "st_sid_sub": "Bei eingehenden Verbindungen steht in der ersten Zeile die Kennzeile {sid}, darunter die Begrüßung. Über diese Kennung erkennen sich zwei hamterm-Stationen gegenseitig; während der Verbindung stehen dann erweiterte Funktionen zur Verfügung. Name, QTH, Locator, E-Mail, Webseite und Bemerkung werden jeder hamterm-Gegenstelle auf Anfrage geschickt; was nicht weitergegeben werden soll, leer lassen. Derzeit immer eingeschaltet.",
   "st_save": "Speichern",

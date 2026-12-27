@@ -263,7 +263,7 @@
   "st_auto": "Usare automaticamente un altro SSID se necessario",
   "st_auto_sub": "Solo se esiste già una connessione con la stessa stazione, ad es. una seconda connessione alla BBS.",
   "st_remote": "Rispondere ai comandi remoti (//)",
-  "st_remote_sub": "L’altra stazione può inviare //HELP, //INFO, //NEWS, //NAME, //RT (misura del tempo di andata e ritorno), //UPTIME, //ACTIVITY (ultimo ingresso), //MHEARD (stazioni ascoltate), //TIME, //VERSION, //ECHO, //RING e //QUIT. Non per BBS e digi nei contatti.",
+  "st_remote_sub": "L’altra stazione può inviare //HELP, //INFO, //NEWS, //NAME, //RT (misura del tempo di andata e ritorno), //UPTIME, //ACTIVITY (ultimo ingresso), //MHEARD (stazioni ascoltate), //CSTAT (connessioni aperte), //TIME, //VERSION, //ECHO, //RING e //QUIT. Non per BBS e digi nei contatti.",
   "st_sid": "Inviare l’identificazione hamterm",
   "st_sid_sub": "Nelle connessioni in arrivo la prima riga è l’identificazione {sid}, seguita dal saluto. Due stazioni hamterm si riconoscono così, abilitando funzioni estese durante la connessione. Nome, QTH, locatore, e-mail, sito web e nota vengono inviati a qualsiasi stazione hamterm che li richiede; lasciare vuoto ciò che non va comunicato. Attualmente sempre attivo.",
   "st_save": "Salva",

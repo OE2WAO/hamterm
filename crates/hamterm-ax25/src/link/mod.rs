@@ -364,6 +364,11 @@ impl Link {
         &self.remote
     }
 
+    /// Digipeater auf dem Weg zur Gegenstelle.
+    pub fn via(&self) -> &[Callsign] {
+        &self.via
+    }
+
     /// Baut die Verbindung auf (SABM). Wirkungslos außer im Zustand `Disconnected`.
     pub fn connect(&mut self, now_ms: u64) -> Vec<LinkOutput> {
         let mut out = Vec::new();

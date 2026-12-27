@@ -10,6 +10,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Lizenz und Haftung:** „Über hamterm“ zeigt Urheber, Lizenz, Haftungsausschluss und Hinweise zu eigenen Aussendungen und Notruf; der vollständige GPL-Text lässt sich dort ohne Internet öffnen.
 - **Linux-Pakete:** Die .deb- und .rpm-Pakete enthalten jetzt den GPL-Text, die Copyright-Angabe und die Lizenzen der Bestandteile Dritter.
 - **APRS-Anfragen:** hamterm beantwortet die üblichen Anfragen anderer Stationen selbsttätig (`?APRSP`, `?APRSS`, `?APRST`, `?PING?`, `?APRSD`, `?APRSH`, `?APRSM`, `?APRSO`, `?APRS?`), auf demselben Weg, auf dem sie ankommen. Abschalten unter OPTIONEN → APRS → „Anfragen beantworten“.
+- **Fernsteuerbefehl //CSTAT (//CS):** Die Gegenstelle bekommt eine Liste der offenen Verbindungen des Rufzeichens, mit dem sie verbunden ist, mit Port, Dauer und Weg. Automatische Mailabrufe und andere eigene Rufzeichen erscheinen nicht.
 
 ### Geändert
 - **Fernsteuerbefehl //ECHO (//E):** Der Text kommt jetzt unverändert am Zeilenanfang zurück statt mit „Echo:“ davor. So löst man einen Befehl bei sich selbst aus: `//e //mh` schickt `//mh` zurück.
