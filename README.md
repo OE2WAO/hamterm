@@ -58,6 +58,8 @@ No runtime has to be installed separately.
 
 **Interface:** light/dark, adjustable colours and font sizes, English, German, Italian, Spanish, French; further languages via translation files
 
+**Handbook:** [oe2wao.github.io/hamterm](https://oe2wao.github.io/hamterm/en/) – installation, ports, terminal, mail, APRS and more, in English and German.
+
 Changes per version: [CHANGELOG.md](CHANGELOG.md) (German). Known limitations: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
 ## Feedback and contributing
@@ -146,6 +148,8 @@ Eine Laufzeit muss nicht nachinstalliert werden.
 **Zwischen hamterm-Stationen:** Erkennung der Gegenstelle, gepackter Chat, gepackte und fortsetzbare Dateien, Bilder, signierte Nachrichten; Notfall-Verschlüsselung (Inhaltsschutz) nach Rechtshinweis – für den Not- und Katastrophenfall, in dem Patienten- und andere personenbezogene Daten übermittelt werden müssen und der Datenschutz verlangen kann, dass Unbeteiligte sie nicht mitlesen. Das Verfahren ist offen beschrieben: [hamterm-protokoll](https://github.com/OE2WAO/hamterm-protokoll).
 
 **Oberfläche:** Hell/Dunkel, einstellbare Farben und Schriftgrößen, Deutsch, Englisch, Italienisch, Spanisch, Französisch; weitere Sprachen über Übersetzungsdateien
+
+**Handbuch:** [oe2wao.github.io/hamterm](https://oe2wao.github.io/hamterm/de/) – Installation, Ports, Terminal, Mail, APRS und mehr, auf Deutsch und Englisch.
 
 Was sich je Version geändert hat: [CHANGELOG.md](CHANGELOG.md). Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
