@@ -1,3 +1,5 @@
+<p align="center"><a href="https://oe2wao.github.io/hamterm/"><img src="docs/handbook/public/og-en.png" alt="hamterm – communication terminal for amateur radio" width="720"></a></p>
+
 # hamterm – communication terminal for amateur radio
 
 **English** · [Deutsch](#deutsch)
@@ -6,7 +8,7 @@ hamterm is a platform for reliable digital communication in amateur radio: messa
 
 **Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed); in addition, connections over an external ARDOP or VARA modem (ardopcf, VARA HF/FM). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
 
-> **Status:** under development, but usable. Current release: **0.9.6**. The user interface is available in English, German, Italian, Spanish and French.
+> **Status:** under development, but usable. Current release: **0.9.8**. The user interface is available in English, German, Italian, Spanish and French.
 
 ## Download
 
@@ -15,7 +17,9 @@ Installers are on the [Releases](../../releases) page:
 - **Windows** (64-bit): `hamterm_<version>_x64-setup.exe`
 - **Debian, Ubuntu, Mint** (64-bit): `hamterm_<version>_amd64.deb`
 - **Raspberry Pi OS 64-bit**: `hamterm_<version>_arm64.deb`
-- Not with every release: Raspberry Pi OS 32-bit (`_armhf.deb`, Pi 2 and newer), 32-bit PC with Debian 12 or newer (`_i386.deb`), Fedora (`.x86_64.rpm`)
+- **Raspberry Pi OS 32-bit** (Pi 2 and newer): `hamterm_<version>_armhf.deb`
+- **32-bit PC** with Debian 12 or newer: `hamterm_<version>_i386.deb`
+- **Fedora** (64-bit): `hamterm-<version>-1.x86_64.rpm`
 
 No runtime has to be installed separately.
 
@@ -93,7 +97,7 @@ hamterm ist eine Plattform für verlässliche digitale Kommunikation im Amateurf
 
 **Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC); außerdem Verbindungen über ein externes ARDOP- oder VARA-Modem (ardopcf, VARA HF/FM). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
 
-> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.9.6**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
+> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.9.8**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
 
 ## Download
 
@@ -102,7 +106,9 @@ Installationsdateien gibt es unter [Releases](../../releases):
 - **Windows** (64-bit): `hamterm_<version>_x64-setup.exe`
 - **Debian, Ubuntu, Mint** (64-bit): `hamterm_<version>_amd64.deb`
 - **Raspberry Pi OS 64-bit**: `hamterm_<version>_arm64.deb`
-- Nicht bei jedem Release: Raspberry Pi OS 32-bit (`_armhf.deb`, Pi 2 und neuer), 32-bit-PC ab Debian 12 (`_i386.deb`), Fedora (`.x86_64.rpm`)
+- **Raspberry Pi OS 32-bit** (Pi 2 und neuer): `hamterm_<version>_armhf.deb`
+- **32-bit-PC** ab Debian 12: `hamterm_<version>_i386.deb`
+- **Fedora** (64-bit): `hamterm-<version>-1.x86_64.rpm`
 
 Eine Laufzeit muss nicht nachinstalliert werden.
 

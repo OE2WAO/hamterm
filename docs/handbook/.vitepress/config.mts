@@ -104,6 +104,8 @@ function sidebar(lang: Lang) {
 }
 
 const REPO = "https://github.com/OE2WAO/hamterm";
+/** Öffentliche Adresse des Handbuchs (für absolute Bildadressen). */
+const SITE = "https://oe2wao.github.io/hamterm/";
 
 function theme(lang: Lang) {
   const de = lang === "de";
@@ -132,6 +134,22 @@ export default defineConfig({
   // Schriften aus der Oberfläche liegen außerhalb des Handbuchs.
   vite: { server: { fs: { allow: ["../.."] } } },
   head: [["link", { rel: "icon", type: "image/png", href: "/hamterm/icon.png" }]],
+  // Vorschaubild für geteilte Links (Messenger, Foren), je Sprache.
+  transformHead({ pageData }) {
+    const de = pageData.relativePath.startsWith("de/");
+    const alt = de
+      ? "hamterm-Logo mit dem Text: Kommunikationsterminal für den Amateurfunk"
+      : "hamterm logo with the text: Communication terminal for amateur radio";
+    return [
+      ["meta", { property: "og:type", content: "website" }],
+      ["meta", { property: "og:title", content: pageData.title ? `${pageData.title} | hamterm` : "hamterm" }],
+      ["meta", { property: "og:image", content: `${SITE}og-${de ? "de" : "en"}.png` }],
+      ["meta", { property: "og:image:width", content: "1200" }],
+      ["meta", { property: "og:image:height", content: "630" }],
+      ["meta", { property: "og:image:alt", content: alt }],
+      ["meta", { name: "twitter:card", content: "summary_large_image" }],
+    ];
+  },
   markdown: { config: labelsPlugin },
   locales: {
     de: {
