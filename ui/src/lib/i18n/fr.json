@@ -164,6 +164,7 @@
   "notice_incoming": "Connexion entrante de {remote}",
   "notice_remote_ring": "{call} sonne (//RING)",
   "info_path": "Chemin",
+  "info_software_hint": "Logiciel de la station d’après son message d’accueil : {software}",
   "info_node": "Par le nœud",
   "info_port": "Port",
   "info_since": "Connecté depuis",

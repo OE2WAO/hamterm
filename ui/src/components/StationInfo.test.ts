@@ -485,6 +485,21 @@ describe("hamterm-Modus: Abzeichen und Abschnitt Verbindung", () => {
     unmount(app);
   });
 
+  it("Software aus der Begrüßung: neutrales Abzeichen, weicht der hamterm-Kennung", async () => {
+    oeffne();
+    applyEvent({ type: "SessionData", id: 1, text: "OpenBCM V1.13-39-g3c61-langer-zusatz (Linux)\n" } as never);
+    const { target, app } = einhaengen(InfoPanel as never, { session: get(sessions)[0] });
+    await warten();
+    const chip = () => target.querySelector('[data-testid="chip-software"]');
+    expect(chip()?.textContent).toBe("OpenBCM V1.13-39-g3c61-lang…");
+    expect(chip()?.className).toBe("chip");
+    expect(chip()?.getAttribute("title")).toContain("OpenBCM V1.13-39-g3c61-langer-zusatz");
+    applyEvent({ type: "PeerDetected", id: 1, call: "OE5DXL", version: "0.5.0-H" });
+    await warten();
+    expect(chip()).toBeNull();
+    unmount(app);
+  });
+
   it("erkannte hamterm-Gegenstelle: Abzeichen in Akzentfarbe", async () => {
     oeffne();
     applyEvent({ type: "PeerDetected", id: 1, call: "OE5DXL", version: "0.5.0-H" });

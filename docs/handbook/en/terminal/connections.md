@@ -68,8 +68,8 @@ Even so, log off from a mailbox with its own command, for example `B` or `Q`. So
 
 The tab stays open afterwards so that you can read the history:
 
-- **[[term_reconnect]]** connects by the same route.
-- **[[term_reconnect_other]]** opens the dialog with the previous details.
+- **[[term_reconnect]]** connects by the same route, including nodes you connected to by hand. hamterm then enters the commands at the nodes itself.
+- **[[term_reconnect_other]]** opens the dialog with the target, route and port of the last connection.
 - Another click on **×** closes the tab.
 
 ## Alerts while hamterm is in the background

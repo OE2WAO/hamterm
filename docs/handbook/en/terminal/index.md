@@ -10,7 +10,7 @@ In the **[[nav_terminal]]** you talk to other stations, mailboxes and nodes. Eve
 | **Bar** below | Route to the other station, **[[term_disconnect]]**, search, style and info column |
 | **History** in the middle | What the other station sends and what you have sent |
 | **Input field** at the bottom | This is where you type. It always has the focus, so you can simply start writing. |
-| **Info column** on the right | Details about the other station and the quality of the connection |
+| **Info column** on the right | Details about the other station and the quality of the connection. If the station names its software when you connect, it appears at the top as a grey badge. |
 
 ## Writing and sending
 

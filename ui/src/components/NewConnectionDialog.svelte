@@ -40,6 +40,9 @@
   let sucheNr = 0;
   /** Gerade aus den Vorschlägen gewähltes Rufzeichen: dafür keine neue Suche. */
   let gewaehlt = "";
+  /** Gewählt ohne Angabe eines Ports (zuletzt angerufen, Schnellauswahl): Kontakt nachschlagen. */
+  let nachschlagen = false;
+  let auswahlNr = $state(0);
   let letzteOffen = false;
   let zaehler = 0;
 
@@ -142,7 +145,9 @@
     const q = remoteNorm;
     const offen = $dialog.open;
     const n = ++sucheNr;
-    if (!offen || q.length < 2 || q === gewaehlt) {
+    // Auch dieselbe Station noch einmal gewählt: neu nachschlagen.
+    void auswahlNr;
+    if (!offen || q.length < 2 || (q === gewaehlt && !nachschlagen)) {
       stationen = [];
       return;
     }
@@ -173,11 +178,20 @@
     markiert = -1;
   });
 
-  function waehlen(s: CallSuggestion): void {
-    gewaehlt = s.call;
-    remote = s.call;
-    if (s.port !== null) portWahl = s.port;
+  /** Andere Gegenstelle gewählt: Pfad und Port kommen aus deren Kontakt, nicht mehr von der vorigen. */
+  function uebernehmen(call: string, port: number | null): void {
+    gewaehlt = call.toUpperCase();
+    remote = call;
+    portWahl = port;
+    nachschlagen = port === null;
+    auswahlNr++;
+    pfadFest = false;
+    pfad = pfade[gewaehlt] ?? "";
     listeOffen = false;
+  }
+
+  function waehlen(s: CallSuggestion): void {
+    uebernehmen(s.call, s.port);
     document.getElementById("nc-call")?.focus({ preventScroll: true });
   }
 
@@ -276,11 +290,7 @@
           {#each zuletzt as r (r)}
             <button
               type="button"
-              onclick={() => {
-                gewaehlt = r;
-                remote = r;
-                listeOffen = false;
-              }}>{r}</button
+              onclick={() => uebernehmen(r, null)}>{r}</button
             >
           {/each}
         </div>

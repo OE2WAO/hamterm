@@ -22,6 +22,7 @@ import type {
 import { aprsNetRelogin, aprsNetStatus, disconnect, ensurePathContacts, fetchPeerInfo, getSettings, saveSettings, saveStation, stationInfo } from "./api";
 import type { AprsNetStatus, EncryptionInfo, HamtermInfo, HamtermNote, PathInfo, PeerInfoOutcome, SecurityInfo } from "./api";
 import { t } from "./i18n";
+import { SoftwareScan } from "./stationSoftware";
 import { applyTraceEvent } from "./trace";
 import { beacon } from "./beacon";
 import { applyMessage, applyStations, aprsBeacon, aprsOwnCall, loadAprs, loadAprsMessages, removeConversation } from "./aprs";
@@ -51,6 +52,8 @@ export interface Session {
   hops: string[];
   /** Version der erkannten hamterm-Gegenstelle, sonst `null`. */
   peer: string | null;
+  /** Software der aktuellen Station aus ihrer Begrüßung, z. B. „OpenBCM V1.13“. */
+  software?: string | null;
   /** Stationsdaten-Anfrage läuft (Knopf gesperrt). */
   peerBusy: boolean;
   /** Stand des hamterm-Modus (`null`: noch nie gemeldet). */
@@ -74,8 +77,18 @@ export function viaPath(via: string[]): string {
   return via.map((v) => `V ${v}`).join(", ");
 }
 
-/** Ziel und Pfad für „Neu verbinden“: bei Pfad-Verbindungen das Ziel am Ende, sonst Gegenstelle und Digipeater. */
+/**
+ * Ziel und Pfad für „Neu verbinden“: der Weg, wie er zuletzt im Kopf des Tabs stand, samt von Hand
+ * weiterverbundener Knoten. Ohne diese bei Pfad-Verbindungen das Ziel des Pfads, sonst Gegenstelle und Digipeater.
+ */
 export function reconnectTarget(s: Session): { remote: string; path: string } {
+  if (!s.incoming && s.hops.length) {
+    const letzte = s.hops[s.hops.length - 1];
+    if (!s.path) return { remote: letzte, path: sessionPath(s) };
+    // Hinter dem Ziel des Pfads weiterverbunden. Ein `!BEFEHL` muss am Ende stehen und lässt sich nicht verlängern.
+    const i = s.hops.findIndex((h) => gleichesRufzeichen(h, s.path!.target));
+    if (i >= 0 && i < s.hops.length - 1 && !s.path.path.includes("!")) return { remote: letzte, path: sessionPath(s) };
+  }
   return s.path ? { remote: s.path.target, path: s.path.path } : { remote: s.remote, path: viaPath(s.via) };
 }
 
@@ -682,7 +695,20 @@ export function selectSession(id: SessionId): void {
   if (keyDecisionPending(get(sessions).find((s) => s.id === id)?.hamterm?.security)) requestKeyDialog(id);
 }
 
+/** Suche nach der Software-Kennung je Sitzung. */
+const softwareScans = new Map<SessionId, SoftwareScan>();
+function scanSoftware(id: SessionId, f: (s: SoftwareScan) => void): void {
+  const sitzung = get(sessions).find((s) => s.id === id);
+  if (!sitzung) return;
+  let scan = softwareScans.get(id);
+  if (!scan) softwareScans.set(id, (scan = new SoftwareScan()));
+  f(scan);
+  const software = scan.found;
+  if ((sitzung.software ?? null) !== software) mapSession(id, (s) => ({ ...s, software }));
+}
+
 function dropSession(id: SessionId): void {
+  softwareScans.delete(id);
   const ohne = <T>(m: Record<number, T>): Record<number, T> => {
     const { [id]: _w, ...rest } = m;
     return rest;
@@ -937,6 +963,7 @@ export function resetTerminal(): void {
   notice.set(null);
   pendingActive = null;
   pendingPlace.clear();
+  softwareScans.clear();
 }
 
 // ---- hamterm-Gegenstelle ----
@@ -1332,10 +1359,12 @@ export function applyEvent(e: EngineEvent): void {
       if ((get(activeSession) !== id || get(view) !== "terminal") && !get(mailSessions).has(id))
         unread.update((u) => ({ ...u, [id]: (u[id] ?? 0) + 1 }));
       readingData(id, e.text);
+      scanSoftware(id, (s) => s.push(e.text));
       break;
     }
     case "SessionHops":
       mapSession(e.id, (s) => ({ ...s, hops: e.hops }));
+      scanSoftware(e.id, (s) => s.hop());
       break;
     case "Path":
       pathEvent(e.id, e.info);

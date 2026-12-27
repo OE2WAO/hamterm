@@ -10,7 +10,7 @@ Im **[[nav_terminal]]** sprichst du mit anderen Stationen, Mailboxen und Knoten.
 | **Leiste** darunter | Weg zur Gegenstelle, **[[term_disconnect]]**, Suche, Stil und Info-Spalte |
 | **Verlauf** in der Mitte | Was die Gegenstelle sendet und was du gesendet hast |
 | **Eingabefeld** unten | Hier tippst du. Es hat immer den Fokus, du kannst also einfach losschreiben. |
-| **Info-Spalte** rechts | Angaben zur Gegenstelle und zur Güte der Verbindung |
+| **Info-Spalte** rechts | Angaben zur Gegenstelle und zur Güte der Verbindung. Nennt die Station beim Verbinden ihre Software, steht sie oben als graues Abzeichen. |
 
 ## Schreiben und senden
 

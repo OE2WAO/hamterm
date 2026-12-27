@@ -4,7 +4,14 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ## Noch nicht veröffentlicht
 
+### Neu
+- **Software der Station:** Nennt eine Station gleich nach dem Verbinden ihre Software (z. B. OpenBCM, BPQMail, FBB, (X)NET), steht sie samt Version als graues Abzeichen oben in der Info-Spalte.
+
+### Geändert
+- **Neu verbinden:** „Neu verbinden“ und „Port oder Pfad ändern …“ übernehmen jetzt den ganzen Weg aus dem Kopf des Tabs, auch die von Hand verbundenen Knoten.
+
 ### Behoben
+- **Neue Verbindung:** Gespeicherter Pfad und bevorzugter Port eines Kontakts stehen jetzt auch dann im Fenster, wenn die Station über „zuletzt“ oder die Schnellauswahl gewählt wird, und lassen sich vor dem Verbinden ändern.
 - **AutoBIN abbrechen:** „Abbrechen“ meldet der Gegenstelle jetzt in beiden Richtungen das Ende (`#ABORT#`, wie Paxon), und hamterm beachtet deren Abbruch; bisher lief die Übertragung weiter oder hamterm wartete bis zu 120 s. (Beitrag von udvlp)
 - **AutoBIN-Empfang:** Ein `#` im Dateinamen bleibt erhalten; aus „C#.pdf“ wurde bisher „.pdf“. (Beitrag von udvlp)
 - **DIDADIT-Empfang:** Fehlt unterwegs ein Block, fordert hamterm die fehlenden Teile nach, statt die Übertragung abzubrechen. (Beitrag von udvlp)

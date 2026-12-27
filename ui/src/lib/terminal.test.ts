@@ -18,6 +18,7 @@ import {
   notice,
   replaceSession,
   resetTerminal,
+  reconnectTarget,
   sessionPath,
   sessions,
   drafts,
@@ -178,6 +179,30 @@ describe("Terminal-Zustand aus Ereignissen", () => {
     // Danach von Hand weiter: der Knoten am Ende des Pfads kommt dazu.
     applyEvent({ type: "SessionHops", id: 4, hops: ["OE2XZR", "OE2XZR-8", "OE5XBL"] });
     expect(sessionPath(s(4))).toBe("OE2XGR, V DB0XYZ, OE2XZR, OE2XZR-8");
+  });
+
+  it("Neu verbinden nimmt von Hand verbundene Knoten mit", () => {
+    const an = (id: number, remote: string, via: string[], incoming = false) =>
+      applyEvent({ type: "SessionOpened", id, local: "OE2WAO-1", remote, port: 1, via, incoming, ssid_auto: false, port_name: "" });
+    const ziel = (id: number) => reconnectTarget(get(sessions).find((x) => x.id === id)!);
+    an(1, "OE2XGR", ["DB0ABC"]);
+    expect(ziel(1)).toEqual({ remote: "OE2XGR", path: "V DB0ABC" });
+    applyEvent({ type: "SessionHops", id: 1, hops: ["OE2XZR", "OE2XZR-8"] });
+    expect(ziel(1)).toEqual({ remote: "OE2XZR-8", path: "V DB0ABC, OE2XGR, OE2XZR" });
+    // Zurück beim Knoten: nur noch bis dorthin.
+    applyEvent({ type: "SessionHops", id: 1, hops: [] });
+    expect(ziel(1)).toEqual({ remote: "OE2XGR", path: "V DB0ABC" });
+    // Über einen Pfad, danach von Hand weiter.
+    const pfad = (id: number, path: string) => applyEvent({ type: "Path", id, info: { target: "OE2XZR-8", path, step: 2, total: 2, state: { kind: "Done" } } });
+    an(2, "OE2XGR", []);
+    pfad(2, "OE2XGR");
+    applyEvent({ type: "SessionHops", id: 2, hops: ["OE2XZR-8"] });
+    expect(ziel(2)).toEqual({ remote: "OE2XZR-8", path: "OE2XGR" });
+    applyEvent({ type: "SessionHops", id: 2, hops: ["OE2XZR-8", "OE5XBL"] });
+    expect(ziel(2)).toEqual({ remote: "OE5XBL", path: "OE2XGR, OE2XZR-8" });
+    // Hinter einem Befehl am Knoten lässt sich der Pfad nicht verlängern.
+    pfad(2, "OE2XGR, !BBS");
+    expect(ziel(2)).toEqual({ remote: "OE2XZR-8", path: "OE2XGR, !BBS" });
   });
 
   it("Verlauf und Ausgabeblöcke sind begrenzt", () => {

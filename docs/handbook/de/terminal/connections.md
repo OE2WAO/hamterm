@@ -68,8 +68,8 @@ Melde dich bei einer Mailbox trotzdem mit ihrem eigenen Befehl ab, zum Beispiel 
 
 Der Tab bleibt danach offen, damit du den Verlauf lesen kannst:
 
-- **[[term_reconnect]]** verbindet auf demselben Weg.
-- **[[term_reconnect_other]]** öffnet den Dialog mit den bisherigen Angaben.
+- **[[term_reconnect]]** verbindet auf demselben Weg, auch über Knoten, die du von Hand verbunden hast. hamterm gibt die Befehle an den Knoten dann selbst ein.
+- **[[term_reconnect_other]]** öffnet den Dialog mit Ziel, Weg und Port der letzten Verbindung.
 - Ein weiterer Klick auf **×** schließt den Tab.
 
 ## Hinweise, wenn hamterm im Hintergrund läuft

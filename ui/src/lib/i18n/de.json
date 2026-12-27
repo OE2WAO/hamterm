@@ -164,6 +164,7 @@
   "notice_incoming": "Eingehende Verbindung von {remote}",
   "notice_remote_ring": "{call} klingelt (//RING)",
   "info_path": "Pfad",
+  "info_software_hint": "Software der Station laut ihrer Begrüßung: {software}",
   "info_node": "Über Knoten",
   "info_port": "Port",
   "info_since": "Verbunden seit",

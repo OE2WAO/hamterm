@@ -10,6 +10,7 @@
   import { dateStyle, fmtDateTime, fmtTimeSec } from "../lib/datetime";
   import { KIND_ICON, kindClass } from "../lib/stationKind";
   import { infoFor } from "../lib/stationCache";
+  import { clipSoftware } from "../lib/stationSoftware";
 
   let { session }: { session: Session } = $props();
 
@@ -179,7 +180,8 @@
     {#if sta}<span class="chip {kindClass(kind)}">{$t(`sv_kind_${kind}`)}</span>{/if}
     <span class="chip k-user">{session.incoming ? $t("dir_in") : $t("dir_out")}</span>
     <span class="chip">{portName}</span>
-    {#if live.peer}<span class="chip hm" data-testid="chip-hamterm">hamterm {live.peer}</span>{/if}
+    {#if live.peer}<span class="chip hm" data-testid="chip-hamterm">hamterm {live.peer}</span>
+    {:else if live.software}<span class="chip" data-testid="chip-software" title={fill($t("info_software_hint"), { software: live.software })}>{clipSoftware(live.software)}</span>{/if}
   </div>
   {#if info}
     <div class="sec">

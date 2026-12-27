@@ -295,6 +295,52 @@ describe("NewConnectionDialog", () => {
     unmount(app);
   });
 
+  it("Schnellauswahl und zuletzt angerufen: Pfad und bevorzugter Port des Kontakts stehen im Dialog", async () => {
+    settings.update((s) => ({
+      ...s!,
+      ports: [1, 2, 4].map((id) => ({ id, name: `P${id}`, kind: { type: "axudp", remote_host: "127.0.0.1", remote_port: 47100, local_port: 47101 } })),
+    }) as never);
+    vi.mocked(previewSsid).mockResolvedValue({ call: "OE2WAO-1", auto: false });
+    vi.mocked(queryLog).mockResolvedValue([eintrag("OE1XBB-8", 3)]);
+    const box = { ...sta("OE2XZR-8", "Box", 2), path: "OE2XGR" };
+    const zweite = { ...sta("OE1XBB-8", "Wien", 4), path: "V DB0ABC" };
+    vi.mocked(listStations).mockImplementation((q: string) => Promise.resolve([box, zweite].filter((x) => x.call === q) as never));
+    applyEvent({ type: "SessionOpened", id: 1, local: "OE2WAO-1", remote: "OE2XZR-8", port: 1, via: [], incoming: false, ssid_auto: false, port_name: "P1" });
+    // Vorbelegt wie aus „Port oder Pfad ändern“: Pfad und Port gehören zur vorigen Gegenstelle.
+    dialog.set({ open: true, remote: "DB0XYZ", port: 1, path: "V DB0Q" });
+    const target = document.createElement("div");
+    document.body.appendChild(target);
+    const app = mount(NewConnectionDialog, { target });
+    await warten();
+    const pfad = () => (target.querySelector("#nc-via") as HTMLInputElement).value;
+    const port = () => (target.querySelector("#nc-port") as HTMLSelectElement).value;
+    const feld = target.querySelector("#nc-call") as HTMLInputElement;
+    const schnell = target.querySelector(".quickpick button") as HTMLButtonElement;
+    expect([pfad(), port()]).toEqual(["V DB0Q", "1"]);
+    schnell.click();
+    await warten();
+    expect([feld.value, pfad(), port()]).toEqual(["OE2XZR-8", "OE2XGR", "2"]);
+    // Zuletzt angerufen (Liste ohne Eingabe).
+    tippen(feld, "");
+    await warten();
+    (target.querySelector(".suggest .opt") as HTMLElement).click();
+    await warten();
+    expect([feld.value, pfad(), port()]).toEqual(["OE1XBB-8", "V DB0ABC", "4"]);
+    // Dieselbe Station noch einmal, auch zweimal hintereinander.
+    schnell.click();
+    await warten();
+    schnell.click();
+    await warten();
+    expect([pfad(), port()]).toEqual(["OE2XGR", "2"]);
+    expect(target.querySelector(".suggest")).toBeNull();
+    // Vor dem Verbinden änderbar.
+    tippen(target.querySelector("#nc-via") as HTMLInputElement, "OE5XBL");
+    abschicken(target);
+    await warten();
+    expect(connect).toHaveBeenCalledWith(2, 1, "OE2XZR-8", "OE5XBL");
+    unmount(app);
+  });
+
   it("bleibt ohne Datenbank nutzbar", async () => {
     vi.mocked(previewSsid).mockResolvedValue({ call: "OE2WAO-1", auto: false });
     vi.mocked(listStations).mockRejectedValue("Datenbank nicht verfügbar: x");
