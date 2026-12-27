@@ -11,6 +11,10 @@ vi.mock("./lib/api", () => ({
   onWinlinkEvent: vi.fn(() => Promise.resolve(() => {})),
   onSettingsChanged: vi.fn(() => Promise.resolve(() => {})),
   mailStatus: vi.fn(() => new Promise(() => {})),
+  mailOverview: vi.fn(() => Promise.resolve([])),
+  requestAttention: vi.fn(() => Promise.resolve()),
+  setUnreadTitle: vi.fn(() => Promise.resolve()),
+  showNotification: vi.fn(() => Promise.resolve()),
 }));
 
 const leereEinstellungen = (call: string): Settings => ({
@@ -31,7 +35,7 @@ const leereEinstellungen = (call: string): Settings => ({
 });
 
 import App from "./App.svelte";
-import { getSettings, onEngineEvent, onMailEvent, onSettingsChanged, startupNotes, type MailStatus, type Settings } from "./lib/api";
+import { getSettings, onEngineEvent, onMailEvent, onSettingsChanged, onWinlinkEvent, requestAttention, showNotification, startupNotes, type MailStatus, type Settings, type WinlinkStatus } from "./lib/api";
 import { mailState } from "./lib/mail";
 import { setLang } from "./lib/i18n";
 import { notice, settings, settingsPanel, view } from "./lib/stores";
@@ -103,6 +107,43 @@ describe("App", () => {
     await tick();
     expect(get(mailState)?.counts.inbox_unread).toBe(2);
     expect(target.querySelector(".rail .badge")?.textContent).toBe("2");
+    unmount(app);
+  });
+
+  it("neue Winlink-Mail meldet sich bei inaktivem Fenster, je Abgleich einmal", async () => {
+    vi.mocked(requestAttention).mockClear();
+    vi.mocked(showNotification).mockClear();
+    const app = mount(App, { target: document.createElement("div") });
+    flushSync();
+    const s = leereEinstellungen("OE2WAO");
+    settings.set({ ...s, notify: { ...s.notify, toast: true } });
+    const cb = vi.mocked(onWinlinkEvent).mock.calls.at(-1)![0] as (s: WinlinkStatus) => void;
+    const stand = (finished_ms: number, received: number, running = false) =>
+      cb({
+        account: "winlink",
+        call: "OE2WAO",
+        running,
+        counts: { inbox_unread: received, outbox: 0, boards: [] },
+        last_report: { sent: 0, received, rejected: 0, error: null, tx_bytes: 0, rx_bytes: 0, finished_ms, duration_ms: 1 },
+      } as unknown as WinlinkStatus);
+    window.dispatchEvent(new Event("blur"));
+    stand(10, 0);
+    expect(showNotification).not.toHaveBeenCalled();
+    stand(20, 2);
+    expect(requestAttention).toHaveBeenCalledTimes(1);
+    expect(showNotification).toHaveBeenCalledExactlyOnceWith("Neue Mail", "2 neue persönliche Mail(s)");
+    // Nächster Abgleich läuft bzw. endet ohne neue Mail: keine weitere Meldung.
+    stand(20, 2, true);
+    stand(20, 2);
+    stand(30, 0);
+    expect(showNotification).toHaveBeenCalledTimes(1);
+    // Aktives Fenster: keine Meldung, und auch später nicht für diesen Abgleich.
+    window.dispatchEvent(new Event("focus"));
+    stand(40, 1);
+    window.dispatchEvent(new Event("blur"));
+    stand(40, 1);
+    expect(showNotification).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("focus"));
     unmount(app);
   });
 

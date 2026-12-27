@@ -711,7 +711,22 @@ export function newPersonalToNotify(seenFinished: number | null, s: MailStatus):
   return r.new_personal;
 }
 
+/** Wie `newPersonalToNotify` für das Winlink-Konto (dort gibt es nur persönliche Mails). */
+export function newWinlinkToNotify(seenFinished: number | null, s: WinlinkStatus): number {
+  const r = s.last_report;
+  if (s.running || !r) return 0;
+  if (seenFinished !== null && r.finished_ms <= seenFinished) return 0;
+  return r.received;
+}
+
 // ---- 7plus ----
+
+/**
+ * 7plus-Teil als Rohbytes gespeichert. Nur bei der PR-Box: Winlink-Mails im Postausgang und
+ * unter „Gesendet“ haben immer eine Rohfassung (die ganze Nachricht), das ist kein 7plus.
+ */
+export const isRaw7plus = (m: Pick<MailMessage, "has_raw" | "encrypted" | "account">): boolean =>
+  m.has_raw && !m.encrypted && m.account !== "winlink";
 
 /** Vorprüfung (nur zum Anzeigen von Stand und Knopf): Startzeile „ go_7+. “ im Text. */
 export function has7plusMarker(body: string | null): boolean {

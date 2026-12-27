@@ -543,6 +543,24 @@ describe("MAIL: Konto Winlink", () => {
     unmount(c);
   });
 
+  it.each(["sent", "outbox"] as const)("Winlink %s: Rohfassung ist kein 7plus (kein Etikett, kein Hinweis)", async (folder) => {
+    const m = mail({ id: 9, folder, has_raw: true, body: "Hallo", subject: "Ohne Anhang" });
+    vi.mocked(mailList).mockResolvedValue([m]);
+    vi.mocked(mailGet).mockResolvedValue(m);
+    const c = einhaengen();
+    await warten();
+    postfach("OE2WAO|winlink");
+    await warten();
+    klick(`[data-wl-folder="${folder}"]`);
+    await warten();
+    expect(q(".mitem")?.textContent).toContain("Ohne Anhang");
+    expect(q(".mitem .sp-tag")).toBeNull();
+    klick(".mitem");
+    await warten();
+    expect(q('[data-hint="raw"]')).toBeNull();
+    unmount(c);
+  });
+
   it("Winlink-Postausgang: im Leser, kein Bearbeiten, Löschen möglich, Fehler sichtbar", async () => {
     const m = mail({ folder: "outbox", from_addr: "OE2WAO", to_addr: "OE1ABC", body: "Text", error: "Empfänger unbekannt" });
     vi.mocked(mailList).mockResolvedValue([m]);

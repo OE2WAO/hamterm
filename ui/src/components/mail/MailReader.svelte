@@ -36,7 +36,7 @@
   import { formatBytes } from "../../lib/format";
   import { linkify } from "../../lib/linkify";
   import { findMatches, offsets, segments } from "../../lib/search";
-  import { activeMailCall, deleteConfirmKey, displayAddress, has7plusMarker, looksLikeCall, mailStates, parseAddress, sevenplusLabel, stateOf, tcpUsable } from "../../lib/mail";
+  import { activeMailCall, deleteConfirmKey, displayAddress, has7plusMarker, isRaw7plus, looksLikeCall, mailStates, parseAddress, sevenplusLabel, stateOf, tcpUsable } from "../../lib/mail";
   import { lastError, settings, transferRates, transfers } from "../../lib/stores";
   import { durationParts, isActive, percent } from "../../lib/transfer";
 
@@ -246,7 +246,7 @@
   let ist7plus = $derived(!verschluesselt && has7plusMarker(message.body));
   /** Nur empfangene Mails werden abgelegt/zusammengesetzt (nicht die eigenen im Postausgang). */
   let sammelbar = $derived(ist7plus && empfangen);
-  let roh = $derived(message.has_raw && !verschluesselt && message.folder === "outbox");
+  let roh = $derived(isRaw7plus(message) && !verschluesselt && message.folder === "outbox");
   let stand = $state<SevenPlusInfo | null>(null);
   type Ergebnis = { kind: "done"; path: string } | { kind: "partial"; have: number; parts: number } | { kind: "error"; message: string };
   let ergebnis = $state<Ergebnis | null>(null);

@@ -28,8 +28,9 @@
     type EngineEvent,
     type MailStatus,
     type UnlistenFn,
+    type WinlinkStatus,
   } from "./lib/api";
-  import { mailStates, newPersonalToNotify, refreshMailOverview, refreshMailOverviewFor, setMailState, setWinlinkState } from "./lib/mail";
+  import { mailStates, newPersonalToNotify, newWinlinkToNotify, refreshMailOverview, refreshMailOverviewFor, setMailState, setWinlinkState } from "./lib/mail";
   import { ownCallList } from "./lib/ownCalls";
   import { AKTIONEN, anlass, ersteZeile, Melder, ton, tonVorbereiten } from "./lib/notify";
   import { applyAppearance } from "./lib/appearance";
@@ -98,10 +99,25 @@
     }
     setMailState(s);
     refreshMailOverviewFor(s);
-    if (n > 0) {
-      const tr = get(t);
-      melder.melden(anlass.mail(), tr("notify_mail_title"), fill(tr("notify_mail_body"), { n: String(n) }), get(settings)?.notify);
-    }
+    neueMailMelden(anlass.mail(), n);
+  }
+
+  function neueMailMelden(schluessel: string, n: number): void {
+    if (n <= 0) return;
+    const tr = get(t);
+    melder.melden(schluessel, tr("notify_mail_title"), fill(tr("notify_mail_body"), { n: String(n) }), get(settings)?.notify);
+  }
+
+  // Winlink-Konto: eigener Stand je Rufzeichen, sonst wie bei der PR-Box.
+  const winlinkGesehen = new Map<string, number>();
+  function winlinkEreignis(s: WinlinkStatus): void {
+    const key = s.call.toUpperCase();
+    const gesehen = winlinkGesehen.get(key) ?? null;
+    const n = newWinlinkToNotify(gesehen, s);
+    if (s.last_report) winlinkGesehen.set(key, Math.max(gesehen ?? 0, s.last_report.finished_ms));
+    setWinlinkState(s);
+    if (!s.running) refreshMailOverview();
+    neueMailMelden(anlass.winlink(), n);
   }
 
   onMount(() => {
@@ -133,10 +149,7 @@
       .then((f) => (weg ? f() : (mailUn = f)))
       .catch(() => {});
     // Winlink-Stände (Ordnergruppe „Winlink“ in MAIL); Ungelesen-Summe der Übersicht nach jedem Lauf neu.
-    onWinlinkEvent((s) => {
-      setWinlinkState(s);
-      if (!s.running) refreshMailOverview();
-    })
+    onWinlinkEvent(winlinkEreignis)
       .then((f) => (weg ? f() : (winlinkUn = f)))
       .catch(() => {});
     onSettingsChanged((s) => loadSettings(s))

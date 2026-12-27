@@ -6,7 +6,7 @@
   import Icon from "../Icon.svelte";
   import { t, fill, lang } from "../../lib/i18n";
   import { dateStyle, fmtDate, fmtTime } from "../../lib/datetime";
-  import { addressCall, displayAddress, gapBefore, mailState, showsRecipient, tcpUsable } from "../../lib/mail";
+  import { addressCall, displayAddress, gapBefore, isRaw7plus, mailState, showsRecipient, tcpUsable } from "../../lib/mail";
   import { settings } from "../../lib/stores";
   import type { MailFolder, MailGap, MailMessage } from "../../lib/api";
 
@@ -81,7 +81,7 @@
       ></span>
       <span class="from" title={empfaenger ? undefined : displayAddress(m.from_addr)}>{empfaenger ? displayAddress(m.to_addr) : addressCall(m.from_addr)}</span>
       <span class="date">{datum(m.date_ms ?? (empfaenger ? m.created_ms : null))}</span>
-      <span class="subj">{#if m.encrypted}<span class="sp-tag enc-tag" data-tag="enc">{$t("mail_enc_tag")}</span>{:else if m.has_raw}<span class="sp-tag" title={$t("mail_7p_raw_hint")}>{$t("mail_7p_tag")}</span>{/if}{#if m.has_attachment}<span class="att-clip" data-tag="att" title={$t("mail_att_has")} role="img" aria-label={$t("mail_att_has")}><Icon name="clip" small /></span>{/if}{#if folder === "outbox" && m.has_attachment && m.fetch_pending}<span class="sp-tag" data-tag="radio-release" title={$t("mail_radio_send_released")}>{$t("mail_radio_tag")}</span>{:else if wartetAufTcp && m.has_attachment}<span class="sp-tag" data-tag="wait-tcp" title={$t("mail_wait_tcp_hint")}>{$t("mail_wait_tcp")}</span>{/if}{m.subject || $t("mail_no_subject")}</span>
+      <span class="subj">{#if m.encrypted}<span class="sp-tag enc-tag" data-tag="enc">{$t("mail_enc_tag")}</span>{:else if isRaw7plus(m)}<span class="sp-tag" title={$t("mail_7p_raw_hint")}>{$t("mail_7p_tag")}</span>{/if}{#if m.has_attachment}<span class="att-clip" data-tag="att" title={$t("mail_att_has")} role="img" aria-label={$t("mail_att_has")}><Icon name="clip" small /></span>{/if}{#if folder === "outbox" && m.has_attachment && m.fetch_pending}<span class="sp-tag" data-tag="radio-release" title={$t("mail_radio_send_released")}>{$t("mail_radio_tag")}</span>{:else if wartetAufTcp && m.has_attachment}<span class="sp-tag" data-tag="wait-tcp" title={$t("mail_wait_tcp_hint")}>{$t("mail_wait_tcp")}</span>{/if}{m.subject || $t("mail_no_subject")}</span>
     </button>
   {:else}
     {#if loaded && !gaps.length}<div class="empty">{$t("mail_empty_folder")}</div>{/if}

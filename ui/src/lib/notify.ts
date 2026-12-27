@@ -23,6 +23,7 @@ export const anlass = {
   daten: (id: number): string => `daten:${id}`,
   eingehend: (id: number): string => `eingehend:${id}`,
   mail: (): string => "mail",
+  winlink: (): string => "winlink",
   aprs: (peer: string): string => `aprs:${peer}`,
 };
 
