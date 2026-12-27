@@ -45,6 +45,28 @@ Auch nach einem Neustart macht hamterm mit offenen Nachrichten weiter.
 
 Die Wahl gilt für das einzelne Gespräch und bleibt gespeichert. An jeder gesendeten Nachricht steht, welchen Weg sie genommen hat.
 
+## Anfragen {#queries}
+
+Andere Stationen können deine Station mit kurzen Nachrichten abfragen. hamterm antwortet selbsttätig, solange **[[aps_queries]]** in den APRS-Optionen eingeschaltet ist und du senden darfst.
+
+| Anfrage | Antwort |
+|---|---|
+| `?APRSP` | deine Position |
+| `?APRSS` | dein Status: Programmversion und Kommentar |
+| `?APRST` oder `?PING?` | der Weg, auf dem die Anfrage ankam |
+| `?APRSD` | Stationen, die du in den letzten 30 Minuten direkt über Funk gehört hast |
+| `?APRSH OE0BBB-9` | ob und wann du diese Station gehört hast |
+| `?APRSM` | sendet noch offene Nachrichten an den Fragenden gleich noch einmal |
+| `?APRSO` | deine Objekte; hamterm sendet keine und antwortet „No objects“ |
+| `?APRS?` an alle | deine Position, nur über Funk und nach einigen Sekunden |
+
+- Die Antwort nimmt denselben Weg wie die Anfrage, also Funk oder NET.
+- Beantwortete Anfragen stehen nicht im Verlauf. Kann hamterm nicht antworten, siehst du die Anfrage als gewöhnliche Nachricht.
+- Dieselbe Anfrage einer Station wird höchstens einmal je Minute beantwortet, insgesamt gibt es höchstens zehn Antworten in zehn Minuten.
+- Hältst du die Bake mit **[[aprs_bc_pause]]** an, nennt hamterm auch auf Anfrage keine Position.
+
+Selbst fragen kannst du genauso: Schicke der Station zum Beispiel `?APRST` als Nachricht.
+
 ## Empfangen
 
 Nachrichten an dein Rufzeichen bestätigt hamterm von selbst, wenn es senden darf. Die Zahl am Menüpunkt **[[nav_aprs]]** zeigt ungelesene. Die Glocke rechts oben in der Karte schaltet Hinweise und Ton stumm.

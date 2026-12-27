@@ -31,6 +31,7 @@ use hamterm_transport::PortId;
 use super::aprs_beacon::AprsBeaconRun;
 use super::aprs_msg::AprsMsgState;
 use super::aprs_net::AprsNetRun;
+use super::aprs_query::AprsQueryRun;
 use super::state::{Engine, NO_PORT};
 use super::Event;
 use crate::aprs_settings::{AprsSettings, APRS_KEEP_HOURS};
@@ -73,6 +74,8 @@ pub(super) struct AprsState {
     pub(super) msgs: AprsMsgState,
     /// NET (APRS-IS): Client und Zustand.
     pub(super) net: AprsNetRun,
+    /// Antworten auf Anfragen: Bremse und geplante Antworten.
+    pub(super) queries: AprsQueryRun,
     /// Testuhr: Wanduhr beim ersten Gebrauch minus Engine-Zeit.
     #[cfg(test)]
     clock_base: std::sync::OnceLock<i64>,
@@ -584,6 +587,7 @@ impl Engine {
             self.aprs_beacon_deadline(),
             self.aprs_msgs_deadline(),
             self.aprs_net_deadline(),
+            self.aprs_queries_deadline(),
         ]
         .into_iter()
         .flatten()
@@ -594,6 +598,7 @@ impl Engine {
         self.aprs_beacon_tick(now);
         self.aprs_msgs_tick(now);
         self.aprs_net_tick(now);
+        self.aprs_queries_tick(now);
         if self.aprs.flush_at.is_some_and(|d| d <= now) {
             self.aprs_flush(now);
         }

@@ -146,7 +146,7 @@ function einstellungen(standardAn = true): Settings {
       net_servers: [],
       net_radius_km: 150,
       net_filter: "",
-      net_beacon: true,
+      net_beacon: true, answer_queries: true,
     },
     map: { maps: [karte("standard", standardAn), karte("topo", false)], active: "standard", cache_max_mb: 1024, refresh_days: 30 },
   };

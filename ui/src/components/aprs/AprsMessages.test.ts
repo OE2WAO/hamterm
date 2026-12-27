@@ -52,7 +52,7 @@ function einstellungen(txPorts: number[] = [1]): Settings {
     notify: { flash: true, toast: false, badge: false, sound: false },
     incoming: { accept: "all", focus_tab: false },
     texts: {},
-    aprs: { enabled: true, profile: 1, ssid: 9, lat: 47.8, lon: 13.04, symbol: "/>", comment: "", path: "WIDE2-1", interval_min: 30, rx_ports: [1], tx_ports: txPorts, keep_hours: 2, net_enabled: false, net_servers: [], net_radius_km: 150, net_filter: "", net_beacon: true, },
+    aprs: { enabled: true, profile: 1, ssid: 9, lat: 47.8, lon: 13.04, symbol: "/>", comment: "", path: "WIDE2-1", interval_min: 30, rx_ports: [1], tx_ports: txPorts, keep_hours: 2, net_enabled: false, net_servers: [], net_radius_km: 150, net_filter: "", net_beacon: true, answer_queries: true, },
     map: { maps: [], active: "standard", cache_max_mb: 1024, refresh_days: 30 },
   } as unknown as Settings;
 }

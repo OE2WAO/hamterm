@@ -1920,6 +1920,8 @@
   "aps_preview": "Vista previa",
   "aps_preview_none": "Sin posición no hay baliza",
   "aps_beacon_note": "La baliza arranca automáticamente (primera emisión tras una espera aleatoria de 10–60 s). «Pausa» en el pie de APRS la retiene hasta que se reanude o hasta que termine el programa.",
+  "aps_queries": "Responder consultas",
+  "aps_queries_sub": "Responde automáticamente a las consultas APRS de otras estaciones (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?APRS?). Solo si la emisión está configurada.",
   "aps_ports": "Puertos",
   "aps_col_port": "Puerto",
   "aps_col_kind": "Tipo",

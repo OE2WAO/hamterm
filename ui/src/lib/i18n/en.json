@@ -1920,6 +1920,8 @@
   "aps_preview": "Preview",
   "aps_preview_none": "No beacon without a position",
   "aps_beacon_note": "The beacon starts automatically (first transmission after a random wait of 10–60 s). “Pause” in the APRS footer holds it until resumed or until the program ends.",
+  "aps_queries": "Answer queries",
+  "aps_queries_sub": "Automatically answers APRS queries from other stations (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?APRS?). Only if sending is set up.",
   "aps_ports": "Ports",
   "aps_col_port": "Port",
   "aps_col_kind": "Type",

@@ -724,6 +724,8 @@ export interface AprsSettings {
   net_filter: string;
   /** Eigene Bake auch über NET senden. */
   net_beacon: boolean;
+  /** APRS-Anfragen (?APRSP usw.) selbsttätig beantworten. */
+  answer_queries: boolean;
 }
 
 export type NetServer = { addr: string; enabled: boolean };

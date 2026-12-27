@@ -324,6 +324,16 @@ describe("AprsPanel", () => {
     expect(gespeichert().aprs?.net_beacon).toBe(false);
   });
 
+  it("answering queries is on by default and can be switched off", async () => {
+    loadSettings(basis());
+    einhaengen();
+    await warten();
+    expect(q("#aprs-answer-queries").getAttribute("aria-checked") ?? String(q("#aprs-answer-queries").checked)).toBe("true");
+    q("#aprs-answer-queries").click();
+    await warten();
+    expect(gespeichert().aprs?.answer_queries).toBe(false);
+  });
+
   it("net radius outside 1-2000 or empty is not saved", async () => {
     loadSettings(basis());
     einhaengen();

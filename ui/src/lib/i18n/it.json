@@ -1920,6 +1920,8 @@
   "aps_preview": "Anteprima",
   "aps_preview_none": "Nessun beacon senza posizione",
   "aps_beacon_note": "Il beacon parte automaticamente (prima trasmissione dopo un'attesa casuale di 10–60 s). «Pausa» nella barra inferiore di APRS lo sospende fino alla ripresa o alla chiusura del programma.",
+  "aps_queries": "Rispondi alle richieste",
+  "aps_queries_sub": "Risponde automaticamente alle richieste APRS di altre stazioni (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?APRS?). Solo se la trasmissione è configurata.",
   "aps_ports": "Porte",
   "aps_col_port": "Porta",
   "aps_col_kind": "Tipo",

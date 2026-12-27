@@ -424,6 +424,7 @@
       </div>
     </div>
     <p class="mhint callout">{$t("aps_beacon_note")}</p>
+    <SwitchRow id="aprs-answer-queries" title={$t("aps_queries")} sub={$t("aps_queries_sub")} checked={aprs.answer_queries} onchange={(v) => void change((a) => ({ ...a, answer_queries: v }))} />
   </section>
 
   <section class="msec">

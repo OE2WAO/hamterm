@@ -836,6 +836,7 @@ export function aprsDefaults(): AprsSettings {
     net_radius_km: 150,
     net_filter: "",
     net_beacon: true,
+    answer_queries: true,
   };
 }
 

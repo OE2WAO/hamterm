@@ -10,6 +10,7 @@ pub mod mice;
 pub mod parse;
 pub mod passcode;
 pub mod position;
+pub mod query;
 pub mod stations;
 pub mod symbol;
 pub mod types;

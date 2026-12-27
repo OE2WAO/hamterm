@@ -45,6 +45,28 @@ hamterm also carries on with open messages after a restart.
 
 The choice applies to the individual conversation and is remembered. Every message you send shows which way it took.
 
+## Queries {#queries}
+
+Other stations can query yours with short messages. hamterm answers by itself as long as **[[aps_queries]]** is switched on in the APRS options and you are allowed to send.
+
+| Query | Answer |
+|---|---|
+| `?APRSP` | your position |
+| `?APRSS` | your status: program version and comment |
+| `?APRST` or `?PING?` | the path on which the query arrived |
+| `?APRSD` | stations you heard directly over radio in the last 30 minutes |
+| `?APRSH OE0BBB-9` | whether and when you heard this station |
+| `?APRSM` | sends messages still open for the asking station once more right away |
+| `?APRSO` | your objects; hamterm does not send any and answers “No objects” |
+| `?APRS?` to everyone | your position, over radio only and after a few seconds |
+
+- The answer takes the same way as the query, radio or NET.
+- Answered queries do not appear in the history. If hamterm cannot answer, you see the query as an ordinary message.
+- The same query from one station is answered at most once a minute, and there are at most ten answers in ten minutes overall.
+- If you hold the beacon with **[[aprs_bc_pause]]**, hamterm does not give your position on request either.
+
+You can ask in the same way: send the station `?APRST` as a message, for example.
+
 ## Receiving
 
 hamterm acknowledges messages to your callsign by itself if it is allowed to transmit. The number at the menu item **[[nav_aprs]]** shows unread ones. The bell at the top right of the map mutes notifications and sound.

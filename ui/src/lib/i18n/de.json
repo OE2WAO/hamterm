@@ -1920,6 +1920,8 @@
   "aps_preview": "Vorschau",
   "aps_preview_none": "Ohne Position keine Bake",
   "aps_beacon_note": "Die Bake startet automatisch (erste Aussendung nach 10–60 s Zufallswartezeit). „Pause“ in der Fußleiste von APRS hält sie bis zum Fortsetzen oder Programmende an.",
+  "aps_queries": "Anfragen beantworten",
+  "aps_queries_sub": "Antwortet selbsttätig auf APRS-Anfragen anderer Stationen (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?APRS?). Nur, wenn das Senden eingerichtet ist.",
   "aps_ports": "Ports",
   "aps_col_port": "Port",
   "aps_col_kind": "Art",

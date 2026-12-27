@@ -9,6 +9,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Software der Station:** Nennt eine Station gleich nach dem Verbinden ihre Software (z. B. OpenBCM, BPQMail, FBB, (X)NET), steht sie samt Version als graues Abzeichen oben in der Info-Spalte.
 - **Lizenz und Haftung:** „Über hamterm“ zeigt Urheber, Lizenz, Haftungsausschluss und Hinweise zu eigenen Aussendungen und Notruf; der vollständige GPL-Text lässt sich dort ohne Internet öffnen.
 - **Linux-Pakete:** Die .deb- und .rpm-Pakete enthalten jetzt den GPL-Text, die Copyright-Angabe und die Lizenzen der Bestandteile Dritter.
+- **APRS-Anfragen:** hamterm beantwortet die üblichen Anfragen anderer Stationen selbsttätig (`?APRSP`, `?APRSS`, `?APRST`, `?PING?`, `?APRSD`, `?APRSH`, `?APRSM`, `?APRSO`, `?APRS?`), auf demselben Weg, auf dem sie ankommen. Abschalten unter OPTIONEN → APRS → „Anfragen beantworten“.
 
 ### Geändert
 - **Fernsteuerbefehl //ECHO (//E):** Der Text kommt jetzt unverändert am Zeilenanfang zurück statt mit „Echo:“ davor. So löst man einen Befehl bei sich selbst aus: `//e //mh` schickt `//mh` zurück.

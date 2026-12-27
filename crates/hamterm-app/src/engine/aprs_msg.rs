@@ -473,6 +473,20 @@ impl Engine {
         Ok(CommandReply::None)
     }
 
+    /// Offene, nicht angehaltene Nachrichten an `peer` sofort wieder fällig
+    /// (Anfrage `?APRSM`).
+    pub(super) fn aprs_msgs_kick_peer(&mut self, peer: &str) {
+        let Some(q) = self.aprs.msgs.queue.as_mut() else {
+            return;
+        };
+        for r in self.aprs.msgs.rows.values() {
+            if r.peer == peer && matches!(r.state, Some(OutState::Queued | OutState::Waiting)) {
+                q.kick(r.id);
+            }
+        }
+        self.aprs.msgs.retry_at = None;
+    }
+
     /// `Command::AprsDeletePeer`: offene Nachrichten an `peer` aus der
     /// Warteschlange nehmen (sie gehen nicht mehr hinaus und werden nicht
     /// mehr gespeichert), dann den Verlauf in der Ablage löschen.
@@ -544,6 +558,8 @@ impl Engine {
             if let Some(own) = self.aprs_own_call() {
                 self.aprs_msg_in(from, pkt, &m.addressee, &m.kind, &own);
             }
+        } else {
+            self.aprs_query_general(from, pkt);
         }
         self.aprs_msgs_sync();
     }
@@ -577,7 +593,11 @@ impl Engine {
                 number,
                 reply_ack,
             } if for_us => {
-                self.aprs_msg_store_in(own, &src, number.as_deref(), text, port, false);
+                // Beantwortbare Anfragen gehören nicht in den Verlauf.
+                let query = self.aprs_query_of(port, text);
+                if query.is_none() {
+                    self.aprs_msg_store_in(own, &src, number.as_deref(), text, port, false);
+                }
                 match number {
                     Some(n) => self.aprs.msgs.last_rx.insert(src.clone(), n.clone()),
                     None => self.aprs.msgs.last_rx.remove(&src),
@@ -592,6 +612,9 @@ impl Engine {
                     .filter(|n| n.bytes().any(|b| b.is_ascii_alphanumeric()))
                 {
                     self.aprs_msg_send_ack(port, &src, n);
+                }
+                if let Some(q) = query {
+                    self.aprs_query_answer(port, pkt, &q);
                 }
             }
             MessageKind::Text { text, number, .. } if base(&to) == base(own) => {

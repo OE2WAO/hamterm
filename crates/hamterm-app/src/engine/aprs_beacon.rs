@@ -185,7 +185,7 @@ impl Engine {
 
     /// Einrichtung und Inhalt der Bake; `None` bei unvollständiger
     /// Einrichtung.
-    fn aprs_beacon_info(&self) -> Option<(AprsTx, String)> {
+    pub(super) fn aprs_beacon_info(&self) -> Option<(AprsTx, String)> {
         let tx = self.aprs_setup().ok()?;
         let a = &self.settings.aprs;
         let pos = a.position()?;
@@ -196,7 +196,7 @@ impl Engine {
 
     /// Kommentar mit ersetzten Platzhaltern (`%myname%` usw. aus STATION des
     /// verwendeten Rufzeichens, wie bei Baken und CTEXT).
-    fn aprs_comment(&self, tx: &AprsTx) -> String {
+    pub(super) fn aprs_comment(&self, tx: &AprsTx) -> String {
         let a = &self.settings.aprs;
         let entry = self.settings.profile(a.profile).map(|(e, _)| e);
         let now = chrono::Local::now().naive_local();
@@ -293,6 +293,11 @@ impl Engine {
         if self.aprs_transmit_net(&tx, &info) {
             self.aprs.beacon.net_pos = false;
         }
+    }
+
+    /// Hat der Nutzer die Bake angehalten?
+    pub(super) fn aprs_beacon_paused(&self) -> bool {
+        self.aprs.beacon.paused
     }
 
     /// `Command::AprsBeaconPause`: anhalten bzw. fortsetzen.

@@ -51,6 +51,8 @@ pub struct AprsSettings {
     pub net_filter: String,
     /// Eigene Bake auch über NET senden.
     pub net_beacon: bool,
+    /// APRS-Anfragen (`?APRSP` usw.) selbsttätig beantworten.
+    pub answer_queries: bool,
 }
 
 /// Ein APRS-IS-Server (`Host:Port`); ausgeschaltet wird nie verbunden.
@@ -101,6 +103,7 @@ impl Default for AprsSettings {
             net_radius_km: 150,
             net_filter: String::new(),
             net_beacon: true,
+            answer_queries: true,
         }
     }
 }

@@ -30,6 +30,7 @@ mod aprs;
 mod aprs_beacon;
 mod aprs_msg;
 mod aprs_net;
+mod aprs_query;
 mod beacon;
 mod comp;
 mod extmodem;
