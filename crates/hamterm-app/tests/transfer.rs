@@ -219,12 +219,52 @@ async fn abort_on_receiver_drops_part_and_swallows_rest() {
     );
     assert!(!p.dl_b().join("gross.bin.part").exists());
     assert!(!p.dl_b().join("gross.bin").exists());
-    // A sendet weiter bis zum Ende; B zeigt davon nichts.
+    // A hört auf; B zeigt von den Blöcken unterwegs nichts, Text danach schon.
     let ev_a = p.a.until_end("Ende A", sa).await;
-    assert_eq!(
-        transfers(&ev_a, sa).pop().unwrap().state,
-        TransferState::Done
+    let t = transfers(&ev_a, sa).pop().unwrap();
+    assert_eq!(t.state, TransferState::Failed);
+    assert!(t.message.unwrap().contains("#ABORT#"));
+    assert!(t.done < BIG as u64);
+    p.a.cmd(Command::Send {
+        session: sa,
+        text: "wieder Text\n".into(),
+    })
+    .unwrap();
+    ev_b.extend(
+        p.b.until("Text", |e| {
+            matches!(e, Event::SessionData { id, text, .. } if *id == sb && text.contains("wieder Text"))
+        })
+        .await,
     );
+    let t = text(&ev_b, sb);
+    let after = &t[t.find("#BIN#").unwrap()..];
+    let after = &after[after.find('\n').unwrap() + 1..];
+    assert_eq!(after, "wieder Text\n", "keine Binärdaten im Terminal");
+}
+
+#[tokio::test]
+async fn abort_on_sender_ends_receive() {
+    let mut p = pair(27890, true, None).await;
+    let src = p.src("gross.bin", &payload(BIG));
+    send_file(&p, &src, TxCompression::None).unwrap();
+    let (sa, sb) = (p.sa, p.sb);
+    let mut ev_b = p
+        .b
+        .until("B läuft", |e| {
+            matches!(e, Event::Transfer { id, transfer } if *id == sb && transfer.state == TransferState::Running)
+        })
+        .await;
+    p.a.cmd(Command::AbortTransfer {
+        session: sa,
+        direction: None,
+    })
+    .unwrap();
+    // B wartet nicht auf die Frist, sondern endet mit dem Abbruch.
+    ev_b.extend(p.b.until_end("Ende B", sb).await);
+    let t = transfers(&ev_b, sb).pop().unwrap();
+    assert_eq!(t.state, TransferState::Failed);
+    assert!(t.message.unwrap().contains("#ABORT#"));
+    assert_eq!(std::fs::read_dir(p.dl_b()).unwrap().count(), 0);
     p.a.cmd(Command::Send {
         session: sa,
         text: "wieder Text\n".into(),

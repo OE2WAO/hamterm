@@ -405,8 +405,8 @@ pub(super) enum Xfer {
         tail: Option<BlockTail>,
         /// Endblock-Erkennung (`Drain::until_end`).
         end: Option<Box<BlockReader>>,
-        /// Mit `end`: empfangene AX.25-Frames der Verbindung beim letzten
-        /// Stand. Kam seitdem ein Frame (Abfrage, Wiederholung), läuft die
+        /// Mit `end` und nach AutoBIN: empfangene AX.25-Frames der Verbindung
+        /// beim letzten Stand. Kam seitdem ein Frame (Abfrage, Wiederholung), läuft die
         /// Übertragung der Gegenstelle noch: die Frist beginnt neu.
         frames: Option<u32>,
     },
@@ -525,7 +525,7 @@ impl Engine {
                     continue;
                 }
                 Some((_, true)) => {
-                    let n = self.rx_binary(id, rest);
+                    let n = self.rx_binary(id, rest, rest.len() == data.len());
                     rest = &rest[n..];
                     continue;
                 }
@@ -1156,6 +1156,10 @@ impl Engine {
                 // Kein `//COMP 0`: Die Gegenstelle erwartet eventuell noch
                 // Daten und schriebe die Zeile in die Datei. Nur hier aus.
                 let by_us = self.take_comp_by_us(id);
+                let unfinished = matches!(
+                    self.sessions.get(&id).and_then(|s| s.xfer.as_ref()),
+                    Some(Xfer::Tx(t)) if t.unfinished()
+                );
                 self.tx_end(
                     id,
                     TransferState::Aborted,
@@ -1163,6 +1167,10 @@ impl Engine {
                         "Die Gegenstelle erwartet eventuell noch Daten – bei Bedarf trennen".into(),
                     ),
                 );
+                // Vor dem Ausschalten von //COMP: gepackt wie die Daten.
+                if unfinished {
+                    self.send_autobin_abort(id);
+                }
                 if by_us {
                     self.comp_off_local(id);
                 }
@@ -1215,12 +1223,16 @@ impl Engine {
             return;
         };
         match kind {
-            Kind::Rx => self.rx_end(
-                id,
-                TransferState::Failed,
-                Some(format!("Keine Daten seit {secs} s")),
-                0,
-            ),
+            Kind::Rx => {
+                self.rx_end(
+                    id,
+                    TransferState::Failed,
+                    Some(format!("Keine Daten seit {secs} s")),
+                    0,
+                );
+                // Sonst käme ein nur verzögerter Rest später als Text.
+                self.send_autobin_abort(id);
+            }
             Kind::Skip => {
                 if let Some(s) = self.sessions.get_mut(&id) {
                     let heard = s.link.stats().rx_frames;

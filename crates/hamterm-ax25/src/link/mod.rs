@@ -394,7 +394,16 @@ impl Link {
     /// `Delivered`).
     pub fn send(&mut self, data: &[u8], now_ms: u64) -> (SendId, Vec<LinkOutput>) {
         let mut out = Vec::new();
-        let id = self.on_send(data, &mut out);
+        let id = self.on_send(data, self.params.paclen, &mut out);
+        self.push_iframes(now_ms, &mut out);
+        (id, out)
+    }
+
+    /// Wie `send`, aber ungeteilt in einem Frame, auch über `paclen` hinaus.
+    /// Nur für kurze Marken, deren Framegrenzen zählen.
+    pub fn send_whole(&mut self, data: &[u8], now_ms: u64) -> (SendId, Vec<LinkOutput>) {
+        let mut out = Vec::new();
+        let id = self.on_send(data, data.len(), &mut out);
         self.push_iframes(now_ms, &mut out);
         (id, out)
     }
