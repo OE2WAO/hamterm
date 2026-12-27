@@ -1,18 +1,19 @@
 name: CI
 
-# Sparsam mit Actions-Minuten (privates Repository, Windows zählt doppelt):
+# Seit dem öffentlichen Repository kosten Linux-Läufe keine Minuten; Windows baut
+# GitHub trotzdem nur auf Anforderung (der Installer entsteht lokal):
 # - Push auf `main`: nur der schnelle Linux-Lauf (Kern- und Oberflächentests).
 # - Push auf andere Zweige: kein Lauf (Hochladen dient der Sicherung).
 # - Von Hand (Actions → CI → Run workflow, auch auf einem Zweig): Linux-Lauf
 #   und Linux-Paket amd64 (.deb) als Artefakt `linux-amd64`; armhf und .rpm
 #   nur mit den Häkchen „armhf“ bzw. „rpm“ (Artefakt `linux-armhf`); i386
 #   (32-bit-PC, ab Debian 12) nur mit dem Häkchen „i386“ (Artefakt `linux-i386`).
-# - Tag `v*`: Linux-Lauf und Linux-Pakete amd64 und arm64 (.deb); danach legt
-#   `publish` das Release mit diesen Dateien an. Den Windows-Installer baut der
-#   Nutzer lokal und hängt ihn danach an (`gh release upload`). Auf
-#   Anforderung: Repository-Variablen `BUILD_ARMHF`, `BUILD_I386`, `BUILD_RPM`
-#   bzw. `BUILD_WINDOWS` = `true` (Settings → Secrets and variables → Actions →
-#   Variables) vor dem Tag setzen, danach wieder entfernen.
+# - Tag `v*`: Linux-Lauf und alle Linux-Pakete (.deb amd64, arm64, armhf,
+#   i386 und .rpm amd64); danach legt `publish` das Release mit diesen Dateien
+#   an. Den Windows-Installer baut der Nutzer lokal und hängt ihn danach an
+#   (`gh release upload`). Windows auf GitHub nur mit Repository-Variable
+#   `BUILD_WINDOWS` = `true` (Settings → Secrets and variables → Actions →
+#   Variables) vor dem Tag, danach wieder entfernen.
 # Reine Doku-Änderungen auf `main` lösen keinen Lauf aus.
 on:
   push:
@@ -90,15 +91,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # arm64 nur bei Tags (ungetestet, spart Minuten); armhf nur auf
-        # Anforderung (Häkchen beim Handlauf, Variable `BUILD_ARMHF` beim Tag).
+        # arm64 und armhf bei Tags immer, beim Handlauf armhf mit Häkchen.
         # Bewusst ohne `include`: Einträge dort würden fehlende Ziele wieder
         # hinzufügen.
-        arch: ${{ fromJSON(format('["amd64"{0}{1}]', ((github.event_name == 'workflow_dispatch' && inputs.armhf) || (startsWith(github.ref, 'refs/tags/v') && vars.BUILD_ARMHF == 'true')) && ',"armhf"' || '', startsWith(github.ref, 'refs/tags/v') && ',"arm64"' || '')) }}
+        arch: ${{ fromJSON(format('["amd64"{0}{1}]', ((github.event_name == 'workflow_dispatch' && inputs.armhf) || startsWith(github.ref, 'refs/tags/v')) && ',"armhf"' || '', startsWith(github.ref, 'refs/tags/v') && ',"arm64"' || '')) }}
     env:
       DEBIAN_FRONTEND: noninteractive
-      # .rpm nur auf Anforderung (Häkchen beim Handlauf, Variable `BUILD_RPM` beim Tag).
-      BUNDLES: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rpm) || (startsWith(github.ref, 'refs/tags/v') && vars.BUILD_RPM == 'true')) && 'deb,rpm' || 'deb' }}
+      # .rpm bei Tags immer, beim Handlauf mit Häkchen.
+      BUNDLES: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rpm) || startsWith(github.ref, 'refs/tags/v')) && 'deb,rpm' || 'deb' }}
     steps:
       - name: Ziel festlegen
         shell: bash
@@ -195,11 +195,10 @@ jobs:
             target/**/bundle/rpm/*.rpm
           if-no-files-found: error
 
-  # i386 (32-bit-PC) nur auf Anforderung (Häkchen „i386“ beim Handlauf,
-  # Variable `BUILD_I386` beim Tag): nativ in einem
+  # i386 (32-bit-PC) bei Tags immer, beim Handlauf mit Häkchen „i386“: nativ in einem
   # i386-Debian-12-Container (glibc 2.36), siehe tools/build_i386.sh.
   linux-i386:
-    if: (github.event_name == 'workflow_dispatch' && inputs.i386) || (startsWith(github.ref, 'refs/tags/v') && vars.BUILD_I386 == 'true')
+    if: (github.event_name == 'workflow_dispatch' && inputs.i386) || startsWith(github.ref, 'refs/tags/v')
     needs: [linux]
     runs-on: ubuntu-latest
     steps:
