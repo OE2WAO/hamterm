@@ -888,6 +888,16 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn hash_in_received_name_is_kept() {
+        let mut t = engine(true);
+        t.e.rx_stream(t.id, b"#BIN#3#|12345#$5A3B2C1D#C#.pdf\rabc");
+        let last = transfers(&t.events()).pop().unwrap();
+        assert_eq!(last.state, TransferState::Done);
+        assert_eq!(last.name, "C#.pdf");
+        assert_eq!(std::fs::read(t.dir.path().join("C#.pdf")).unwrap(), b"abc");
+    }
+
+    #[tokio::test]
     async fn received_part_names_are_neutralised() {
         // Gemeinsame Namensregel (`safe_name`): AutoBIN legt keine Datei an,
         // die wie eine Teildatei oder deren Begleitdatei heißt.
