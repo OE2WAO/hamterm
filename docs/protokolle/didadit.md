@@ -72,7 +72,9 @@ for each byte b: crc = tab[crc >> 8] ^ (((crc << 8) | b) & 0xFFFF);   // tab = S
 
 ### MD5-Feld in den Blöcken
 
-- Zweck laut Spec: Mithörende Dritte können die Datei identifizieren. Inhalt = **binärer MD5 (16 Byte) der kompletten Datei** (der gesendeten Datei ab Offset). `[V Q1 tx_block: md5.readfile(f->fullname, f->offset); md5.getdigest]`
+- Zweck laut Spec: Mithörende Dritte können die Datei identifizieren. Inhalt = **binärer MD5 (16 Byte) der kompletten Datei**, auch beim Fortsetzen ab `OFFSET=n`. `[V Q1 tx_block: md5.readfile(f->fullname, f->offset); md5.getdigest]`
+- `f->offset` ist in OpenBCM **nicht** der `OFFSET` aus START (der heißt dort `resume_offset`), sondern die Stelle, an der die Binärdaten in der Maildatei beginnen (`read.cpp`, `sendbin`: `fio.set_offset(fpos)`; sonst 0). Gelesen wird ab `f->offset + startbyte`. `[V Q1 send_file_data, _tx]`
+- Paxon verwirft DATA-Blöcke, deren MD5-Feld nicht zum MD5 aus INFO passt (Paxon NT bis 4.0.4047).
 - OpenBCM **prüft den empfangenen MD5 nirgends** (nur eingelesen in `bl->md5hash`), obwohl die Spec ERR 102 vorsieht. Beim OpenBCM-Empfang (Upload zur Box) berechnet die Box den MD5 für ihre MD5-tragenden Blöcke (REQ/FINACK/ERR/ABORT) aus der lokalen Zieldatei (u. U. unvollständig), nicht aus der INFO-MD5. `[V]`
 - Empfehlung `[I]`: Eigene MD5-Felder korrekt (Hash der Gesamtdatei) senden; empfangene MD5-Felder nicht strikt als Fehler werten, sondern höchstens zur Kontrolle protokollieren.
 

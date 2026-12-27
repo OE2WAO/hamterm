@@ -627,8 +627,8 @@ pub(in crate::engine) struct DidaditTx {
     phase: TxPhase,
     scan: LineScan,
     reader: BlockReader,
-    /// MD5-Feld eigener Blöcke: ganze Datei, ab START über `data[offset..]`
-    /// (wie OpenBCM).
+    /// MD5-Feld eigener Blöcke: immer über die ganze Datei, auch beim
+    /// Fortsetzen (Spec; Paxon verwirft DATA mit anderem MD5-Feld).
     md5: [u8; 16],
     /// Startpunkt laut START.
     offset: u64,
@@ -814,7 +814,6 @@ impl DidaditTx {
             Some(b) if b > 0 && b < TX_BLOCK_LIMIT => (b as usize).min(TX_BLOCK),
             _ => TX_BLOCK,
         };
-        self.md5 = md5_bytes(&self.data[self.offset as usize..]);
         if self.offset < self.info.size {
             self.todo
                 .push_back((self.offset, self.info.size - self.offset));
@@ -1899,21 +1898,14 @@ mod tests {
         let (mut m, _) = tx(tmp.path(), b"hello");
         let mut next = 2;
         let st = tx_feed(&mut m, 0, &ok_start(3), &mut next);
-        // MD5-Feld: Datei ab Offset (wie OpenBCM).
-        let md5lo = md5_bytes(b"lo");
-        assert_eq!(
-            raws(&st),
-            vec![
-                encode_block(BlockType::Data, Some(&md5lo), &data_payload(3, b"lo")),
-                encode_block(BlockType::Fin, Some(&md5lo), &[]),
-            ]
-        );
+        // MD5-Feld: ganze Datei, nicht nur der Rest ab Offset.
+        assert_eq!(raws(&st), vec![data(3, b"lo"), fin()]);
         assert_eq!(m.info().done, 3);
         assert_eq!(m.info().state, TransferState::Running);
         // START mit OFFSET = Größe: sofort FIN.
         let (mut m, _) = tx(tmp.path(), b"hello");
         let st = tx_feed(&mut m, 0, &ok_start(5), &mut next);
-        assert_eq!(raws(&st), vec![fin_of(b"")]);
+        assert_eq!(raws(&st), vec![fin()]);
         assert_eq!(m.info().done, 5);
     }
 
