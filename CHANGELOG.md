@@ -2,7 +2,7 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
-## Noch nicht veröffentlicht
+## [0.9.8] – 2026-12-27
 
 ### Neu
 - **Externes Modem (ARDOP):** Neue Port-Art unter PORTS für Verbindungen über das Soundkarten-Modem ARDOP (ardopcf), das hamterm über das Netzwerk steuert und auf Wunsch selbst startet; Terminal, Mail über Funk und Dateiübertragung laufen darüber wie bei Packet Radio. Die PTT schaltet das Modem selbst oder hamterm (RTS, DTR, CI-V, CM108); eingehende Verbindungen nimmt hamterm nur an, wenn man es beim Port einschaltet. Ein neu eingetragenes Modemprogramm startet hamterm erst nach einer Rückfrage in einem eigenen Fenster. Noch nicht mit echtem Modem und Funkgerät erprobt.
