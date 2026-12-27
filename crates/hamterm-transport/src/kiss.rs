@@ -1,8 +1,8 @@
 //! KISS-Rahmen: `C0 <cmd> <Daten mit Escapes> C0`.
 //!
 //! `cmd` ist `(Kanal << 4) | Befehl`; Befehl 0 heißt Daten (ein AX.25-Frame
-//! ohne FCS, die prüft der TNC). `C0` in den Daten wird als `DB DC`, `DB` als
-//! `DB DD` übertragen.
+//! ohne FCS, die prüft der TNC). `C0` wird als `DB DC`, `DB` als `DB DD`
+//! übertragen, in den Daten wie im `cmd`-Byte (Kanal 12, Daten: `C0`).
 
 /// Rahmenbegrenzer (FEND).
 pub const FEND: u8 = 0xC0;
@@ -20,12 +20,11 @@ pub fn kiss_encode(channel: u8, frame: &[u8]) -> Vec<u8> {
     kiss_frame((channel & 0x0F) << 4, frame)
 }
 
-/// Rahmen mit beliebigem `cmd`-Byte; Daten mit Escapes.
+/// Rahmen mit beliebigem `cmd`-Byte; dieses und die Daten mit Escapes.
 fn kiss_frame(cmd: u8, data: &[u8]) -> Vec<u8> {
     let mut v = Vec::with_capacity(data.len() + 4);
     v.push(FEND);
-    v.push(cmd);
-    for &b in data {
+    for &b in std::iter::once(&cmd).chain(data) {
         match b {
             FEND => v.extend_from_slice(&[FESC, TFEND]),
             FESC => v.extend_from_slice(&[FESC, TFESC]),
@@ -229,6 +228,27 @@ mod tests {
     #[test]
     fn channel_nibble() {
         assert_eq!(kiss_encode(3, &[1])[1], 0x30);
+    }
+
+    #[test]
+    fn channel_12_escapes_the_cmd_byte() {
+        // `cmd` ist hier selbst `C0`, unmaskiert begänne ein neuer Rahmen.
+        assert_eq!(
+            kiss_encode(12, &[1, 2]),
+            vec![0xC0, 0xDB, 0xDC, 0x01, 0x02, 0xC0]
+        );
+    }
+
+    #[test]
+    fn every_channel_roundtrip() {
+        for channel in 0..16 {
+            let mut d = KissDecoder::new(channel);
+            assert_eq!(
+                d.push(&kiss_encode(channel, b"abc")),
+                vec![KissItem::Frame(b"abc".to_vec())],
+                "Kanal {channel}"
+            );
+        }
     }
 
     #[test]
