@@ -6,7 +6,7 @@ Das **?** rechts oben in hamterm öffnet die Handbuchseite zur gerade offenen An
 
 ### Brauche ich eine Lizenz?
 
-Zum Senden über Funk brauchst du eine Amateurfunkgenehmigung und dein eigenes Rufzeichen. Zuhören darf in vielen Ländern jeder, die Regeln deines Landes gelten. hamterm selbst ist kostenlos.
+Zum Senden über Funk brauchst du eine Amateurfunkgenehmigung und dein eigenes Rufzeichen. Zuhören darf in vielen Ländern jeder, die Regeln deines Landes gelten. hamterm selbst ist kostenlos, siehe [Lizenz und Haftung](./license).
 
 ### Brauche ich einen TNC?
 

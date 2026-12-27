@@ -67,7 +67,7 @@ function sidebar(lang: Lang) {
     },
   ];
   const help = [
-    { text: de ? "Hilfe" : "Help", items: [page(de ? "Häufige Fragen" : "Frequently asked questions", "help/"), page(de ? "Fachbegriffe" : "Glossary", "help/glossary")] },
+    { text: de ? "Hilfe" : "Help", items: [page(de ? "Häufige Fragen" : "Frequently asked questions", "help/"), page(de ? "Fachbegriffe" : "Glossary", "help/glossary"), page(label(lang, "ab_legal"), "help/license")] },
   ];
   return [
     {

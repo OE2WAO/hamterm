@@ -20,3 +20,4 @@ git config --global --add safe.directory '*'
 cargo install tauri-cli --version "=2.12.6" --locked
 # Die Oberfläche ist schon gebaut (kein Node im Container).
 cargo tauri build --bundles deb --config '{"build":{"beforeBuildCommand":""}}'
+sh tools/check_package.sh target/release/bundle/deb/*.deb

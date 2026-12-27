@@ -6,7 +6,7 @@ The **?** at the top right of hamterm opens the handbook page for the current vi
 
 ### Do I need a licence?
 
-To transmit by radio you need an amateur radio licence and your own callsign. In many countries anyone may listen; the rules of your country apply. hamterm itself is free of charge.
+To transmit by radio you need an amateur radio licence and your own callsign. In many countries anyone may listen; the rules of your country apply. hamterm itself is free of charge, see [License and liability](./license).
 
 ### Do I need a TNC?
 

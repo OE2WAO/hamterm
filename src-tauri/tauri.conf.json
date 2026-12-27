@@ -37,7 +37,10 @@
         "files": {
           "/etc/xdg/menus/applications-merged/hamterm-hamradio.menu": "linux/hamterm-hamradio.menu",
           "/usr/share/desktop-directories/hamterm-hamradio.directory": "linux/hamterm-hamradio.directory",
-          "/usr/lib/udev/rules.d/60-hamterm-cm108.rules": "linux/60-hamterm-cm108.rules"
+          "/usr/lib/udev/rules.d/60-hamterm-cm108.rules": "linux/60-hamterm-cm108.rules",
+          "/usr/share/doc/hamterm/copyright": "linux/copyright",
+          "/usr/share/doc/hamterm/LICENSE": "../LICENSE",
+          "/usr/share/doc/hamterm/third-party-licenses.txt": "../ui/public/third-party-licenses.txt"
         }
       },
       "rpm": {
@@ -47,7 +50,10 @@
         "files": {
           "/etc/xdg/menus/applications-merged/hamterm-hamradio.menu": "linux/hamterm-hamradio.menu",
           "/usr/share/desktop-directories/hamterm-hamradio.directory": "linux/hamterm-hamradio.directory",
-          "/usr/lib/udev/rules.d/60-hamterm-cm108.rules": "linux/60-hamterm-cm108.rules"
+          "/usr/lib/udev/rules.d/60-hamterm-cm108.rules": "linux/60-hamterm-cm108.rules",
+          "/usr/share/licenses/hamterm/copyright": "linux/copyright",
+          "/usr/share/licenses/hamterm/LICENSE": "../LICENSE",
+          "/usr/share/licenses/hamterm/third-party-licenses.txt": "../ui/public/third-party-licenses.txt"
         }
       }
     },

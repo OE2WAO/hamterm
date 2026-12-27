@@ -7,6 +7,8 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 ### Neu
 - **Hilfe-Knopf:** Das „?“ rechts oben öffnet im Browser die Handbuchseite zur gerade offenen Ansicht; auch „Neue Verbindung“, „Datei übertragen“ und das Port-Formular haben einen eigenen, beim Port passend zur gewählten Anbindung. Deutsch öffnet das deutsche Handbuch, alle anderen Sprachen das englische.
 - **Software der Station:** Nennt eine Station gleich nach dem Verbinden ihre Software (z. B. OpenBCM, BPQMail, FBB, (X)NET), steht sie samt Version als graues Abzeichen oben in der Info-Spalte.
+- **Lizenz und Haftung:** „Über hamterm“ zeigt Urheber, Lizenz, Haftungsausschluss und Hinweise zu eigenen Aussendungen und Notruf; der vollständige GPL-Text lässt sich dort ohne Internet öffnen.
+- **Linux-Pakete:** Die .deb- und .rpm-Pakete enthalten jetzt den GPL-Text, die Copyright-Angabe und die Lizenzen der Bestandteile Dritter.
 
 ### Geändert
 - **Neu verbinden:** „Neu verbinden“ und „Port oder Pfad ändern …“ übernehmen jetzt den ganzen Weg aus dem Kopf des Tabs, auch die von Hand verbundenen Knoten.

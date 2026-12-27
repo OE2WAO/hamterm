@@ -83,7 +83,9 @@ Build: Rust (see `rust-toolchain.toml`) and Node.js 22; `npm --prefix ui ci`, th
 
 ## License
 
-GNU General Public License v3.0, see [LICENSE](LICENSE). Licenses of third-party components are shipped with the program (About hamterm → "Show license texts").
+© 2026 OE2WAO Mike and contributors. hamterm is free software under the GNU General Public License v3.0, see [LICENSE](LICENSE). Licenses of third-party components are shipped with the program (About hamterm → "Show license texts").
+
+hamterm is provided without any warranty and, to the extent permitted by law, without liability for damage (sections 15 to 17 of the license). You are responsible for your own transmissions, including automatic ones. hamterm is no substitute for emergency calls or official alerting.
 
 Developed by OE2WAO Mike. 73!
 
@@ -174,6 +176,8 @@ Bauen: Rust (siehe `rust-toolchain.toml`) und Node.js 22; `npm --prefix ui ci`, 
 
 ## Lizenz
 
-GNU General Public License v3.0, siehe [LICENSE](LICENSE). Die Lizenzen der Bestandteile Dritter werden mit dem Programm ausgeliefert (Programm-Info → „Lizenztexte anzeigen“).
+© 2026 OE2WAO Mike und Mitwirkende. hamterm ist freie Software unter der GNU General Public License v3.0, siehe [LICENSE](LICENSE). Die Lizenzen der Bestandteile Dritter werden mit dem Programm ausgeliefert („Über hamterm“ → „Lizenztexte anzeigen“).
+
+hamterm wird ohne jede Gewährleistung und, soweit das Gesetz es zulässt, ohne Haftung für Schäden bereitgestellt (Abschnitte 15 bis 17 der Lizenz). Für deine Aussendungen bist du selbst verantwortlich, auch für automatische. hamterm ist kein Ersatz für Notruf oder behördliche Alarmierung.
 
 Entwickelt von OE2WAO Mike. 73!

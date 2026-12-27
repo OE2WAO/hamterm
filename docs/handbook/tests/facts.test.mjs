@@ -23,3 +23,12 @@ for (const lang of ["de", "en"]) {
     for (const p of ["ports/kenwood.md", "ports/kiss-serial.md"]) assert.match(read(lang, p), /::: info (Stand der Erprobung|Test status)/, p);
   });
 }
+
+for (const lang of ["de", "en"])
+  test(`${lang}: Seite „Lizenz und Haftung“ nennt GPL, Abschnitte 15 bis 17 und Notruf`, () => {
+    const s = read(lang, "help/license.md");
+    assert.match(s, /GNU General Public License/);
+    assert.match(s, /15 (bis|to) 17/);
+    assert.match(s, /\[\[ab_gpl_show\]\]/);
+    assert.match(s, /Notruf|emergency call/);
+  });

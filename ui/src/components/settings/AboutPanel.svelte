@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "../Icon.svelte";
+  import LicenseText from "./LicenseText.svelte";
   import { lang, t } from "../../lib/i18n";
   import { helpUrl, HANDBOOK_URL, openHelp } from "../../lib/help";
   import { appVersion, loadVersion } from "../../lib/version";
@@ -16,25 +17,6 @@
   onMount(() => {
     void loadVersion();
   });
-
-  /** Lizenztexte der Drittanbieter (ui/public, erzeugt mit tools/gen_third_party.py). */
-  let lizenzen = $state<string | null>(null);
-  let lizenzFehler = $state(false);
-
-  async function lizenzenZeigen(): Promise<void> {
-    if (lizenzen !== null) {
-      lizenzen = null;
-      return;
-    }
-    lizenzFehler = false;
-    try {
-      const r = await fetch("/third-party-licenses.txt");
-      if (!r.ok) throw new Error(String(r.status));
-      lizenzen = await r.text();
-    } catch {
-      lizenzFehler = true;
-    }
-  }
 </script>
 
 <div class="about-hero">
@@ -70,28 +52,19 @@
   <h3><Icon name="users" small />{$t("ab_thanks")}</h3>
   <p>{$t("ab_thanks_text")}</p>
 </div>
+<div class="card" data-testid="ab-legal">
+  <h3><Icon name="doc" small />{$t("ab_legal")}</h3>
+  <p>{$t("ab_legal_copyright")}</p>
+  <p>{$t("ab_legal_free")}</p>
+  <p>{$t("ab_legal_warranty")}</p>
+  <p>{$t("ab_legal_transmit")}</p>
+  <p>{$t("ab_legal_emergency")}</p>
+  <LicenseText url="/gpl-3.0.txt" name="gpl" action="gpl" show={$t("ab_gpl_show")} hide={$t("ab_gpl_hide")} />
+</div>
 <div class="card">
   <h3><Icon name="doc" small />{$t("ab_third")}</h3>
   <p>{$t("ab_third_text")}</p>
-  <button type="button" class="btn" data-action="third-party" aria-expanded={lizenzen !== null} onclick={lizenzenZeigen}
-    >{lizenzen === null ? $t("ab_third_show") : $t("ab_third_hide")}</button
-  >
-  {#if lizenzFehler}<p class="note" data-testid="third-error">{$t("ab_third_error")}</p>{/if}
-  {#if lizenzen !== null}<pre class="third-text" data-testid="third-text">{lizenzen}</pre>{/if}
+  <!-- erzeugt mit tools/gen_third_party.py -->
+  <LicenseText url="/third-party-licenses.txt" name="third" action="third-party" show={$t("ab_third_show")} hide={$t("ab_third_hide")} />
 </div>
 <p class="note" style="max-width:820px">{$t("ab_73")}</p>
-
-<style>
-  .third-text {
-    margin-top: 10px;
-    max-height: 420px;
-    overflow: auto;
-    padding: 10px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    white-space: pre-wrap;
-    user-select: text;
-  }
-</style>
