@@ -2192,10 +2192,13 @@ async fn comp_on_packs_iframes_both_ways() {
         )
         .await;
     ev.extend(a.collect_for(Duration::from_millis(500)).await);
+    // Nur die Stücke dieser Sendung: Die Antwort mit der Kennzeile kann erst
+    // nach „kurz“ hinausgehen und meldet dann ihre eigene Zustellung.
+    let pieces = t.len().div_ceil(255) as u64;
     let delivered: Vec<u64> = ev
         .iter()
         .filter_map(|e| match e {
-            Event::Delivered { id, send } if *id == sa && *send > first => Some(*send),
+            Event::Delivered { id, send } if *id == sa && *send > n - pieces => Some(*send),
             _ => None,
         })
         .collect();
