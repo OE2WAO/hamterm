@@ -474,15 +474,10 @@ impl Engine {
     }
 
     /// Offene, nicht angehaltene Nachrichten an `peer` sofort wieder fällig
-    /// (Anfrage `?APRSM`).
-    pub(super) fn aprs_msgs_kick_peer(&mut self, peer: &str) {
-        let Some(q) = self.aprs.msgs.queue.as_mut() else {
-            return;
-        };
-        for r in self.aprs.msgs.rows.values() {
-            if r.peer == peer && matches!(r.state, Some(OutState::Queued | OutState::Waiting)) {
-                q.kick(r.id);
-            }
+    /// (Anfrage `?APRSM`), ohne die Versuchsgrenze anzutasten.
+    pub(super) fn aprs_msgs_due_peer(&mut self, peer: &str) {
+        if let Some(q) = self.aprs.msgs.queue.as_mut() {
+            q.make_due(peer);
         }
         self.aprs.msgs.retry_at = None;
     }

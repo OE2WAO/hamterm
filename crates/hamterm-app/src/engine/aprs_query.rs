@@ -128,7 +128,7 @@ impl Engine {
                 return;
             }
             Query::Messages => {
-                self.aprs_msgs_kick_peer(&to);
+                self.aprs_msgs_due_peer(&to);
                 return;
             }
             Query::Path => {

@@ -261,6 +261,21 @@ impl MessageQueue {
         }
     }
 
+    /// Anfrage `?APRSM` der Gegenstation: wartende Nachrichten an sie sofort
+    /// fällig. Anders als `kick` zählt das als gewöhnlicher Versuch: eine
+    /// fremde Station kann die Versuchsgrenze nicht aufheben, und
+    /// angehaltene oder aufgegebene Nachrichten bleiben liegen.
+    pub fn make_due(&mut self, peer: &str) {
+        for m in &mut self.msgs {
+            if m.state == OutState::Waiting
+                && m.tries < MAX_TRIES
+                && m.to.eq_ignore_ascii_case(peer)
+            {
+                m.state = OutState::Queued;
+            }
+        }
+    }
+
     pub fn discard(&mut self, id: i64) {
         self.msgs.retain(|m| m.id != id);
     }
@@ -314,6 +329,35 @@ mod tests {
         assert!(q.due_if(s(20), |_| false).is_none());
         assert_eq!(q.get(1).unwrap().tries, 0);
         assert_eq!(q.due(s(20)).map(|o| o.id), Some(1));
+    }
+
+    #[test]
+    fn make_due_never_lifts_try_limit() {
+        let mut q = MessageQueue::new(1);
+        q.push(msg(1, "OE2ABC", "01"));
+        q.push(msg(2, "OE5XYZ", "02"));
+        q.push(msg(3, "OE2ABC", "03"));
+        q.pause(3);
+        let mut t = 0;
+        let mut sent = 0;
+        for _ in 0..40 {
+            q.make_due("oe2abc");
+            if q.due_if(s(t), |to| to == "OE2ABC").is_some() {
+                sent += 1;
+            }
+            t += 60;
+        }
+        assert_eq!(sent, i32::from(MAX_TRIES));
+        assert_eq!(q.get(1).unwrap().tries, MAX_TRIES);
+        assert_eq!(q.get(3).unwrap().state, OutState::Paused);
+        assert_eq!(q.get(2).unwrap().tries, 0);
+        // Nach der letzten Wartezeit gilt die Nachricht als aufgegeben.
+        t += RETRY_MAX_S;
+        q.make_due("OE2ABC");
+        assert!(q.due_if(s(t), |to| to == "OE2ABC").is_none());
+        assert_eq!(q.get(1).unwrap().state, OutState::GaveUp);
+        q.make_due("OE2ABC");
+        assert_eq!(q.get(1).unwrap().state, OutState::GaveUp);
     }
 
     #[test]
