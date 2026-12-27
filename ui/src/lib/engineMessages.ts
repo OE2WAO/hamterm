@@ -1537,13 +1537,6 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Erreur de somme de contrôle",
   ],
   [
-    "Lücke im Datenstrom",
-    "Gap in the data stream",
-    "Lacuna nel flusso di dati",
-    "Hueco en el flujo de datos",
-    "Lacune dans le flux de données",
-  ],
-  [
     "Datei unvollständig ({a} von {b} Bytes)",
     "File incomplete ({a} of {b} bytes)",
     "File incompleto ({a} di {b} byte)",
