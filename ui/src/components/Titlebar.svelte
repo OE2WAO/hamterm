@@ -1,5 +1,6 @@
 <script lang="ts">
   import DropMenu from "./DropMenu.svelte";
+  import HelpButton from "./HelpButton.svelte";
   import Icon from "./Icon.svelte";
   import PortPill from "./PortPill.svelte";
   import { t, lang, LANGS, type Lang } from "../lib/i18n";
@@ -9,6 +10,8 @@
   import { emergencyOn } from "../lib/emergency";
   import { portOn, portReconnecting } from "../lib/portStatus";
   import { portsFit } from "../lib/portsFit";
+  import { viewPage } from "../lib/help";
+  import { monitorTab } from "../lib/trace";
   import { tick } from "svelte";
 
   const themes = ["system", "light", "dark"] as const;
@@ -216,4 +219,5 @@
   <button type="button" class="icon-btn" title={themeTitel} aria-label={$t("theme_title")} onclick={naechstesTheme}>
     <Icon name={theme === "light" ? "light" : theme === "dark" ? "dark" : "auto"} />
   </button>
+  <HelpButton page={viewPage($view, $settingsPanel, $monitorTab !== null)} />
 </header>

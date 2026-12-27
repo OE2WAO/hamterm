@@ -1,0 +1,44 @@
+{
+  "views": {
+    "terminal": "terminal/",
+    "monitor": "monitor/",
+    "mail": "mail/",
+    "aprs": "aprs/",
+    "stations": "contacts/",
+    "log": "contacts/log"
+  },
+  "trace": "monitor/trace",
+  "settings": {
+    "station": "start/callsign",
+    "ports": "ports/",
+    "appearance": "settings/appearance",
+    "terminal": "terminal/",
+    "monitor": "monitor/",
+    "notify": "settings/appearance#notify",
+    "texts": "terminal/texts",
+    "incoming": "terminal/incoming",
+    "mail": "mail/setup",
+    "winlink": "mail/",
+    "transfer": "terminal/files",
+    "advanced": "terminal/hamterm-mode",
+    "language": "settings/appearance#language",
+    "backup": "settings/backup",
+    "diagnostics": "settings/diagnostics",
+    "about": "help/",
+    "aprs": "aprs/setup",
+    "map": "aprs/sources"
+  },
+  "dialogs": {
+    "connection": "terminal/connections",
+    "file": "terminal/files"
+  },
+  "ports": {
+    "axudp": "ports/axudp",
+    "kiss_tcp": "ports/kiss-tcp",
+    "kiss_serial": "ports/kiss-serial",
+    "soundcard": "ports/soundcard",
+    "soundcard_modem": "ports/modems#second",
+    "external_modem": "ports/external-modem"
+  },
+  "kenwood": "ports/kenwood"
+}

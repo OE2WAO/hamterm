@@ -17,6 +17,7 @@ on:
     paths:
       - "docs/handbook/**"
       - "ui/src/lib/i18n/**"
+      - "ui/src/lib/helpPages.json"
       - "ui/src/assets/**"
       - ".github/workflows/handbook.yml"
   workflow_dispatch:

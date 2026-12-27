@@ -5,6 +5,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 ## Noch nicht veröffentlicht
 
 ### Neu
+- **Hilfe-Knopf:** Das „?“ rechts oben öffnet im Browser die Handbuchseite zur gerade offenen Ansicht; auch „Neue Verbindung“, „Datei übertragen“ und das Port-Formular haben einen eigenen, beim Port passend zur gewählten Anbindung. Deutsch öffnet das deutsche Handbuch, alle anderen Sprachen das englische.
 - **Software der Station:** Nennt eine Station gleich nach dem Verbinden ihre Software (z. B. OpenBCM, BPQMail, FBB, (X)NET), steht sie samt Version als graues Abzeichen oben in der Info-Spalte.
 
 ### Geändert

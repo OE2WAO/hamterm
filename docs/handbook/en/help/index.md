@@ -1,5 +1,7 @@
 # Frequently asked questions
 
+The **?** at the top right of hamterm opens the handbook page for the current view. **[[nc_title]]**, **[[xfer_title]]** and the port form have one too. This needs internet access.
+
 ## Before you start
 
 ### Do I need a licence?

@@ -24,6 +24,7 @@ describe("AboutPanel", () => {
     const ziel = document.createElement("div");
     const c = mount(AboutPanel, { target: ziel });
     await tick();
+    expect(ziel.querySelector('[data-testid="ab-handbook"]')?.getAttribute("title")).toBe("https://oe2wao.github.io/hamterm/de/");
     expect(ziel.querySelector('[data-testid="ab-source"]')?.textContent).toBe("https://github.com/OE2WAO/hamterm");
     expect(ziel.querySelector('[data-testid="ab-issues"]')?.textContent).toBe("auf GitHub melden");
     unmount(c);

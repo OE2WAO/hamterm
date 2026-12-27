@@ -1,5 +1,7 @@
 # Häufige Fragen
 
+Das **?** rechts oben in hamterm öffnet die Handbuchseite zur gerade offenen Ansicht. Auch **[[nc_title]]**, **[[xfer_title]]** und das Port-Formular haben eins. Dafür brauchst du Internet.
+
 ## Vor dem Start
 
 ### Brauche ich eine Lizenz?

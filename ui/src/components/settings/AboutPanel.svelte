@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "../Icon.svelte";
-  import { t } from "../../lib/i18n";
+  import { lang, t } from "../../lib/i18n";
+  import { helpUrl, HANDBOOK_URL, openHelp } from "../../lib/help";
   import { appVersion, loadVersion } from "../../lib/version";
   import { openUrl } from "../../lib/api";
   import { errText } from "../../lib/engineText";
@@ -56,6 +57,8 @@
     <dd>{$t("ab_tech_val")}</dd>
     <dt>{$t("ab_platforms")}</dt>
     <dd>{$t("ab_platforms_val")}</dd>
+    <dt>{$t("ab_handbook")}</dt>
+    <dd><button type="button" class="lnk-btn" data-testid="ab-handbook" title={helpUrl("", $lang)} onclick={() => openHelp("", $lang)}>{HANDBOOK_URL}</button></dd>
     <dt>{$t("ab_source")}</dt>
     <dd><button type="button" class="lnk-btn" data-testid="ab-source" onclick={() => oeffnen(REPO_URL)}>{REPO_URL}</button></dd>
     <dt>{$t("ab_issues")}</dt>

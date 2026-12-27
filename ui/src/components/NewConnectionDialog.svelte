@@ -1,7 +1,9 @@
 <script lang="ts">
   import { portOn } from "../lib/portStatus";
   import { allProfiles, defaultProfile, profileById, profileForLocal, profileLabel } from "../lib/ownCalls";
+  import HelpButton from "./HelpButton.svelte";
   import Icon from "./Icon.svelte";
+  import { dialogPages } from "../lib/help";
   import { t, fill } from "../lib/i18n";
   import { connect, listStations, previewSsid, queryLog, type LogEntry, type SessionId, type SsidPreview, type Station } from "../lib/api";
   import { buildSuggestions, recentOutgoing, suggestPort, type CallSuggestion } from "../lib/callSuggest";
@@ -283,6 +285,7 @@
       <header>
         <span style="color:var(--accent)"><Icon name="plug" /></span>
         <h2 id="nc-titel">{$t("nc_title")}</h2>
+        <HelpButton page={dialogPages.connection} />
         <button type="button" class="icon-btn" aria-label={$t("close")} onclick={schliessen}><Icon name="x" /></button>
       </header>
       {#if zuletzt.length}

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { errText } from "../../lib/engineText";
   import { tick, untrack } from "svelte";
+  import HelpButton from "../HelpButton.svelte";
   import Icon from "../Icon.svelte";
+  import { portPage } from "../../lib/help";
   import SwitchRow from "./SwitchRow.svelte";
   import AudioLevel from "./AudioLevel.svelte";
   import { t, fill } from "../../lib/i18n";
@@ -1466,7 +1468,7 @@
 {/snippet}
 
 <form class="card port-form" bind:this={formular} onsubmit={speichern} novalidate>
-  <h3><Icon name={bearbeite === null ? "plus" : "net"} small />{bearbeite === null ? $t("po_add_title") : $t("po_edit_title")}</h3>
+  <h3><Icon name={bearbeite === null ? "plus" : "net"} small />{bearbeite === null ? $t("po_add_title") : $t("po_edit_title")}<span class="head-help"><HelpButton page={portPage(f.kind, f.init)} /></span></h3>
   <div class="form-grid">
     <label class="field"
       ><span>{$t("po_kind")}</span><select id="p-kind" bind:value={f.kind}

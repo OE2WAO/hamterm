@@ -70,6 +70,27 @@ describe("PortsPanel", () => {
     ziel = document.body.appendChild(document.createElement("div"));
   });
 
+  it("Hilfe-Knopf folgt der Port-Art und dem Kenwood-Profil", async () => {
+    const c = mount(PortsPanel, { target: ziel });
+    const seite = () => (ziel.querySelector("form.port-form [data-help]") as HTMLElement).dataset.help;
+    const waehlen = async (id: string, v: string) => {
+      const el = ziel.querySelector(`#${id}`) as HTMLSelectElement;
+      el.value = v;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      await warten();
+    };
+    await warten();
+    expect(seite()).toBe("ports/axudp");
+    await waehlen("p-kind", "soundcard");
+    expect(seite()).toBe("ports/soundcard");
+    await waehlen("p-kind", "kiss_serial");
+    await waehlen("p-init", "none");
+    expect(seite()).toBe("ports/kiss-serial");
+    await waehlen("p-init", "kenwood");
+    expect(seite()).toBe("ports/kenwood");
+    unmount(c);
+  });
+
   it("legt einen gültigen AXUDP-Port an und speichert ihn", async () => {
     const c = mount(PortsPanel, { target: ziel });
     ausfuellen(ziel, "HAMNET OE2XZR", "44.143.40.90", "10094", "10094");

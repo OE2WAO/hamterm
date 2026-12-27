@@ -2,7 +2,9 @@
   import { errText } from "../lib/engineText";
   import { onMount } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
+  import HelpButton from "./HelpButton.svelte";
   import Icon from "./Icon.svelte";
+  import { dialogPages } from "../lib/help";
   import { t, fill } from "../lib/i18n";
   import { fileInfo, prepareImage, savePastedImage, sendFile, type TxCompression } from "../lib/api";
   import { formatBytes } from "../lib/format";
@@ -216,6 +218,7 @@
     <header>
       <span style="color:var(--accent)"><Icon name="clip" /></span>
       <h2 id="xf-titel">{$t("xfer_title")}</h2>
+      <HelpButton page={dialogPages.file} />
       <button type="button" class="icon-btn" aria-label={$t("close")} onclick={onclose}><Icon name="x" /></button>
     </header>
     <div class="dlg-body" data-testid="xf-body">
