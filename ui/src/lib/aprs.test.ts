@@ -447,6 +447,8 @@ describe("Temperatur und mittige Beschriftung", () => {
     expect(weatherTempC(null)).toBeNull();
     // „t“ in der Position zählt nicht
     expect(weatherTempC("!4748.21N/01306.58E_090/005g010")).toBeNull();
+    // Kein Sensor: Manche Stationen senden dafür -999.
+    expect(weatherTempC("!L6p,0Rud__ xG.../...g...t-999r...p...P...h00b-154-6LoRa iGate")).toBeNull();
   });
   it("Farben: unter 0 blau, ab 30 orange, dazwischen gelb", () => {
     expect([-1, 0, 29, 30].map(tempClass)).toEqual(["cold", "mild", "mild", "hot"]);

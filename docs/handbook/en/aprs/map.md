@@ -44,7 +44,7 @@ The **F** button below the map hides implausible points, such as jumps over many
 
 ![Temperature map](/shots/en/aprs-weather.png)
 
-hamterm leaves out obviously wrong readings.
+hamterm leaves out obviously wrong readings. Next to the callsign they are shown on a grey background.
 
 ## Keyboard shortcuts {#keys}
 

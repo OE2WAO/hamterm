@@ -44,7 +44,7 @@ Der Knopf **F** unter der Karte blendet unglaubwürdige Punkte aus, etwa Sprüng
 
 ![Temperaturkarte](/shots/de/aprs-weather.png)
 
-Offensichtlich falsche Messwerte lässt hamterm dabei weg.
+Offensichtlich falsche Messwerte lässt hamterm dabei weg. Neben dem Rufzeichen stehen sie auf grauem Grund.
 
 ## Tastenkürzel {#keys}
 

@@ -413,14 +413,14 @@ export function centerLabels(items: LabelItem[], dy: Map<string, number>): Map<s
 
 /**
  * Temperatur in °C (gerundet) aus einem Wetterbericht (`t` mit drei Zeichen in °F, z. B. `t042`,
- * `t-05`); `null` ohne gültige Angabe (`t...`).
+ * `t-05`); `null` ohne gültige Angabe (`t...`, `t-999` = kein Sensor).
  */
 export function weatherTempC(weather: string | null | undefined): number | null {
   if (!weather) return null;
   const m = /t(-\d\d|\d{3})/.exec(weatherSplit(weather).rest);
   if (!m) return null;
   const f = Number(m[1]);
-  if (!Number.isFinite(f) || f < -99 || f > 199) return null;
+  if (!Number.isFinite(f) || f <= -99 || f > 199) return null;
   const c = Math.round(((f - 32) * 5) / 9);
   return c === 0 ? 0 : c;
 }

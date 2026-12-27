@@ -74,7 +74,8 @@ export function weatherValues(weather: string | null | undefined): WxValues {
         v.gust = x * MPH_KMH;
         break;
       case "t":
-        if (x >= -99 && x <= 199) v.temp = ((x - 32) * 5) / 9;
+        // -99 ist der Anfang von `t-999` (kein Sensor), keine Messung.
+        if (x > -99 && x <= 199) v.temp = ((x - 32) * 5) / 9;
         break;
       case "r":
         v.rain1 = x * INCH100_MM;

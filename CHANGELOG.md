@@ -12,6 +12,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ### Geändert
 - **Neu verbinden:** „Neu verbinden“ und „Port oder Pfad ändern …“ übernehmen jetzt den ganzen Weg aus dem Kopf des Tabs, auch die von Hand verbundenen Knoten.
+- **APRS-Karte:** Unplausible Temperaturen stehen neben dem Rufzeichen jetzt auf grauem statt auf farbigem Grund, in jeder Kartenansicht.
 
 ### Behoben
 - **Neue Verbindung:** Gespeicherter Pfad und bevorzugter Port eines Kontakts stehen jetzt auch dann im Fenster, wenn die Station über „zuletzt“ oder die Schnellauswahl gewählt wird, und lassen sich vor dem Verbinden ändern.
@@ -19,6 +20,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **AutoBIN-Empfang:** Ein `#` im Dateinamen bleibt erhalten; aus „C#.pdf“ wurde bisher „.pdf“. (Beitrag von udvlp)
 - **DIDADIT-Empfang:** Fehlt unterwegs ein Block, fordert hamterm die fehlenden Teile nach, statt die Übertragung abzubrechen. (Beitrag von udvlp)
 - **DIDADIT fortsetzen:** Eine fortgesetzte Übertragung schickt die Prüfsumme der ganzen Datei mit; Paxon verwarf die Daten bisher. (Beitrag von udvlp)
+- **Temperaturkarte:** Wetterstationen ohne Temperatursensor (Meldung -999) zählen nicht mehr als −73 °C, und unmögliche Werte (unter −60 oder über 60 °C) fallen auch dann heraus, wenn kaum Nachbarstationen da sind; bisher färbten sie die Umgebung mit.
 - **KISS-Kanal 12:** Senden auf Kanal 12 eines TNC war nicht möglich. (Beitrag von udvlp)
 
 ## [0.9.8] – 2026-12-27

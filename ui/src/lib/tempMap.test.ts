@@ -86,6 +86,17 @@ describe("Plausibilität der Temperaturen", () => {
     expect(tempOutliers([st("A", 0, 0, 0, 400), st("X", 0.01, 0, 20, 400)]).size).toBe(0);
   });
 
+  it("unmögliche Werte fallen auch ohne genügend Nachbarn heraus", () => {
+    const s = [st("KALT", 0, 0, -72.8, 105), st("HEISS", 0.2, 0, 85, 110), st("A", 0.3, 0, 4, 120), st("FROST", 0.8, 0, -35, 900)];
+    expect([...tempOutliers(s)].sort()).toEqual(["HEISS", "KALT"]);
+  });
+
+  it("unmögliche Werte zählen nicht als Nachbarn", () => {
+    // Mit KALT und KALT2 wären es genug Nachbarn, um A und B zu verwerfen.
+    const s = [st("KALT", 0, 0, -72.8, 400), st("KALT2", 0.01, 0, -72.8, 400), st("KALT3", 0, 0.01, -72.8, 400), st("A", 0.02, 0, 4, 400), st("B", 0, 0.02, 5, 400)];
+    expect([...tempOutliers(s)].sort()).toEqual(["KALT", "KALT2", "KALT3"]);
+  });
+
   it("dünn besetzt: die nächsten Nachbarn bis 100 km zählen (S57PNX-10 am 21.12.2026)", () => {
     // Nur zwei Nachbarn in 40 km, weitere bei etwa 55 bis 85 km.
     const s = [st("PNX", 0, 0, 25.6, 22), st("A", 0.1, 0, 11, 197), st("B", 0, 0.15, 8, 18), st("C", 0.5, 0, 6, 688), st("D", 0.7, 0.2, 9, 250)];

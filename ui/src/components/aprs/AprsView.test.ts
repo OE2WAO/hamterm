@@ -360,6 +360,39 @@ describe("AprsView", () => {
     unmount(c);
   });
 
+  it("unplausible Temperatur: graue Pille auch ohne Temperaturkarte, nach einem plausiblen Wert wieder farbig", async () => {
+    view.set("aprs");
+    loadSettings(einstellungen());
+    vi.mocked(L.divIcon).mockClear();
+    const c = mount(AprsView, { target: ziel });
+    onTestFinished(() => {
+      applyStations({ stations: [], removed: ["W1", "W2", "W3", "WX", "ALT"] });
+      void unmount(c);
+    });
+    const jetzt = Date.now();
+    const wx = (key: string, lat: number, lon: number, tF: string, ms = jetzt): AprsStation => ({
+      ...station(key, ms, lat),
+      pos: { lat, lon },
+      weather: `!4748.21N/01306.58E_270/005t${tF}`,
+    });
+    const pille = (key: string) => {
+      const html = vi.mocked(L.divIcon).mock.calls.map((x) => String(x[0]?.html)).filter((h) => h.includes(`>${key}<`));
+      return /class="tmp (\w+)"/.exec(html.at(-1) ?? "")?.[1];
+    };
+    applyStations({
+      stations: [wx("W1", 47.8, 13.04, "034"), wx("W2", 47.83, 13.04, "034"), wx("W3", 47.8, 13.07, "035"), wx("WX", 47.815, 13.055, "070"), wx("ALT", 40, 13, "185", jetzt - 2 * 3_600_000)],
+      removed: [],
+    });
+    flushSync();
+    await new Promise((r) => setTimeout(r, 20));
+    flushSync();
+    expect(["W1", "W2", "W3", "WX", "ALT"].map(pille)).toEqual(["mild", "mild", "mild", "off", "off"]);
+    // Neuer, plausibler Wert: sofort wieder farbig.
+    applyStations({ stations: [wx("WX", 47.815, 13.055, "036")], removed: [] });
+    flushSync();
+    expect(pille("WX")).toBe("mild");
+  });
+
   it("Temperaturkarte: Ausreißer ausgeblendet (Hinweis), NET lädt den Ausschnitt nach und hört danach auf", async () => {
     view.set("aprs");
     const e = einstellungen();

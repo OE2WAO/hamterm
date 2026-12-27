@@ -108,6 +108,11 @@ export interface TempStation {
   h: number | null;
 }
 
+/** Außerhalb davon (°C) ist ein Wert auch ohne Nachbarn unplausibel (Sensorfehler). */
+export const PLAUS_ABS_MIN = -60;
+export const PLAUS_ABS_MAX = 60;
+/** Wert, den es im Freien nicht gibt (Sensorfehler). */
+export const tempImpossible = (c: number): boolean => c < PLAUS_ABS_MIN || c > PLAUS_ABS_MAX;
 /** Nachbarn in diesem Umkreis (km) zählen für die Prüfung. */
 export const PLAUS_RADIUS_KM = 40;
 /** Sind es dort weniger als `PLAUS_NEAREST`, zählen die nächsten so vielen bis zu dieser Entfernung (km). */
@@ -145,12 +150,19 @@ export function plausAllowed(a: TempStation, b: TempStation, km: number): number
  * von `PLAUS_RADIUS_KM`, bei dünner Besetzung die nächsten bis `PLAUS_FAR_KM`. Erlaubt ist
  * `PLAUS_BASE_K` plus 1 K je 100 m Höhenunterschied (SRTM); fehlt eine Höhe, wächst die Toleranz
  * stattdessen mit der Entfernung. Der auffälligste Ausreißer fällt zuerst weg und zählt danach nicht
- * mehr als Nachbar, damit sich mehrere falsche Werte nicht gegenseitig stützen. Liefert die Schlüssel.
+ * mehr als Nachbar, damit sich mehrere falsche Werte nicht gegenseitig stützen. Werte außerhalb von
+ * `PLAUS_ABS_MIN` bis `PLAUS_ABS_MAX` fallen immer weg, auch ohne Nachbarn. Liefert die Schlüssel.
  */
 export function tempOutliers(stations: TempStation[]): Set<string> {
   const out = new Set<string>();
   // Grobe Vorauswahl über die Breite (1° ≈ 111 km), damit nicht jede mit jeder verglichen wird.
-  const st = [...stations].sort((a, b) => a.lat - b.lat);
+  const st = stations
+    .filter((s) => {
+      const bad = tempImpossible(s.t);
+      if (bad) out.add(s.key);
+      return !bad;
+    })
+    .sort((a, b) => a.lat - b.lat);
   const dLat = PLAUS_FAR_KM / 111;
   /** Je Station die Nachbarn nach Entfernung: Nummer, km und Überschreitung der erlaubten Abweichung (K). */
   const near: { j: number; km: number; over: number }[][] = st.map(() => []);

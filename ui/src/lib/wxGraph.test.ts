@@ -39,6 +39,8 @@ describe("Wetterwerte zerlegen", () => {
   });
 
   it("ohne Position (c/s) und negative Temperatur; Helligkeit über 1000", () => {
+    // Kein Sensor: Manche Stationen senden dafür -999.
+    expect(weatherValues("!L6p,0Rud__ xG.../...g...t-999r...p...P...h00b-154-6LoRa iGate").temp).toBeUndefined();
     const v = weatherValues("_10090556c220s004g005t-05l050");
     expect(v.dir).toBe(220);
     expect(v.wind).toBeCloseTo(6.44, 1);

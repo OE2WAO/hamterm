@@ -42,7 +42,7 @@
   import { keepLevels, keepTileLayer } from "../../lib/keepTiles";
   import type { MapLook } from "../../lib/api";
   import MapViewMenu from "./MapViewMenu.svelte";
-  import { TEMP_MAX, TEMP_MIN, tempColorSmooth, tempGrid, tempOutliers, tempRadius, type TempStation } from "../../lib/tempMap";
+  import { TEMP_MAX, TEMP_MIN, tempColorSmooth, tempGrid, tempImpossible, tempOutliers, tempRadius, type TempStation } from "../../lib/tempMap";
   import { weatherValues } from "../../lib/wxGraph";
   import WxGraphs from "./WxGraphs.svelte";
   import { filterTrack, type FilteredTrack } from "../../lib/trackFilter";
@@ -230,6 +230,7 @@
     return () => {
       stopBox();
       clearInterval(clock);
+      clearTimeout(checkTimer);
       clearTimeout(tempTimer);
       clearTimeout(netViewTimer);
       if (netViewSent) void aprsNetView(null).catch(() => {});
@@ -454,6 +455,8 @@
     labelsDirty = false;
   }
   const markers = new Map<string, Eintrag>();
+  /** Unplausible Temperaturen: Station → Wetterbericht, für den das gilt (graue Pille). */
+  let badTemps = $state.raw(new Map<string, string | null>());
   /** Spurfilter (Taste f, wie aprsmap), ab Werk an. */
   let trackFilter = $derived($settings?.map?.track_filter ?? true);
   /** Gefilterte Spuren; jede Änderung einer Station bringt ein neues Feld `track`. */
@@ -517,6 +520,7 @@
     const wx = wxMode;
     const tf = trackFilter;
     const tu = $units.temp;
+    const bad = badTemps;
     viewTick;
     const age = showAge;
     if (!m) return;
@@ -552,15 +556,16 @@
       const symSig = s.symbol ? s.symbol.table + s.symbol.code : "";
       const t = weatherTempC(s.weather);
       const tmp = t === null ? "" : `${Math.round(tempValue(t, tu))}°`;
+      const tmpCls = t === null ? "" : bad.get(s.key) === s.weather ? "off" : tempClass(t);
       const wind = weatherWind(s.weather);
       const windSig = wind ? `${wind.dir}/${wind.kn}` : "";
       const ageTxt = age ? ageShort(t0 - s.last_ms) : "";
-      const sig = `${symSig}|${names}|${istSel}|${s.name}|${tmp}|${windSig}|${obj}|${ageTxt}`;
+      const sig = `${symSig}|${names}|${istSel}|${s.name}|${tmp}|${tmpCls}|${windSig}|${obj}|${ageTxt}`;
       const posSig = `${s.pos.lat}|${s.pos.lon}`;
       const icon = () =>
         L.divIcon({
           className: "aprs-mk-wrap",
-          html: `<span class="aprs-mk${istSel ? " sel" : ""}${obj ? " obj" : ""}">${wind ? windBarbSvg(wind, s.pos!.lat < 0) : ""}${symbolHtml(s.symbol, 24)}${names ? `<span class="lbl" title="${esc(rfTitle)}">${esc(s.name)}${t === null ? "" : `<span class="tmp ${tempClass(t)}">${tmp}</span>`}${ageTxt ? `<span class="age">${ageTxt}</span>` : ""}</span>` : ""}</span>`,
+          html: `<span class="aprs-mk${istSel ? " sel" : ""}${obj ? " obj" : ""}">${wind ? windBarbSvg(wind, s.pos!.lat < 0) : ""}${symbolHtml(s.symbol, 24)}${names ? `<span class="lbl" title="${esc(rfTitle)}">${esc(s.name)}${t === null ? "" : `<span class="tmp ${tmpCls}">${tmp}</span>`}${ageTxt ? `<span class="age">${ageTxt}</span>` : ""}</span>` : ""}</span>`,
           iconSize: [24, 24],
           iconAnchor: [12, 12],
         });
@@ -1051,7 +1056,43 @@
       .finally(() => {
         heightsPending = false;
         if (wxMode === 2) drawTemp();
+        else checkTemps();
       });
+  }
+
+  /** Temperaturen prüfen: Stationen mit aktuellem Wert und die Schlüssel der unplausiblen davon. */
+  function checkTemps(): { cand: { s: AprsStation; t: number }[]; bad: Set<string> } {
+    const t0 = Date.now();
+    const cand: { s: AprsStation; t: number }[] = [];
+    const missing: AprsStation[] = [];
+    const marked = new Map<string, string | null>();
+    for (const s of stations) {
+      if (!s.pos || s.pos_implausible) continue;
+      const t = weatherValues(s.weather).temp;
+      if (t === undefined) continue;
+      if (t0 - s.last_ms > TEMP_KEEP_MS) {
+        // Veraltet: nicht mehr vergleichen, das letzte Ergebnis bleibt.
+        if (tempImpossible(t) || badTemps.get(s.key) === s.weather) marked.set(s.key, s.weather);
+        continue;
+      }
+      cand.push({ s, t });
+      if (!heights.has(stationHeightKey(s))) missing.push(s);
+    }
+    loadHeights(missing);
+    const checked: TempStation[] = cand.map(({ s, t }) => ({
+      key: s.key,
+      lat: s.pos!.lat,
+      lon: s.pos!.lon,
+      t,
+      h: heights.get(stationHeightKey(s)) ?? null,
+    }));
+    const bad = tempOutliers(checked);
+    outlierCount = bad.size;
+    outlierByHeight = checked.some((c) => c.h !== null);
+    for (const { s } of cand) if (bad.has(s.key)) marked.set(s.key, s.weather);
+    // Nur bei Änderung setzen, sonst würden alle Beschriftungen neu geprüft.
+    if (marked.size !== badTemps.size || [...marked].some(([k, w]) => badTemps.get(k) !== w)) badTemps = marked;
+    return { cand, bad };
   }
 
   function drawTemp(): void {
@@ -1068,27 +1109,7 @@
     cv.width = size.x;
     cv.height = size.y;
     L.DomUtil.setPosition(cv, m.containerPointToLayerPoint([0, 0]));
-    const t0 = Date.now();
-    const cand: { s: AprsStation; t: number }[] = [];
-    const missing: AprsStation[] = [];
-    for (const s of stations) {
-      if (!s.pos || s.pos_implausible || t0 - s.last_ms > TEMP_KEEP_MS) continue;
-      const t = weatherValues(s.weather).temp;
-      if (t === undefined) continue;
-      cand.push({ s, t });
-      if (!heights.has(stationHeightKey(s))) missing.push(s);
-    }
-    loadHeights(missing);
-    const checked: TempStation[] = cand.map(({ s, t }) => ({
-      key: s.key,
-      lat: s.pos!.lat,
-      lon: s.pos!.lon,
-      t,
-      h: heights.get(stationHeightKey(s)) ?? null,
-    }));
-    const bad = tempOutliers(checked);
-    outlierCount = bad.size;
-    outlierByHeight = checked.some((c) => c.h !== null);
+    const { cand, bad } = checkTemps();
     const pts = [];
     for (const { s, t } of cand) {
       if (bad.has(s.key)) continue;
@@ -1133,6 +1154,22 @@
       tempTimer = undefined;
       drawTemp();
     }, 0);
+  });
+
+  // Ohne Temperaturkarte prüfen, höchstens alle 5 s: Die Pille unplausibler Werte ist in jeder Ansicht grau.
+  let checkTimer: ReturnType<typeof setTimeout> | undefined;
+  let checkedAt = 0;
+  $effect(() => {
+    void stations;
+    if (wxMode === 2 || checkTimer) return;
+    checkTimer = setTimeout(
+      () => {
+        checkTimer = undefined;
+        checkedAt = Date.now();
+        if (wxMode !== 2) checkTemps();
+      },
+      Math.max(0, checkedAt + 5000 - Date.now()),
+    );
   });
 
   // ---- NET: Ausschnitt der Temperaturkarte zusätzlich empfangen ----
@@ -1854,6 +1891,10 @@
   }
   :global(.aprs-mk .lbl .tmp.hot) {
     background: #f97316;
+  }
+  /* Unplausibler Wert */
+  :global(.aprs-mk .lbl .tmp.off) {
+    background: #9ca3af;
   }
   /* Farbe, Breite und Deckkraft der Spuren setzt Leaflet je Station (trackColor). */
   :global(path.aprs-track) {
