@@ -653,6 +653,43 @@ async fn autobin_send_over_modem_is_bounded_and_complete() {
     );
 }
 
+/// `#ABORT#` als einzelnes Stück vom Datenport ist Dateiinhalt.
+#[tokio::test]
+async fn autobin_abort_marker_over_modem_is_data() {
+    let mut t = T::new(AcceptMode::All, false);
+    t.connected("N5CAL", 1);
+    for part in [&b"#BIN#11#a.bin\r"[..], b"#ABORT#\r", b"abc"] {
+        t.ev(ExtModemEvent::Data(part.to_vec()));
+    }
+    assert_eq!(
+        transfer_states(&t.events()).last(),
+        Some(&TransferState::Done)
+    );
+    let got = std::fs::read(t.dir.path().join("a.bin")).unwrap();
+    assert_eq!(got, b"#ABORT#\rabc");
+}
+
+/// Nach Abbruch des Empfangs: Das Modem zählt keine Frames und liefert mit
+/// langen Pausen; der Rest darf trotzdem nicht im Terminal erscheinen.
+#[tokio::test(start_paused = true)]
+async fn autobin_abort_over_modem_swallows_late_rest() {
+    let mut t = T::new(AcceptMode::All, false);
+    t.connected("N5CAL", 1);
+    t.ev(ExtModemEvent::Data(b"#BIN#1000#a.bin\r12345".to_vec()));
+    t.cmds();
+    t.events();
+    t.e.abort_transfer(modem_sid(&t)).unwrap();
+    assert_eq!(data_of(&t.cmds()), b"#ABORT#\r");
+    tokio::time::advance(Duration::from_secs(10)).await;
+    t.e.tick();
+    t.ev(ExtModemEvent::Data(b"BINAER\r".to_vec()));
+    let shown = t
+        .events()
+        .iter()
+        .any(|e| matches!(e, Event::SessionData { text, .. } if text.contains("BINAER")));
+    assert!(!shown, "Binärdaten im Terminal");
+}
+
 fn modem_sid(t: &T) -> SessionId {
     t.e.modem_session(P1).expect("Modemsitzung")
 }

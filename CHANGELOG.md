@@ -4,6 +4,13 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ## Noch nicht veröffentlicht
 
+### Behoben
+- **AutoBIN abbrechen:** „Abbrechen“ meldet der Gegenstelle jetzt in beiden Richtungen das Ende (`#ABORT#`, wie Paxon), und hamterm beachtet deren Abbruch; bisher lief die Übertragung weiter oder hamterm wartete bis zu 120 s. (Beitrag von udvlp)
+- **AutoBIN-Empfang:** Ein `#` im Dateinamen bleibt erhalten; aus „C#.pdf“ wurde bisher „.pdf“. (Beitrag von udvlp)
+- **DIDADIT-Empfang:** Fehlt unterwegs ein Block, fordert hamterm die fehlenden Teile nach, statt die Übertragung abzubrechen. (Beitrag von udvlp)
+- **DIDADIT fortsetzen:** Eine fortgesetzte Übertragung schickt die Prüfsumme der ganzen Datei mit; Paxon verwarf die Daten bisher. (Beitrag von udvlp)
+- **KISS-Kanal 12:** Senden auf Kanal 12 eines TNC war nicht möglich. (Beitrag von udvlp)
+
 ## [0.9.8] – 2026-12-27
 
 ### Neu

@@ -87,6 +87,15 @@ impl SessionLink {
         }
     }
 
+    /// Wie `send`, aber ungeteilt in einem I-Frame. Das Modem überträgt einen
+    /// Bytestrom ohne Framegrenzen, dort ist es ein gewöhnliches `send`.
+    pub(super) fn send_whole(&mut self, data: &[u8], now_ms: u64) -> (SendId, Vec<LinkOutput>) {
+        match self {
+            SessionLink::Ax25(l) => l.send_whole(data, now_ms),
+            SessionLink::Modem(m) => m.send(data, now_ms),
+        }
+    }
+
     pub(super) fn tick(&mut self, now_ms: u64) -> Vec<LinkOutput> {
         match self {
             SessionLink::Ax25(l) => l.tick(now_ms),

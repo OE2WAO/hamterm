@@ -29,6 +29,7 @@ use super::{
     end_block_len, skip_bytes, TransferDirection, TransferInfo, TransferProtocol, TransferState,
     TxPrep, Xfer, MAX_RECEIVE_BYTES, PROGRESS_MS,
 };
+use crate::engine::session_link::SessionLink;
 use crate::engine::state::Engine;
 use crate::engine::{CommandReply, SessionId};
 use crate::transfer::autobin::{crc_thp, dos_time, BinHeader};
@@ -248,7 +249,8 @@ impl Engine {
             return data.len();
         };
         let heard = s.link.stats().rx_frames;
-        let abort = whole && data == ABORT_FRAME;
+        // Ein Modem liefert Stücke ohne Framegrenzen: dort nur Daten.
+        let abort = whole && data == ABORT_FRAME && matches!(s.link, SessionLink::Ax25(_));
         match s.xfer.as_mut() {
             // AutoBIN nach eigenem Abbruch: Der Sender hat aufgehört.
             Some(Xfer::Skip {
@@ -513,7 +515,12 @@ impl Engine {
         };
         let port = s.port;
         if remaining > 0 {
-            let quiet_ms = ABORT_QUIET_MS.min(timeout);
+            // Ein Modem zählt keine Frames und liefert mit langen Pausen:
+            // dort gilt die volle Frist.
+            let quiet_ms = match s.link {
+                SessionLink::Ax25(_) => ABORT_QUIET_MS.min(timeout),
+                SessionLink::Modem(_) => timeout,
+            };
             s.xfer = Some(Xfer::Skip {
                 remaining,
                 deadline: now + quiet_ms,
@@ -1066,6 +1073,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn abort_frame_in_automation_is_data() {
+        let mut t = engine(true);
+        let s = t.e.sessions.get_mut(&t.id).unwrap();
+        s.automation = true;
+        s.automation_didadit = true;
+        let data = b"abc#ABORT#\rfalscher Text der Box\r";
+        t.e.automation_rx(t.id, format!("{}\r", header(data, "a.bin")).as_bytes());
+        t.events();
+        for part in [&data[..3], &data[3..11], &data[11..]] {
+            t.e.automation_rx(t.id, part);
+        }
+        let ev = t.events();
+        let last = transfers(&ev).pop().unwrap();
+        assert_eq!((last.state, last.crc_ok), (TransferState::Done, Some(true)));
+        assert_eq!(text_of(&ev), "");
+    }
+
+    #[tokio::test]
     async fn abort_text_inside_a_data_frame_is_data() {
         let mut t = engine(true);
         let data = b"x\r#ABORT#\ry";
@@ -1360,7 +1385,7 @@ mod tests {
                 },
                 0,
             );
-            s.link = link;
+            s.link = SessionLink::Ax25(link);
             t.e.send_autobin_abort(t.id);
             // Mit //COMP ungepackt hinter der Kennung 255, weil das kürzer ist.
             let want = if comp { "ÿ#ABORT#\n" } else { "#ABORT#\n" };

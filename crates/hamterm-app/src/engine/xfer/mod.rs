@@ -605,7 +605,10 @@ impl Engine {
                 }
                 Some((_, true)) => {
                     // AutoBIN-Daten (oder Rest nach Abbruch verschlucken).
-                    let n = self.rx_binary(id, rest);
+                    // `#ABORT#` gilt hier nie: Boxen senden es nicht, und der
+                    // Inhalt stammt von Dritten. Als Abbruch gelesen, würde
+                    // der Rest der Datei als Text der Box ausgewertet.
+                    let n = self.rx_binary(id, rest, false);
                     rest = &rest[n..];
                     continue;
                 }
