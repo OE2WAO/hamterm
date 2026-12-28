@@ -27,6 +27,9 @@ pub enum Query {
     Messages,
     /// `?APRSO`: eigene Objekte
     Objects,
+    /// `?VER`, `?APRSV`, `?ABOUT`: Programm und Version (nicht in APRS
+    /// 1.0.1, aber verbreitet)
+    Version,
 }
 
 /// Gebiet einer allgemeinen Anfrage.
@@ -58,7 +61,8 @@ pub fn directed(text: &str) -> Option<Query> {
     match (cmd, arg) {
         ("?APRSP", None) => Some(Query::Position),
         ("?APRSS", None) => Some(Query::Status),
-        ("?APRST" | "?PING?", None) => Some(Query::Path),
+        ("?APRST" | "?PING?" | "?PING", None) => Some(Query::Path),
+        ("?VER" | "?VER?" | "?APRSV" | "?ABOUT", None) => Some(Query::Version),
         ("?APRSD", None) => Some(Query::Directs),
         ("?APRSM", None) => Some(Query::Messages),
         ("?APRSO", None) => Some(Query::Objects),
@@ -67,6 +71,19 @@ pub fn directed(text: &str) -> Option<Query> {
         }
         _ => None,
     }
+}
+
+/// Eigener Text als Anfrage zum Senden (in Großbuchstaben, manche Programme
+/// unterscheiden sie), sonst `None`. Anfragen gehen nach APRS 1.0.1 einmal
+/// hinaus, ohne Nummer und damit ohne Quittung; das gilt auch für bekannte
+/// Anfragen, die hamterm selbst nicht beantwortet.
+pub fn outgoing(text: &str) -> Option<String> {
+    /// Bekannte Anfragen, die `directed` nicht erkennt.
+    const OTHERS: [&str; 10] = [
+        "?APRS?", "?APRSB", "?APRSL", "?CPU", "?DX", "?IGATE", "?IGATE?", "?WX", "?WX?", "?ABOUT?",
+    ];
+    let up = text.trim().to_ascii_uppercase();
+    (directed(&up).is_some() || OTHERS.contains(&up.as_str())).then_some(up)
 }
 
 /// Infofeld als allgemeine Anfrage `?APRS?` an alle, wahlweise mit Gebiet
@@ -114,6 +131,11 @@ mod tests {
             ("?APRSH oe5xyz-9 ", Query::Heard("OE5XYZ-9".into())),
             ("?APRSM", Query::Messages),
             ("?APRSO", Query::Objects),
+            ("?PING", Query::Path),
+            ("?VER", Query::Version),
+            ("?ver?", Query::Version),
+            ("?APRSV", Query::Version),
+            ("?ABOUT", Query::Version),
         ] {
             assert_eq!(directed(text), Some(want), "{text}");
         }
@@ -135,6 +157,33 @@ mod tests {
             "?WX?",
         ] {
             assert_eq!(directed(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn outgoing_queries_recognized_and_uppercase() {
+        for (text, want) in [
+            ("?ver", "?VER"),
+            (" ?aprsp ", "?APRSP"),
+            ("?aprsh oe5xyz-9", "?APRSH OE5XYZ-9"),
+            ("?APRSL", "?APRSL"),
+            ("?aprs?", "?APRS?"),
+            ("?WX?", "?WX?"),
+            ("?cpu", "?CPU"),
+        ] {
+            assert_eq!(outgoing(text).as_deref(), Some(want), "{text}");
+        }
+        // Gewöhnlicher Text behält Nummer, Wiederholung und Schreibweise.
+        for text in [
+            "",
+            "?",
+            "?Que tal?",
+            "?wer da",
+            "Hallo?",
+            "?APRSP bitte",
+            "?APRSDATEN",
+        ] {
+            assert_eq!(outgoing(text), None, "{text}");
         }
     }
 

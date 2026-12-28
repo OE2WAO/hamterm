@@ -105,6 +105,7 @@ fn state_name(s: OutState) -> &'static str {
         OutState::Rejected => "rejected",
         OutState::GaveUp => "gave_up",
         OutState::Paused => "paused",
+        OutState::Sent => "sent",
     }
 }
 
@@ -116,6 +117,7 @@ fn state_from(name: &str) -> OutState {
         "acked" => OutState::Acked,
         "rejected" => OutState::Rejected,
         "paused" => OutState::Paused,
+        "sent" => OutState::Sent,
         _ => OutState::GaveUp,
     }
 }
@@ -539,6 +541,7 @@ mod tests {
             OutState::Rejected,
             OutState::GaveUp,
             OutState::Paused,
+            OutState::Sent,
         ] {
             upd.state = Some(st);
             upd.tries = 7;

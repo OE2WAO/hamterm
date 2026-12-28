@@ -776,6 +776,8 @@ export function msgStateLabel(r: AprsMsgRow, fmt: (ms: number) => string): { key
       return { key: "aprs_st_rejected", vars: {} };
     case "gave_up":
       return { key: "aprs_st_gave_up", vars: {} };
+    case "sent":
+      return { key: "aprs_st_sent", vars: {} };
     default:
       return { key: "", vars: {} };
   }

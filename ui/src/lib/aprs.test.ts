@@ -316,6 +316,7 @@ describe("Gespräche und Nachrichtenzustand", () => {
     expect(msgStateLabel(msg(1, { outgoing: true, state: "acked", done_ms: 5 }), f)).toEqual({ key: "aprs_st_acked", vars: { time: "t5" } });
     expect(msgStateLabel(msg(1, { outgoing: true, state: "rejected" }), f).key).toBe("aprs_st_rejected");
     expect(msgStateLabel(msg(1, { outgoing: true, state: "gave_up" }), f).key).toBe("aprs_st_gave_up");
+    expect(msgStateLabel(msg(1, { outgoing: true, state: "sent" }), f).key).toBe("aprs_st_sent");
   });
 
   it("isNewIncoming nur für neue, ungelesene, nicht-Bulletin-Nachrichten an uns", () => {

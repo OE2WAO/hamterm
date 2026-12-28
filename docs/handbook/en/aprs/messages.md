@@ -28,6 +28,7 @@ hamterm rewrites umlauts, so ü becomes ue, because many devices cannot display 
 | ✓ acknowledged | The other station has received it. |
 | [[aprs_st_rejected]] | The other station does not accept it. |
 | [[aprs_st_gave_up]] | No acknowledgement came after 20 attempts. This takes about half a day. |
+| [[aprs_st_sent]] | A query such as `?APRSP` has gone out. It is neither acknowledged nor repeated. |
 
 - **[[aprs_msg_again]]** sends once more right away.
 - **[[aprs_msg_pause]]** and **[[aprs_msg_resume]]** interrupt and continue the repeats.
@@ -58,6 +59,7 @@ Other stations can query yours with short messages. hamterm answers by itself as
 | `?APRSH OE0BBB-9` | whether and when you heard this station |
 | `?APRSM` | sends messages still open for the asking station once more right away |
 | `?APRSO` | your objects; hamterm does not send any and answers “No objects” |
+| `?VER`, `?APRSV` or `?ABOUT` | program and version, for example “hamterm 0.10.0” |
 | `?APRS?` to everyone | your position, over radio only and after a few seconds |
 
 - The answer takes the same way as the query, radio or NET.
@@ -65,7 +67,7 @@ Other stations can query yours with short messages. hamterm answers by itself as
 - The same query from one station is answered at most once a minute, and there are at most ten answers in ten minutes overall.
 - If you hold the beacon with **[[aprs_bc_pause]]**, hamterm does not give your position on request either.
 
-You can ask in the same way: send the station `?APRST` as a message, for example.
+You can ask in the same way: send the station `?APRST` as a message, for example. hamterm sends known queries exactly once and without a number, as the APRS standard requires. If no answer comes, simply ask again. The answer to `?APRSP` is not a message: the position of the station appears on the map.
 
 ## Receiving
 

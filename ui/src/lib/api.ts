@@ -1988,7 +1988,7 @@ export interface AprsStation {
   /** Digipeater, der die eigene Bake zuletzt wiederholt hat. */
   echo_by: string | null;
 }
-export type AprsOutState = "queued" | "waiting" | "acked" | "rejected" | "gave_up" | "paused";
+export type AprsOutState = "queued" | "waiting" | "acked" | "rejected" | "gave_up" | "paused" | "sent";
 export type AprsMsgAction = "kick" | "pause" | "resume" | "discard";
 /** Eine APRS-Nachricht; `own_call` mit SSID, unter der sie lief; Bulletins: `peer` = `BLN<id>/<Absender>`. */
 export interface AprsMsgRow {

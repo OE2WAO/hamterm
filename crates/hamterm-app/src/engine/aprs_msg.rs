@@ -84,16 +84,19 @@ fn is_open(s: Option<OutState>) -> bool {
 }
 
 fn is_done(s: OutState) -> bool {
-    matches!(s, OutState::Acked | OutState::Rejected | OutState::GaveUp)
+    matches!(
+        s,
+        OutState::Acked | OutState::Rejected | OutState::GaveUp | OutState::Sent
+    )
 }
 
-/// Zeile → Eintrag der Warteschlange (nur eigene mit Nummer).
+/// Zeile → Eintrag der Warteschlange (nur eigene).
 fn out_msg(r: &AprsMsgRow) -> Option<OutMsg> {
     Some(OutMsg {
         id: r.id,
         to: r.peer.clone(),
         text: r.text.clone(),
-        number: r.number.clone()?,
+        number: r.number.clone(),
         tries: r.tries,
         last_tx_ms: r.last_tx_ms,
         state: r.state?,
@@ -255,7 +258,7 @@ impl Engine {
         let info = encode::message(
             &order.to,
             &order.text,
-            Some(&order.number),
+            order.number.as_deref(),
             reply.as_deref(),
         );
         if way == NET_PORT {
@@ -363,7 +366,10 @@ impl Engine {
         }
         changed.sort_by_key(|r| r.id);
         for r in &changed {
-            if matches!(r.state, Some(OutState::Acked | OutState::Rejected)) {
+            if matches!(
+                r.state,
+                Some(OutState::Acked | OutState::Rejected | OutState::Sent)
+            ) {
                 q.discard(r.id);
                 self.aprs.msgs.rows.remove(&r.id);
             }
@@ -389,6 +395,9 @@ impl Engine {
         if !addressee_ok(&to) {
             return Err(format!("Empfänger „{to}“ ungültig"));
         }
+        // Anfragen (`?APRSP`, `?VER` …) gehen einmal und ohne Nummer hinaus.
+        let query = hamterm_aprs::query::outgoing(text);
+        let text = query.as_deref().unwrap_or(text);
         // Text so, wie er gesendet wird (ASCII, ohne | ~ {, höchstens 67).
         let wire = encode::message(&to, text, None, None);
         let text = wire.get(11..).unwrap_or("").trim_end().to_string();
@@ -412,7 +421,7 @@ impl Engine {
             peer: to,
             outgoing: true,
             text,
-            number: Some(q.next_number()),
+            number: query.is_none().then(|| q.next_number()),
             state: Some(OutState::Queued),
             tries: 0,
             created_ms,
@@ -424,7 +433,7 @@ impl Engine {
         };
         row.id = store.msg_insert(&row)?;
         let Some(o) = out_msg(&row) else {
-            return Err("Nachricht ohne Nummer".into());
+            return Err("Nachricht ohne Zustand".into());
         };
         if let Some(q) = self.aprs.msgs.queue.as_mut() {
             q.push(o);
@@ -531,7 +540,10 @@ impl Engine {
             .into_iter()
             .find(|r| r.id == id && r.outgoing && !r.bulletin)
             .ok_or_else(not_found)?;
-        if matches!(row.state, Some(OutState::Acked | OutState::Rejected)) {
+        if matches!(
+            row.state,
+            Some(OutState::Acked | OutState::Rejected | OutState::Sent)
+        ) {
             return Err(format!("Nachricht {id} ist schon erledigt"));
         }
         let o = out_msg(&row).ok_or_else(not_found)?;
@@ -814,6 +826,41 @@ mod tests {
         assert!(t.e.aprs_send("OE2ABC", "  ").is_err());
         assert!(t.e.aprs_send("OE2:ABC", "x").is_err());
         assert!(t.e.aprs_send("OE2ABCDEFGH", "x").is_err());
+    }
+
+    /// APRS 1.0.1, Kapitel 15: Anfragen gehen einmal hinaus, ohne Nummer und
+    /// ohne Quittung.
+    #[tokio::test(start_paused = true)]
+    async fn query_sent_once_without_number() {
+        let mut t = tx_engine();
+        t.e.aprs_start();
+        // Eine noch unbestätigte Nachricht an dieselbe Station hält die
+        // Anfrage nicht auf; Reply-Ack hängt an der Anfrage keines.
+        rx(
+            &mut t.e,
+            P1,
+            &aprs_frame("OE2ABC", &[], ":OE2WAO   :Hallo{5"),
+        );
+        send(&mut t.e, "OE2ABC", "offen");
+        run_in(&mut t.e, 0).await;
+        sent_msgs(&mut t.wire1);
+        let row = send(&mut t.e, "OE2ABC", "?ver");
+        assert_eq!((row.text.as_str(), &row.number), ("?VER", &None));
+        run_in(&mut t.e, 10_000).await;
+        assert_eq!(
+            sent_msgs(&mut t.wire1),
+            ["OE2WAO>APHMTM,WIDE2-1::OE2ABC   :?VER"]
+        );
+        let s = stored(&t.fake, row.id);
+        assert_eq!((s.state, s.tries), (Some(OutState::Sent), 1));
+        assert!(s.done_ms.is_some());
+        assert_eq!(s.port, P1.0);
+        assert!(t.e.aprs_msg_action(row.id, AprsMsgAction::Kick).is_err());
+        for _ in 0..60 {
+            run_in(&mut t.e, 5_000).await;
+        }
+        let later = sent_msgs(&mut t.wire1);
+        assert!(!later.is_empty() && later.iter().all(|m| m.contains(":offen{")));
     }
 
     #[tokio::test(start_paused = true)]

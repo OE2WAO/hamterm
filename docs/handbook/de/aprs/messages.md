@@ -28,6 +28,7 @@ Umlaute schreibt hamterm um, aus ü wird ue, denn viele Geräte zeigen sie nicht
 | ✓ bestätigt | Die Gegenstelle hat sie erhalten. |
 | [[aprs_st_rejected]] | Die Gegenstelle nimmt sie nicht an. |
 | [[aprs_st_gave_up]] | Nach 20 Versuchen kam keine Bestätigung. Das dauert etwa einen halben Tag. |
+| [[aprs_st_sent]] | Eine Anfrage wie `?APRSP` ist hinausgegangen. Sie wird nicht bestätigt und nicht wiederholt. |
 
 - **[[aprs_msg_again]]** sendet gleich noch einmal.
 - **[[aprs_msg_pause]]** und **[[aprs_msg_resume]]** unterbrechen die Wiederholungen.
@@ -58,6 +59,7 @@ Andere Stationen können deine Station mit kurzen Nachrichten abfragen. hamterm 
 | `?APRSH OE0BBB-9` | ob und wann du diese Station gehört hast |
 | `?APRSM` | sendet noch offene Nachrichten an den Fragenden gleich noch einmal |
 | `?APRSO` | deine Objekte; hamterm sendet keine und antwortet „No objects“ |
+| `?VER`, `?APRSV` oder `?ABOUT` | Programm und Version, zum Beispiel „hamterm 0.10.0“ |
 | `?APRS?` an alle | deine Position, nur über Funk und nach einigen Sekunden |
 
 - Die Antwort nimmt denselben Weg wie die Anfrage, also Funk oder NET.
@@ -65,7 +67,7 @@ Andere Stationen können deine Station mit kurzen Nachrichten abfragen. hamterm 
 - Dieselbe Anfrage einer Station wird höchstens einmal je Minute beantwortet, insgesamt gibt es höchstens zehn Antworten in zehn Minuten.
 - Hältst du die Bake mit **[[aprs_bc_pause]]** an, nennt hamterm auch auf Anfrage keine Position.
 
-Selbst fragen kannst du genauso: Schicke der Station zum Beispiel `?APRST` als Nachricht.
+Selbst fragen kannst du genauso: Schicke der Station zum Beispiel `?APRST` als Nachricht. Bekannte Anfragen sendet hamterm genau einmal und ohne Nummer, wie es der APRS-Standard vorsieht. Kommt keine Antwort, frage einfach noch einmal. Die Antwort auf `?APRSP` ist keine Nachricht: Die Position der Station erscheint auf der Karte.
 
 ## Empfangen
 

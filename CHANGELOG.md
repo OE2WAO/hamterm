@@ -2,6 +2,14 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
+## Noch nicht veröffentlicht
+
+### Geändert
+- **APRS-Anfragen senden:** Bekannte Anfragen wie `?APRSP` oder `?VER` gehen jetzt genau einmal und ohne Nummer hinaus, wie es der APRS-Standard vorsieht. Bisher verlangte hamterm eine Bestätigung und wiederholte sie bis zu 20-mal.
+
+### Behoben
+- **APRS-Anfragen beantworten:** hamterm antwortet jetzt auch auf die Frage nach Programm und Version (`?VER`, `?APRSV`, `?ABOUT`); bisher erschien sie nur als gewöhnliche Nachricht.
+
 ## [0.9.9] – 2026-12-28
 
 ### Neu

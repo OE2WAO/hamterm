@@ -138,6 +138,7 @@ impl Engine {
             Query::Directs => self.aprs_directs(&tx),
             Query::Heard(call) => self.aprs_heard(call),
             Query::Objects => "No objects".to_string(),
+            Query::Version => format!("hamterm {}", env!("CARGO_PKG_VERSION")),
         };
         self.aprs_query_send(&tx, from, &encode::message(&to, &text, None, None));
     }
@@ -355,6 +356,21 @@ mod tests {
             ]
         );
         assert_eq!(shown(&mut t), (0, 0));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn version_query_answered_as_message() {
+        let mut t = tx_engine();
+        ask(&mut t.e, "?VER{6r}");
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(
+            infos(&mut t.wire1),
+            [to_abc("ack6r"), to_abc(&format!("hamterm {version}"))]
+        );
+        assert_eq!(shown(&mut t), (0, 0));
+        // Andere Schreibweise, dieselbe Anfrage: Bremse je Minute.
+        ask(&mut t.e, "?APRSV");
+        assert!(infos(&mut t.wire1).is_empty());
     }
 
     #[tokio::test(start_paused = true)]

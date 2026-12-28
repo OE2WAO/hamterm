@@ -27,6 +27,8 @@ pub enum OutState {
     Rejected,
     GaveUp,
     Paused,
+    /// Ohne Nummer gesendet (Anfrage): keine Quittung zu erwarten
+    Sent,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -34,7 +36,8 @@ pub struct OutMsg {
     pub id: i64,
     pub to: String,
     pub text: String,
-    pub number: String,
+    /// `None`: Anfrage, geht einmal ohne Quittung hinaus.
+    pub number: Option<String>,
     pub tries: u8,
     pub last_tx_ms: Option<i64>,
     pub state: OutState,
@@ -47,7 +50,7 @@ pub struct SendOrder {
     pub id: i64,
     pub to: String,
     pub text: String,
-    pub number: String,
+    pub number: Option<String>,
 }
 
 #[derive(Debug)]
@@ -101,12 +104,17 @@ impl MessageQueue {
         }
     }
 
-    /// Indizes der laufenden Nachrichten: je Gegenstation nur die älteste offene.
+    /// Indizes der laufenden Nachrichten: je Gegenstation nur die älteste
+    /// offene; Anfragen (ohne Nummer) warten nicht auf fremde Quittungen.
     fn candidates(&self) -> Vec<usize> {
         let mut peers: Vec<String> = Vec::new();
         let mut out = Vec::new();
         for (i, m) in self.msgs.iter().enumerate() {
             if !is_open(m) {
+                continue;
+            }
+            if m.number.is_none() {
+                out.push(i);
                 continue;
             }
             let peer = m.to.to_ascii_uppercase();
@@ -156,7 +164,11 @@ impl MessageQueue {
         let m = &mut self.msgs[idx];
         m.tries = m.tries.saturating_add(1);
         m.last_tx_ms = Some(now_ms);
-        m.state = OutState::Waiting;
+        m.state = if m.number.is_some() {
+            OutState::Waiting
+        } else {
+            OutState::Sent
+        };
         self.last_send_ms = Some(now_ms);
         Some(SendOrder {
             id: m.id,
@@ -194,7 +206,7 @@ impl MessageQueue {
     /// Quittung (`rejected` = Ablehnung) einer Gegenstation; liefert die geänderte `id`.
     pub fn on_ack(&mut self, from: &str, number: &str, rejected: bool) -> Option<i64> {
         let m = self.msgs.iter_mut().find(|m| {
-            m.number == number
+            m.number.as_deref() == Some(number)
                 && m.to.eq_ignore_ascii_case(from)
                 && matches!(
                     m.state,
@@ -256,7 +268,7 @@ impl MessageQueue {
                     }
                     m.state = OutState::Queued;
                 }
-                OutState::Acked | OutState::Rejected => {}
+                OutState::Acked | OutState::Rejected | OutState::Sent => {}
             }
         }
     }
@@ -294,7 +306,7 @@ mod tests {
             id,
             to: to.to_string(),
             text: "Hallo".to_string(),
-            number: number.to_string(),
+            number: Some(number.to_string()),
             tries: 0,
             last_tx_ms: None,
             state: OutState::Queued,
