@@ -815,7 +815,7 @@
   "tstyle_messenger": "Messenger",
   "tstyle_simple": "Simple",
   "set_terminal": "Terminal",
-  "ap_term_times": "Show time in the “Simple” style",
+  "ap_term_times": "Show time in the terminal",
   "te_desc": "History of terminal tabs and behaviour at program start.",
   "te_restore": "Restore tabs at start",
   "te_restore_sub": "Open tabs and their history are saved on exit and shown again, disconnected, at the next start (with “Reconnect”). Typed text is saved too, readable only by your user.",

@@ -815,7 +815,7 @@
   "tstyle_messenger": "Messagerie",
   "tstyle_simple": "Simple",
   "set_terminal": "Terminal",
-  "ap_term_times": "Afficher l'heure dans le style « Simple »",
+  "ap_term_times": "Afficher l'heure dans le terminal",
   "te_desc": "Historique des onglets de terminal et comportement au démarrage du programme.",
   "te_restore": "Restaurer les onglets au démarrage",
   "te_restore_sub": "Les onglets ouverts et leur historique sont enregistrés à la fermeture et réaffichés, déconnectés, au démarrage suivant (avec « Reconnecter »). Le texte saisi est aussi enregistré, lisible uniquement par votre utilisateur.",

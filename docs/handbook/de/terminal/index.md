@@ -7,7 +7,7 @@ Im **[[nav_terminal]]** sprichst du mit anderen Stationen, Mailboxen und Knoten.
 | Bereich | Wozu |
 |---|---|
 | **Tabs** oben | Eine Verbindung je Tab. Der Punkt zeigt den Zustand, die Zahl neue Ausgaben. |
-| **Leiste** darunter | Weg zur Gegenstelle, **[[term_disconnect]]**, Suche, Stil und Info-Spalte |
+| **Leiste** darunter | Weg zur Gegenstelle, **[[term_disconnect]]**, Suche, Uhrzeiten, Stil und Info-Spalte |
 | **Verlauf** in der Mitte | Was die Gegenstelle sendet und was du gesendet hast |
 | **Eingabefeld** unten | Hier tippst du. Es hat immer den Fokus, du kannst also einfach losschreiben. |
 | **Info-Spalte** rechts | Angaben zur Gegenstelle und zur Güte der Verbindung. Nennt die Station beim Verbinden ihre Software, steht sie oben als graues Abzeichen. |
@@ -48,6 +48,10 @@ Mit dem Pfeilsymbol daneben übernimmst du eine Zeile zum Wiederholen ins Eingab
 ### Nachrichten aus einer Liste lesen
 
 Zeigt eine Mailbox (OpenBCM, BPQMail oder FBB) eine Nachrichtenliste, klicke auf die Nummern der gewünschten Nachrichten und dann über dem Eingabefeld auf **[[read_start]]**. hamterm holt sie nacheinander. **[[read_stop]]** fordert keine weiteren mehr an, die laufende kommt noch zu Ende.
+
+### Uhrzeiten
+
+Am rechten Rand steht klein, wann eine Zeile kam: bei deinen eigenen Zeilen in der Akzentfarbe, sonst in Grau. Kommen mehrere Zeilen in derselben Sekunde, steht die Uhrzeit nur bei der ersten. Das Uhrsymbol in der Leiste blendet die Uhrzeiten in allen Tabs aus und wieder ein. Dieselbe Einstellung heißt **[[ap_term_times]]** und steht unter **[[nav_settings]] › [[set_program]] › [[set_appearance]]**.
 
 ### Zwei Darstellungen
 

@@ -49,6 +49,10 @@ The arrow symbol next to it puts a line back into the input field so you can rep
 
 When a mailbox (OpenBCM, BPQMail or FBB) shows a message list, click the numbers of the messages you want and then **[[read_start]]** above the input field. hamterm fetches them one after the other. **[[read_stop]]** requests no more of them, the current one still runs to its end.
 
+### Times
+
+At the right edge, small print shows when a line arrived: your own lines in the accent colour, everything else in grey. If several lines arrive in the same second, only the first one shows the time. The clock icon in the bar hides and shows the times in all tabs. The same setting is called **[[ap_term_times]]** and is under **[[nav_settings]] › [[set_program]] › [[set_appearance]]**.
+
 ### Two styles
 
 **[[tstyle_messenger]]** sets your own lines clearly apart, **[[tstyle_simple]]** shows the text closely spaced like classic packet programs. The button in the bar changes only the current tab. The default for all tabs is called **[[ap_term_style]]** and is found under **[[nav_settings]] › [[set_program]] › [[set_appearance]]**.

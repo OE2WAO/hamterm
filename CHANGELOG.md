@@ -2,6 +2,11 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
+## Noch nicht veröffentlicht
+
+### Neu
+- **Uhrzeiten im TERMINAL:** Jetzt zeigen auch empfangene Zeilen ihre Ankunftszeit, klein am rechten Rand; mehrere Zeilen aus derselben Sekunde nur einmal. Zeiten eigener Zeilen stehen in der Akzentfarbe, alle anderen in Grau. Das Uhrsymbol oben rechts blendet die Uhrzeiten in allen Tabs und in beiden Stilen aus und wieder ein. Beim Kopieren empfangener Zeilen kommt die Uhrzeit nicht mit.
+
 ## [0.10.0] – 2026-12-28
 
 ### Neu

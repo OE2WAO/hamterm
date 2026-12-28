@@ -41,6 +41,7 @@
     termStyleOverride,
     toggleMute,
     toggleTermStyle,
+    changeSettings,
     transcripts,
     type Entry,
     type Session,
@@ -78,11 +79,34 @@
     if (i < 0) return null;
     const e = eintraege[i];
     const an = e.readAt === undefined ? undefined : fmtTime(e.readAt, zeitStil);
-    if (e.k === "out" && (e.read ?? 0) < e.text.length) return { i, off: e.read ?? 0, an };
+    // Zeilen mit eigener Uhrzeit brauchen am Strich keine zweite.
+    const hat = (x: Entry, off: number) => x.k !== "out" || (x.at ?? [[0, x.time]]).some(([o]) => o === off);
+    if (e.k === "out" && (e.read ?? 0) < e.text.length) return { i, off: e.read ?? 0, an: hat(e, e.read ?? 0) ? undefined : an };
     if (i + 1 >= eintraege.length) return null;
-    // Eigene Zeilen und Systemzeilen zeigen ihre Uhrzeit selbst.
-    return { i: i + 1, off: 0, an: eintraege[i + 1].k === "out" ? an : undefined };
+    return { i: i + 1, off: 0, an: hat(eintraege[i + 1], 0) ? undefined : an };
   });
+  /** Uhrzeiten aller Zeilen (Knopf in der Leiste, gilt für alle Tabs). */
+  let zeiten = $derived($settings?.ui?.term_times !== false);
+  function zeitenUmschalten(): void {
+    void changeSettings((s) => ({ ...s, ui: { ...s.ui, term_times: s.ui.term_times === false } }));
+  }
+  /** Teilt empfangenen Text an den Stellen, an denen eine Uhrzeit steht. */
+  function nachZeit(text: string, i: number, off: number): { off: number; text: string; time?: string }[] {
+    const e = eintraege[i];
+    if (!zeiten || e?.k !== "out") return [{ off, text }];
+    const l: { off: number; text: string; time?: string }[] = [];
+    let ab = 0;
+    let time: string | undefined;
+    for (const [o, ms] of e.at ?? [[0, e.time]]) {
+      const p = o - off;
+      if (p < 0 || p >= text.length) continue;
+      if (p > ab) l.push({ off: off + ab, text: text.slice(ab, p), time });
+      ab = p;
+      time = zeit(ms);
+    }
+    l.push({ off: off + ab, text: text.slice(ab), time });
+    return l;
+  }
   let scroller: HTMLDivElement | undefined = $state();
   let verbindet = $state(false);
   let getrennt = $derived(session.state === "Disconnected");
@@ -250,11 +274,11 @@
     if (unten) tick().then(() => scroller && (scroller.scrollTop = scroller.scrollHeight));
   });
 
-  // Stil Einfach/Messenger umgeschaltet: Die Höhe der Einträge ändert sich. War man ganz
+  // Stil Einfach/Messenger oder Uhrzeiten umgeschaltet: Die Höhe der Einträge ändert sich. War man ganz
   // unten, bleibt die Ansicht unten; sonst bleibt die unterste sichtbare Zeile unten stehen.
   let stilVorher: string | undefined;
   $effect.pre(() => {
-    const s = stil;
+    const s = `${stil} ${zeiten}`;
     const vorher = stilVorher;
     stilVorher = s;
     const el = untrack(() => scroller);
@@ -488,6 +512,17 @@
     <button
       type="button"
       class="icon-btn"
+      data-testid="term-times"
+      title={$t("ap_term_times")}
+      aria-label={$t("ap_term_times")}
+      aria-pressed={zeiten}
+      onclick={zeitenUmschalten}
+    >
+      <Icon name="clock" />
+    </button>
+    <button
+      type="button"
+      class="icon-btn"
       data-testid="term-style"
       title={$t(stil === "simple" ? "term_style_to_messenger" : "term_style_to_simple")}
       aria-label={$t(stil === "simple" ? "term_style_to_messenger" : "term_style_to_simple")}
@@ -523,11 +558,12 @@
     </div>
   {/if}
 
-  {#snippet mk(text: string, i: number, off: number)}{#if marke && marke.i === i && marke.off >= off && marke.off < off + text.length}{@render mt(text.slice(0, marke.off - off), i, off)}<span class="read-mark" data-testid="read-mark" data-time={marke.an}></span>{@render mt(text.slice(marke.off - off), i, marke.off)}{:else}{@render mt(text, i, off)}{/if}{/snippet}
+  {#snippet mk(text: string, i: number, off: number)}{#each nachZeit(text, i, off) as s (s.off)}{#if s.time}<span class="line-time" data-time={s.time}></span>{/if}{@render ml(s.text, i, s.off)}{/each}{/snippet}
+  {#snippet ml(text: string, i: number, off: number)}{#if marke && marke.i === i && marke.off >= off && marke.off < off + text.length}{@render mt(text.slice(0, marke.off - off), i, off)}<span class="read-mark" data-testid="read-mark" data-time={marke.an}></span>{@render mt(text.slice(marke.off - off), i, marke.off)}{:else}{@render mt(text, i, off)}{/if}{/snippet}
   {#snippet mt(text: string, i: number, off: number)}{#if text && treffer.je[i]?.ranges.length}{#each segments(text, off, treffer.je[i].ranges, treffer.je[i].base) as g, k (k)}{#if g.hit >= 0}<mark class="hit" class:cur={g.hit === aktuellerTreffer}>{g.text}</mark>{:else}{g.text}{/if}{/each}{:else}{text}{/if}{/snippet}
 
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-  <div class="term-scroll" class:simple={stil === "simple"} class:no-times={$settings?.ui?.term_times === false} bind:this={scroller} onscroll={gescrollt} onclick={ausgabeKlick} role="region" aria-label={$t("term_output")}>
+  <div class="term-scroll" class:simple={stil === "simple"} class:no-times={!zeiten} class:ampm={zeitStil === "us"} bind:this={scroller} onscroll={gescrollt} onclick={ausgabeKlick} role="region" aria-label={$t("term_output")}>
     <!-- Bildkarten mit fester Kennung: beim vorne gekürzten Verlauf wandert die Karte mit
          (Index-Schlüssel würde sie neu aufbauen). Kennungen sind sitzungsübergreifend eindeutig. -->
     {#each anzeige as g (g[0].e.k === "img" ? `img${g[0].e.uid}` : g[0].i)}
@@ -552,7 +588,6 @@
         <div class="e-cmd" data-i={i}>
           <span class="pr">›</span>{#if e.greeting}<span class="grt">{$t("term_greeting")}</span>{/if}{#if e.text === ""}<span class="txt leer" title={$t("cmd_empty_line")} aria-label={$t("cmd_empty_line")}>↵</span>{:else}{@const eigen = sichtbar(e.text)}{@const teile = markEmoji(eigen, [{ kind: "text", value: eigen }])}{@const offs = offsets(teile)}<span class="txt">{#each teile as p, j (j)}{#if p.kind === "emoji"}<span class="emo">{@render mk(p.value, i, offs[j])}</span>{:else}{@render mk(p.value, i, offs[j])}{/if}{/each}</span>{/if}
           <span class="meta">
-            <time>{zeit(e.time)}</time>
             <span class="ack" class:ok class:pend={offen} class:retry={wdh} class:bad={e.failed} data-testid="ack" title={ackText} aria-label={ackText}>
               {#if e.failed}!{:else if ok}<Icon name="check" small />{:else if offen}<Icon name="clock" small />{:else}–{/if}
             </span>
@@ -565,6 +600,7 @@
                 ev.stopPropagation();
                 recallCommand(session.id, e.text);
               }}><Icon name="repeat" small /></button>
+            <time>{zeit(e.time)}</time>
           </span>
         </div>
       {/if}

@@ -152,11 +152,14 @@ export function sessionPath(s: Session): string {
  * Ausgabeblock, sonst ganzer Eintrag) war der Tab zuletzt im Blick; höchstens eine je Sitzung.
  * `readAt`: wann der erste neue Text danach ankam.
  */
+/** Ankunft empfangenen Texts: ab diesem Zeichen (Zeilenanfang) im Block, ms seit 1970. */
+export type LineTime = [off: number, ms: number];
+
 export type Entry =
   /** `unverified`: Text ohne bestätigtes Prüfzeichen (Version 3), wird markiert angezeigt.
    *  `enc`: verschlüsselt empfangen mit diesem Schlüssel; `unenc`: Klartext, während die
    *  Verschlüsselung galt (Warnung „unverschlüsselt empfangen“). */
-  | { k: "out"; text: string; time: number; unverified?: true; enc?: EncryptionInfo; unenc?: true; read?: number; readAt?: number }
+  | { k: "out"; text: string; time: number; unverified?: true; enc?: EncryptionInfo; unenc?: true; at?: LineTime[]; read?: number; readAt?: number }
   | {
       k: "cmd";
       uid: number;
@@ -575,8 +578,9 @@ function appendOut(l: Entry[], text: string, unverified = false, enc?: Encryptio
   let rest = text;
   // Nicht bestätigter, verschlüsselter (je Schlüssel) und gewarnter Text bekommt eigene
   // Blöcke: die Kennzeichnung gilt immer für den ganzen Block.
-  const neu = (): Entry => {
-    const e: Extract<Entry, { k: "out" }> = { k: "out", text: "", time: Date.now() };
+  const jetzt = Date.now();
+  const neu = (): Extract<Entry, { k: "out" }> => {
+    const e: Extract<Entry, { k: "out" }> = { k: "out", text: "", time: jetzt, at: [] };
     if (unverified) e.unverified = true;
     if (enc) e.enc = enc;
     if (unenc) e.unenc = true;
@@ -584,6 +588,24 @@ function appendOut(l: Entry[], text: string, unverified = false, enc?: Encryptio
   };
   // Muster mit derselben Kennzeichnung wie die neue Ausgabe (für den Vergleich).
   const muster = neu();
+  // Angefangene Zeile und letzte Uhrzeit des Blocks davor gelten im neuen Block weiter.
+  const davor = out[out.length - 1];
+  const weiter = davor?.k === "out" && sameOutBlock(davor, muster) ? davor : null;
+  let zeilenanfang = !weiter || weiter.text === "" || weiter.text.endsWith("\n");
+  let zuletzt = weiter ? (weiter.at?.[weiter.at.length - 1]?.[1] ?? weiter.time) : null;
+  /** Uhrzeiten des Blocks nach dem Anhängen von `stueck` an Stelle `base`. */
+  const stempeln = (at: LineTime[], stueck: string, base: number): LineTime[] => {
+    let i = zeilenanfang ? 0 : stueck.indexOf("\n") + 1;
+    const offen = zeilenanfang || i > 0;
+    zeilenanfang = stueck.endsWith("\n");
+    // Leerzeilen bekommen keine Uhrzeit, sondern der Text danach.
+    while (i < stueck.length && stueck[i] === "\n") i++;
+    if (!offen || i >= stueck.length) return at;
+    // Dieselbe Sekunde nicht wiederholen.
+    if (zuletzt !== null && Math.floor(zuletzt / 1000) === Math.floor(jetzt / 1000)) return at;
+    zuletzt = jetzt;
+    return [...at, [base + i, jetzt]];
+  };
   while (rest.length > 0) {
     const letzter = out[out.length - 1];
     const gleich = sameOutBlock(letzter, muster);
@@ -594,7 +616,8 @@ function appendOut(l: Entry[], text: string, unverified = false, enc?: Encryptio
         const nl = rest.lastIndexOf(String.fromCharCode(10), n - 1);
         if (nl >= 0) n = nl + 1;
       }
-      out[out.length - 1] = { ...letzter, text: letzter.text + rest.slice(0, n) };
+      const stueck = rest.slice(0, n);
+      out[out.length - 1] = { ...letzter, text: letzter.text + stueck, at: stempeln(letzter.at ?? [[0, letzter.time]], stueck, letzter.text.length) };
       rest = rest.slice(n);
       if (rest.length > 0) out.push(neu());
     } else {
@@ -867,7 +890,7 @@ function eintragOk(e: unknown): e is Entry {
   if (!e || typeof e !== "object") return false;
   const x = e as Record<string, unknown>;
   if (typeof x.time !== "number") return false;
-  if (x.k === "out") return istText(x.text);
+  if (x.k === "out") return istText(x.text) && (x.at === undefined || (Array.isArray(x.at) && x.at.every((a) => Array.isArray(a) && typeof a[0] === "number" && typeof a[1] === "number")));
   if (x.k === "cmd") return istText(x.text) && typeof x.uid === "number";
   if (x.k === "sys") return istText(x.key);
   return false;

@@ -815,7 +815,7 @@
   "tstyle_messenger": "Messenger",
   "tstyle_simple": "Einfach",
   "set_terminal": "Terminal",
-  "ap_term_times": "Uhrzeit im Stil „Einfach“ anzeigen",
+  "ap_term_times": "Uhrzeit im Terminal anzeigen",
   "te_desc": "Verlauf der Terminal-Tabs und Verhalten beim Programmstart.",
   "te_restore": "Tabs beim Start wiederherstellen",
   "te_restore_sub": "Offene Tabs samt Verlauf werden beim Beenden gespeichert und beim nächsten Start getrennt wieder angezeigt (mit „Neu verbinden“). Gespeichert wird auch Eingetipptes, nur für deinen Benutzer lesbar.",

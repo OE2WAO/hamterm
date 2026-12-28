@@ -8,6 +8,7 @@ vi.mock("../lib/api", async (orig) => ({
   connect: vi.fn(() => Promise.resolve(9)),
   stationInfo: vi.fn(() => Promise.reject("x")),
   revealFile: vi.fn(() => Promise.resolve()),
+  saveSettings: vi.fn(() => Promise.resolve()),
   mailRadioAbort: vi.fn(() => Promise.resolve()),
   winlinkAbort: vi.fn(() => Promise.resolve()),
 }));
@@ -423,7 +424,83 @@ describe("TerminalPane: Wiederholen und Stil", () => {
     unmount(app);
   });
 
-  it("Uhrzeit im Stil Einfach: ab Werk an, abschaltbar", async () => {
+  describe("Uhrzeiten der Zeilen", () => {
+    const um = (s: number) => new Date(2026, 11, 28, 9, 12, s).getTime();
+    const daten = (id: number, text: string) => applyEvent({ type: "SessionData", id, text } as never);
+    /** Uhrzeit und Text danach bis zum Zeilenende, je Stempel. */
+    const stempel = (target: HTMLElement) =>
+      [...target.querySelectorAll<HTMLElement>(".line-time")].map((x) => {
+        const r = document.createRange();
+        r.selectNodeContents(x.closest(".e-out")!);
+        r.setStartAfter(x);
+        return `${x.dataset.time} ${r.toString().split("\n")[0]}`;
+      });
+
+    it("empfangene Zeilen: je Ankunft am Zeilenanfang, gleiche Zeit nur einmal, Text bleibt unverändert", async () => {
+      const uhr = vi.spyOn(Date, "now");
+      const s = oeffne();
+      const { target, app } = einhaengen(s);
+      uhr.mockReturnValue(um(1));
+      daten(s.id, "eins\nzwei\n");
+      daten(s.id, "drei\nvi");
+      uhr.mockReturnValue(um(3));
+      // Setzt „vi“ fort: der Stempel gehört an die nächste Zeile.
+      daten(s.id, "er\nOE2XZR fünf\n");
+      uhr.mockReturnValue(um(5));
+      // Leerzeilen bekommen keinen, sondern der Text danach.
+      daten(s.id, "\n");
+      daten(s.id, "\nsechs\n");
+      await warten();
+      expect(stempel(target)).toEqual(["09:12:01 eins", "09:12:03 OE2XZR fünf", "09:12:05 sechs"]);
+      expect(target.querySelector(".e-out")!.textContent).toBe("eins\nzwei\ndrei\nvier\nOE2XZR fünf\n\n\nsechs\n");
+      uhr.mockRestore();
+      unmount(app);
+    });
+
+    it("langer Text über mehrere Blöcke in derselben Sekunde: ein Stempel", async () => {
+      const uhr = vi.spyOn(Date, "now").mockReturnValue(um(1));
+      const s = oeffne();
+      const { target, app } = einhaengen(s);
+      daten(s.id, "Zeile mit etwas Text\n".repeat(500));
+      await warten();
+      expect(get(transcripts)[s.id].filter((e) => e.k === "out").length).toBeGreaterThan(1);
+      expect(target.querySelectorAll(".line-time")).toHaveLength(1);
+      uhr.mockRestore();
+      unmount(app);
+    });
+
+    it("Einträge aus früheren Versionen zeigen die Zeit ihres Blocks", async () => {
+      const s = oeffne();
+      transcripts.set({ [s.id]: [{ k: "out", text: "alt\nälter\n", time: um(7) }] });
+      const { target, app } = einhaengen(s);
+      await warten();
+      expect(stempel(target)).toEqual(["09:12:07 alt"]);
+      unmount(app);
+    });
+
+    it("Knopf in der Leiste schaltet alle Uhrzeiten aus und ein und merkt sich das", async () => {
+      const s = oeffne();
+      daten(s.id, "Hallo\n");
+      const { target, app } = einhaengen(s);
+      await warten();
+      const knopf = target.querySelector<HTMLButtonElement>('[data-testid="term-times"]')!;
+      const sc = target.querySelector(".term-scroll")!;
+      expect(knopf.getAttribute("aria-pressed")).toBe("true");
+      knopf.click();
+      await warten();
+      expect(get(settings)!.ui.term_times).toBe(false);
+      expect(knopf.getAttribute("aria-pressed")).toBe("false");
+      expect(sc.classList.contains("no-times")).toBe(true);
+      expect(target.querySelector(".line-time")).toBeNull();
+      knopf.click();
+      await warten();
+      expect(get(settings)!.ui.term_times).toBe(true);
+      expect(target.querySelector(".line-time")).not.toBeNull();
+      unmount(app);
+    });
+  });
+
+  it("Uhrzeit: ab Werk an, abschaltbar", async () => {
     const s = oeffne();
     const { target, app } = einhaengen(s);
     await warten();
@@ -652,7 +729,10 @@ describe("TerminalPane: Lesemarke", () => {
     daten(s.id, "mehr\n");
     await warten();
     const m = () => target.querySelector<HTMLElement>(".read-mark")!;
-    expect(m().dataset.time).toBe(hm(9, 12));
+    // Die erste neue Zeile zeigt ihre Uhrzeit selbst, der Strich bleibt ohne.
+    expect(m().dataset.time).toBeUndefined();
+    const zeiten = [...target.querySelectorAll<HTMLElement>(".line-time")].map((x) => x.dataset.time);
+    expect(zeiten).toEqual([`${hm(8, 0)}:05`, `${hm(9, 12)}:05`, `${hm(9, 40)}:05`]);
     expect(m().textContent).toBe("");
     windowActive.set(true);
     windowActive.set(false);

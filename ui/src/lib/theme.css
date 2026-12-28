@@ -292,7 +292,7 @@ input:focus,select:focus,textarea:focus{outline:none; border-color:var(--accent)
   .term-main .info{display:none; position:absolute; z-index:5; top:0; right:0; bottom:0; width:min(320px, 100%); box-shadow:var(--shadow)}
   .term-main.info-open .info{display:flex}
 }
-@media (max-width:900px){ .term-scroll{padding:14px 12px} .dialog .row{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:900px){ .term-pane .term-scroll{--time-r:16px} .term-pane .term-scroll.simple{--time-r:12px} .term-scroll{padding:14px 12px} .dialog .row{grid-template-columns:minmax(0,1fr)} }
 .kv{display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 14px; margin:0; font-size:12.5px}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0; text-align:right; font-family:var(--font-mono); font-size:12px; overflow-wrap:anywhere}
@@ -306,11 +306,20 @@ input:focus,select:focus,textarea:focus{outline:none; border-color:var(--accent)
 .term-scroll.simple .e-out{padding:0; border:0; border-radius:0; background:none; max-width:none; line-height:1.45}
 .term-scroll.simple .e-cmd{padding:0; gap:6px; font-weight:600}
 .term-scroll.simple time{user-select:none}
-.term-scroll.simple.no-times .e-cmd .meta time{display:none}
 .term-scroll.simple .e-cmd .rep{width:16px; height:16px}
 .term-scroll.simple .e-sys{align-self:stretch; padding:0; border:0; border-radius:0; background:none; font-family:var(--font-term); font-size:inherit; opacity:.75}
 .term-scroll.simple .e-sys time{margin-left:auto}
-.term-scroll.simple.no-times .e-sys time{display:none}
+/* Uhrzeiten (Knopf in der Leiste): alle in einer schmalen Spalte rechts, eigene in Akzentfarbe.
+   `.line-time` ist leer und bleibt inline, nur ::before zeigt die Zeit: nichts beim Kopieren. */
+.term-scroll{--time-r:26px; --time-w:58px}
+.term-scroll.simple{--time-r:22px}
+.term-scroll.ampm{--time-w:76px}
+.term-scroll.no-times time{display:none}
+.term-pane .term-scroll:not(.no-times) .e-out{padding-right:var(--time-w)}
+.term-pane .term-scroll time, .line-time::before{font:400 10px/1 var(--font-mono); letter-spacing:0; user-select:none}
+.term-scroll .e-cmd time{color:color-mix(in srgb, var(--accent) 80%, var(--faint))}
+.line-time{position:absolute; right:var(--time-r); pointer-events:none; user-select:none}
+.line-time::before{content:attr(data-time); color:var(--faint)}
 /* Lesemarke: feiner Strich über der ersten neuen Zeile. Das Element ist leer und bleibt
    inline, nur ::before/::after liegen (absolut) darüber: kein Versatz, nichts beim Kopieren. */
 .term-scroll{position:relative}
@@ -318,7 +327,7 @@ input:focus,select:focus,textarea:focus{outline:none; border-color:var(--accent)
 /* Uhrzeit rechts unter dem Strich: darüber steht bei eigenen Zeilen schon deren Uhrzeit. */
 .read-mark[data-time]::after{content:attr(data-time); position:absolute; right:2px; margin-top:1px; padding:1px 2px; pointer-events:none; background:var(--surface-2); color:var(--accent); font:400 10px/1 var(--font-mono); letter-spacing:0; white-space:nowrap}
 .term-scroll.simple .read-mark::after{background:var(--surface)}
-.term-scroll.simple.no-times .read-mark::after{display:none}
+.term-scroll.no-times .read-mark::after{display:none}
 .e-out.unverified{color:var(--warn); border-color:color-mix(in srgb, var(--warn) 45%, var(--line-soft))}
 .e-out .unv{display:inline-block; margin-left:8px; padding:1px 6px; border-radius:999px; border:1px solid var(--warn); font:600 10.5px/1.3 var(--font-ui); user-select:none}
 .sec-warn{color:var(--err)}

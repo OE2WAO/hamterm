@@ -815,7 +815,7 @@
   "tstyle_messenger": "Messenger",
   "tstyle_simple": "Sencillo",
   "set_terminal": "Terminal",
-  "ap_term_times": "Mostrar la hora en el estilo «Sencillo»",
+  "ap_term_times": "Mostrar la hora en el terminal",
   "te_desc": "Historial de las pestañas de terminal y comportamiento al iniciar el programa.",
   "te_restore": "Restaurar pestañas al iniciar",
   "te_restore_sub": "Las pestañas abiertas y su historial se guardan al salir y se muestran de nuevo, desconectadas, en el siguiente inicio (con «Reconectar»). El texto escrito también se guarda, legible solo por tu usuario.",

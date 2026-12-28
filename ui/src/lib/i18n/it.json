@@ -815,7 +815,7 @@
   "tstyle_messenger": "Messenger",
   "tstyle_simple": "Semplice",
   "set_terminal": "Terminal",
-  "ap_term_times": "Mostra l’ora nello stile «Semplice»",
+  "ap_term_times": "Mostra l’ora nel terminale",
   "te_desc": "Cronologia delle schede del terminal e comportamento all’avvio del programma.",
   "te_restore": "Ripristinare le schede all’avvio",
   "te_restore_sub": "Le schede aperte e la loro cronologia vengono salvate all’uscita e mostrate di nuovo, disconnesse, al prossimo avvio (con “Ricollega”). Anche il testo digitato viene salvato, leggibile solo dal proprio utente.",
