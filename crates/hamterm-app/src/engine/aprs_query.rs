@@ -8,8 +8,9 @@
 //! wiederholt. Die allgemeine Anfrage `?APRS?` gilt nur über Funk; die Bake
 //! folgt nach 3–15 s Zufallswartezeit, damit nicht alle gleichzeitig senden.
 //! Eine angehaltene Bake gilt auch hier: Dann nennt hamterm die Position
-//! nicht. Bremse: dieselbe Anfrage derselben Station höchstens einmal je
-//! Minute, insgesamt höchstens zehn Antworten in zehn Minuten.
+//! nicht. Bremse: dieselbe gerichtete Anfrage derselben Station höchstens
+//! alle zehn Sekunden (`?APRS?` an alle einmal je Minute), insgesamt
+//! höchstens zehn Antworten in einer Minute.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
@@ -21,12 +22,15 @@ use hamterm_transport::PortId;
 use super::aprs::{wall_now, AprsTx};
 use super::state::Engine;
 
-/// Dieselbe Anfrage derselben Station höchstens so oft beantworten (ms).
-const SAME_GAP_MS: u64 = 60_000;
+/// Mindestabstand derselben gerichteten Anfrage derselben Station (ms).
+/// Wortgleiche Pakete hält davor schon der Dupe-Filter 30 s lang auf.
+const SAME_GAP_MS: u64 = 10_000;
+/// Dasselbe für `?APRS?` an alle über Funk (ms).
+const GENERAL_GAP_MS: u64 = 60_000;
 /// Höchstens so viele Antworten …
 const ANSWERS_MAX: usize = 10;
 /// … in dieser Zeit (ms).
-const ANSWERS_WINDOW_MS: u64 = 600_000;
+const ANSWERS_WINDOW_MS: u64 = 60_000;
 /// Wartezeit vor der Antwort auf `?APRS?` (ms).
 const GENERAL_MIN_MS: u64 = 3_000;
 const GENERAL_MAX_MS: u64 = 15_000;
@@ -47,7 +51,14 @@ pub(super) struct AprsQueryRun {
 impl AprsQueryRun {
     /// Darf diese Anfrage jetzt beantwortet werden? Zählt sie dann mit.
     fn allow(&mut self, now: u64, src: &str, query: Option<&Query>) -> bool {
-        self.last.retain(|_, t| now < *t + SAME_GAP_MS);
+        self.last.retain(|(_, q), t| {
+            let gap = if q.is_some() {
+                SAME_GAP_MS
+            } else {
+                GENERAL_GAP_MS
+            };
+            now < *t + gap
+        });
         while self
             .answers
             .front()
@@ -368,7 +379,7 @@ mod tests {
             [to_abc("ack6r"), to_abc(&format!("hamterm {version}"))]
         );
         assert_eq!(shown(&mut t), (0, 0));
-        // Andere Schreibweise, dieselbe Anfrage: Bremse je Minute.
+        // Andere Schreibweise, dieselbe Anfrage: Bremse greift.
         ask(&mut t.e, "?APRSV");
         assert!(infos(&mut t.wire1).is_empty());
     }
@@ -455,7 +466,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn same_query_once_a_minute_but_always_acked() {
+    async fn same_query_every_ten_seconds_but_always_acked() {
         let mut t = tx_engine();
         ask(&mut t.e, "?APRSO{1");
         ask(&mut t.e, "?APRSO{2");
@@ -464,19 +475,22 @@ mod tests {
             [to_abc("ack1"), to_abc("No objects"), to_abc("ack2")]
         );
         assert_eq!(shown(&mut t), (0, 0), "auch gebremst nicht im Verlauf");
-        run_in(&mut t.e, 60_000).await;
+        run_in(&mut t.e, 9_900).await;
+        ask(&mut t.e, "?APRSO{8");
+        assert_eq!(infos(&mut t.wire1), [to_abc("ack8")]);
+        run_in(&mut t.e, 100).await;
         ask(&mut t.e, "?APRSO{3");
         assert_eq!(infos(&mut t.wire1), [to_abc("ack3"), to_abc("No objects")]);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn at_most_ten_answers_in_ten_minutes() {
+    async fn at_most_ten_answers_a_minute() {
         let mut t = tx_engine();
         for i in 0..12 {
             ask(&mut t.e, &format!("?APRSH OE5A{}", char::from(b'A' + i)));
         }
         assert_eq!(infos(&mut t.wire1).len(), 10);
-        run_in(&mut t.e, 600_000).await;
+        run_in(&mut t.e, 60_000).await;
         ask(&mut t.e, "?APRSO");
         assert_eq!(infos(&mut t.wire1).len(), 1);
     }
@@ -555,6 +569,12 @@ mod tests {
         assert_eq!(infos(&mut t.wire1), [POS]);
         run_in(&mut t.e, 30_000).await;
         assert!(sent(&mut t.wire1).is_empty(), "nur einmal");
+        // An alle über Funk: weiter höchstens einmal je Minute und Station.
+        rx(&mut t.e, P1, &aprs_frame("OE2ABC", &[], "?APRS? "));
+        assert_eq!(t.e.aprs_queries_deadline(), None);
+        run_in(&mut t.e, 30_000).await;
+        rx(&mut t.e, P1, &aprs_frame("OE2ABC", &[], "?APRS?"));
+        assert!(t.e.aprs_queries_deadline().is_some());
     }
 
     #[tokio::test(start_paused = true)]

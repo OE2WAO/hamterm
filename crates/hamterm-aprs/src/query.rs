@@ -13,7 +13,7 @@ const KM_PER_MILE: f64 = 1.609_344;
 /// Gerichtete Anfrage an eine Station.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Query {
-    /// `?APRSP`
+    /// `?APRSP` (oder `?APRS?` als Nachricht)
     Position,
     /// `?APRSS`
     Status,
@@ -59,7 +59,8 @@ pub fn directed(text: &str) -> Option<Query> {
         return None;
     }
     match (cmd, arg) {
-        ("?APRSP", None) => Some(Query::Position),
+        // `?APRS?` gezielt an uns statt an alle: ebenfalls die Position.
+        ("?APRSP" | "?APRS?", None) => Some(Query::Position),
         ("?APRSS", None) => Some(Query::Status),
         ("?APRST" | "?PING?" | "?PING", None) => Some(Query::Path),
         ("?VER" | "?VER?" | "?APRSV" | "?ABOUT", None) => Some(Query::Version),
@@ -79,8 +80,8 @@ pub fn directed(text: &str) -> Option<Query> {
 /// Anfragen, die hamterm selbst nicht beantwortet.
 pub fn outgoing(text: &str) -> Option<String> {
     /// Bekannte Anfragen, die `directed` nicht erkennt.
-    const OTHERS: [&str; 10] = [
-        "?APRS?", "?APRSB", "?APRSL", "?CPU", "?DX", "?IGATE", "?IGATE?", "?WX", "?WX?", "?ABOUT?",
+    const OTHERS: [&str; 9] = [
+        "?APRSB", "?APRSL", "?CPU", "?DX", "?IGATE", "?IGATE?", "?WX", "?WX?", "?ABOUT?",
     ];
     let up = text.trim().to_ascii_uppercase();
     (directed(&up).is_some() || OTHERS.contains(&up.as_str())).then_some(up)
@@ -132,6 +133,7 @@ mod tests {
             ("?APRSM", Query::Messages),
             ("?APRSO", Query::Objects),
             ("?PING", Query::Path),
+            ("?APRS?", Query::Position),
             ("?VER", Query::Version),
             ("?ver?", Query::Version),
             ("?APRSV", Query::Version),

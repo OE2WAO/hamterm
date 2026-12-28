@@ -30,14 +30,21 @@ export function clearHistory(): void {
   verlaeufe.clear();
 }
 
+/** Gesendete Texte (älteste zuerst) als Historie: ohne leere und direkte Wiederholungen, wie `remember`. */
+export function sentTexts(texts: string[]): string[] {
+  return texts.filter((t, i) => t.trim() !== "" && t !== texts[i - 1]);
+}
+
 /**
- * Blättern in der Historie eines Tabs. `null` = Ende erreicht, nichts ändern.
+ * Blättern in der Historie eines Tabs, oder in den Einträgen von `quelle` (älteste zuerst). `null` = Ende erreicht, nichts ändern.
  * Beim ersten Schritt nach oben wird der aktuelle Entwurf gemerkt und am unteren Ende wiederhergestellt.
  */
 export class HistoryCursor {
   private pos: number | null = null;
   private entwurf = "";
   private tab: number | null = null;
+
+  constructor(private quelle?: () => string[]) {}
 
   /** Tab wechseln; das Blättern beginnt wieder beim neuesten Eintrag. */
   setTab(tab: number): void {
@@ -46,6 +53,7 @@ export class HistoryCursor {
   }
 
   private get eintraege(): string[] {
+    if (this.quelle) return this.quelle();
     return this.tab === null ? [] : (verlaeufe.get(this.tab) ?? []);
   }
 

@@ -37,6 +37,7 @@
   import { dateStyle, fmtTime } from "../../lib/datetime";
   import { fill, lang, t } from "../../lib/i18n";
   import { errText } from "../../lib/engineText";
+  import { HistoryCursor, sentTexts } from "../../lib/history";
   import { linkify } from "../../lib/linkify";
   import { baseCall } from "../../lib/ownCalls";
   import { aprsNet, loadAprsNet, normalizeTermStyle, settings, settingsPanel, view, windowActive } from "../../lib/stores";
@@ -142,6 +143,8 @@
 
   let text = $state("");
   let error = $state("");
+  // Pfeil oben/unten wie im TERMINAL: eigene Nachrichten dieses Gesprächs, auch nach einem Neustart.
+  const verlauf = new HistoryCursor(() => sentTexts(rows.filter((r) => r.outgoing).map((r) => r.text)));
   let newOpen = $state(false);
   let newCall = $state("");
   let newError = $state("");
@@ -188,6 +191,7 @@
   // Anderes Gespräch: Eingabe der Löschbestätigung zurücknehmen.
   $effect(() => {
     void $aprsPeer;
+    verlauf.reset();
     confirmDelete = false;
     error = "";
   });
@@ -205,6 +209,7 @@
   }
 
   function onInput(): void {
+    verlauf.reset();
     // Grenze gilt für den gesendeten Text (ü zählt als „ue“ zwei Zeichen).
     while (aprsAscii(text).length > MSG_MAX_LEN) text = [...text].slice(0, -1).join("");
   }
@@ -217,6 +222,7 @@
     try {
       await aprsSend(p, s);
       text = "";
+      verlauf.reset();
     } catch (e) {
       error = fill($t("aprs_msg_error"), { err: String(e) });
     }
@@ -226,7 +232,15 @@
     if (e.key === "Enter") {
       e.preventDefault();
       void send();
+      return;
     }
+    if ((e.key !== "ArrowUp" && e.key !== "ArrowDown") || e.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    const s = e.key === "ArrowUp" ? verlauf.up(text) : verlauf.down();
+    if (s === null) return;
+    e.preventDefault();
+    text = s;
+    const feld = e.currentTarget as HTMLInputElement;
+    void tick().then(() => feld.setSelectionRange(s.length, s.length));
   }
 
   function startNew(): void {

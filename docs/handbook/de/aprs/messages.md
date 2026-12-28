@@ -16,6 +16,8 @@ Nachrichten gehen offen über Funk und meist auch ins Internet. Schreibe nichts 
 
 Schneller geht es, wenn du die Station auf der Karte wählst und auf **[[aprs_detail_msg]]** klickst oder `M` drückst.
 
+Mit `↑` und `↓` holst du im Eingabefeld deine früheren Nachrichten an diese Station zurück.
+
 Umlaute schreibt hamterm um, aus ü wird ue, denn viele Geräte zeigen sie nicht an.
 
 **Zum Senden brauchst du** Rufzeichen und Position sowie einen Port mit **[[aps_col_tx]]** oder NET mit Passcode, siehe [APRS einrichten](./setup).
@@ -52,7 +54,7 @@ Andere Stationen können deine Station mit kurzen Nachrichten abfragen. hamterm 
 
 | Anfrage | Antwort |
 |---|---|
-| `?APRSP` | deine Position |
+| `?APRSP` oder `?APRS?` | deine Position |
 | `?APRSS` | dein Status: Programmversion und Kommentar |
 | `?APRST` oder `?PING?` | der Weg, auf dem die Anfrage ankam |
 | `?APRSD` | Stationen, die du in den letzten 30 Minuten direkt über Funk gehört hast |
@@ -64,7 +66,7 @@ Andere Stationen können deine Station mit kurzen Nachrichten abfragen. hamterm 
 
 - Die Antwort nimmt denselben Weg wie die Anfrage, also Funk oder NET.
 - Beantwortete Anfragen stehen nicht im Verlauf. Kann hamterm nicht antworten, siehst du die Anfrage als gewöhnliche Nachricht.
-- Dieselbe Anfrage einer Station wird höchstens einmal je Minute beantwortet, insgesamt gibt es höchstens zehn Antworten in zehn Minuten.
+- Dieselbe Anfrage einer Station beantwortet hamterm höchstens alle zehn Sekunden, wortgleich ohne Nummer höchstens alle 30 Sekunden. Insgesamt gibt es höchstens zehn Antworten in einer Minute.
 - Hältst du die Bake mit **[[aprs_bc_pause]]** an, nennt hamterm auch auf Anfrage keine Position.
 
 Selbst fragen kannst du genauso: Schicke der Station zum Beispiel `?APRST` als Nachricht. Bekannte Anfragen sendet hamterm genau einmal und ohne Nummer, wie es der APRS-Standard vorsieht. Kommt keine Antwort, frage einfach noch einmal. Die Antwort auf `?APRSP` ist keine Nachricht: Die Position der Station erscheint auf der Karte.

@@ -115,6 +115,41 @@ describe("AprsMessages", () => {
     unmount(c);
   });
 
+  it("Pfeiltasten blättern in den eigenen Nachrichten dieses Gesprächs, der Entwurf bleibt", async () => {
+    aprsMessages.set([
+      msg(1, { outgoing: true, text: "eins" }),
+      msg(2, { text: "von drüben" }),
+      msg(3, { outgoing: true, text: "zwei" }),
+      msg(4, { outgoing: true, text: "zwei" }),
+      msg(5, { outgoing: true, peer: "OE0AAA", text: "anderes Gespräch" }),
+    ]);
+    aprsPeer.set("OE2ABC-7");
+    const c = mount(AprsMessages, { target: ziel });
+    await tick();
+    const taste = async (key: string) => {
+      const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      eingabe().dispatchEvent(e);
+      await tick();
+      return [eingabe().value, e.defaultPrevented];
+    };
+    const i = eingabe();
+    i.value = "Entwurf";
+    i.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(await taste("ArrowDown")).toEqual(["Entwurf", false]);
+    expect(await taste("ArrowUp")).toEqual(["zwei", true]);
+    expect(i.selectionStart).toBe(4);
+    expect(await taste("ArrowUp")).toEqual(["eins", true]);
+    expect(await taste("ArrowUp")).toEqual(["eins", false]);
+    expect(await taste("ArrowDown")).toEqual(["zwei", true]);
+    expect(await taste("ArrowDown")).toEqual(["Entwurf", true]);
+    // Anderes Gespräch: dessen eigene Nachrichten.
+    aprsPeer.set("OE0AAA");
+    await tick();
+    expect(await taste("ArrowUp")).toEqual(["anderes Gespräch", true]);
+    unmount(c);
+  });
+
   it("Weblinks sind anklickbar: empfangen, gesendet und in Bulletins; anderer Text nicht", async () => {
     vi.mocked(openUrl).mockClear();
     aprsMessages.set([

@@ -4,7 +4,11 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ## Noch nicht veröffentlicht
 
+### Neu
+- **APRS-Nachrichten:** Pfeil hoch und runter im Eingabefeld blättert durch die eigenen Nachrichten an diese Station, wie im TERMINAL, auch nach einem Neustart.
+
 ### Geändert
+- **APRS-Anfragen beantworten:** Dieselbe Anfrage einer Station wird jetzt alle zehn Sekunden statt einmal je Minute beantwortet, insgesamt zehn in einer Minute statt in zehn. Auch `?APRS?` direkt an die eigene Station bringt die Position.
 - **APRS-Anfragen senden:** Bekannte Anfragen wie `?APRSP` oder `?VER` gehen jetzt genau einmal und ohne Nummer hinaus, wie es der APRS-Standard vorsieht. Bisher verlangte hamterm eine Bestätigung und wiederholte sie bis zu 20-mal.
 
 ### Behoben
