@@ -2,7 +2,7 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
-## Noch nicht veröffentlicht
+## [0.9.9] – 2026-12-28
 
 ### Neu
 - **Hilfe-Knopf:** Das „?“ rechts oben öffnet im Browser die Handbuchseite zur gerade offenen Ansicht; auch „Neue Verbindung“, „Datei übertragen“ und das Port-Formular haben einen eigenen, beim Port passend zur gewählten Anbindung. Deutsch öffnet das deutsche Handbuch, alle anderen Sprachen das englische.
