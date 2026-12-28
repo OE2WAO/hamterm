@@ -20,6 +20,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **APRS-Anfragen senden:** Bekannte Anfragen wie `?APRSP` oder `?VER` gehen jetzt genau einmal und ohne Nummer hinaus, wie es der APRS-Standard vorsieht. Bisher verlangte hamterm eine Bestätigung und wiederholte sie bis zu 20-mal.
 
 ### Behoben
+- **DIDADIT auf schlechter Strecke:** hamterm wartet nach der Ankündigung einer Datei jetzt bis zu 60 statt 10 Sekunden auf den ersten Block. Bisher konnte die Datei bei Wiederholungen als Text im Terminal landen.
 - **Geräte anstecken:** Eine neu angesteckte Soundkarte, serielle Schnittstelle oder CM108-PTT erscheint jetzt von selbst im offenen Port-Formular. Bisher musste man OPTIONEN verlassen und wieder öffnen. „Neu einlesen“ steht auch beim Eingang der Soundkarte.
 - **APRS-Nachrichten:** Ein langer Zustand wie „wartet · Versuch 10 von 20 · nächster 18:22“ bricht jetzt um, statt über den Rand der Nachricht hinauszuragen.
 - **Soundkarte belegt:** Hält ein anderes Programm die Soundkarte offen, sagt hamterm das jetzt verständlich statt mit einer Windows-Fehlernummer. Auch ein offenes Fenster der Klangeinstellungen kann sie belegen.

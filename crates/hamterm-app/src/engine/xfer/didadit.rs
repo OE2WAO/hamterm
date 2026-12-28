@@ -20,7 +20,7 @@ use super::{
 };
 use crate::transfer::didadit::{
     data_payload, encode_block, md5_bytes, parse_data, parse_req, req_payload, Block, BlockReader,
-    BlockType, Info, Md5Stream, Start,
+    BlockType, Info, Md5Stream, Start, FEND,
 };
 use crate::transfer::files::{self, OpenParts, PartClaim, PartMeta};
 
@@ -38,8 +38,11 @@ const RX_DRAIN_QUIET_MS: u64 = 6_000;
 /// Zuschlag zum Schluck-Budget (Protokollblöcke, Wiederholungen).
 const DRAIN_EXTRA: u64 = 65_536;
 /// Wartezeit auf den INFO-Block nach `#DIDADIT#` (ms); danach war die
-/// Zeile nur Text (z. B. zitiert) und die Bytes gehen ans Terminal.
-const INFO_WAIT_MS: u64 = 10_000;
+/// Zeile nur Text (z. B. zitiert) und die Bytes gehen ans Terminal. Lang
+/// genug für Wiederholungen auf schlechter Strecke.
+const INFO_WAIT_MS: u64 = 60_000;
+/// Folgt Text, ohne dass ein Block beginnt: nur so lange ab dem ersten Text.
+const TEXT_WAIT_MS: u64 = 10_000;
 /// Höchstens so viele Bytes vor dem INFO-Block zurückhalten.
 const MAX_HELD: usize = 16 * 1024;
 /// Höchstens so viele getrennte Stücke hinter Lücken merken; weitere werden
@@ -65,6 +68,10 @@ pub(in crate::engine) struct DidaditRx {
     dir: PathBuf,
     timeout: u64,
     deadline: u64,
+    /// Späteste Frist für den INFO-Block.
+    info_until: u64,
+    /// Erster Text nach `#DIDADIT#`, solange kein Block begonnen hat.
+    text_since: Option<u64>,
     phase: Phase,
     reader: BlockReader,
     /// Teildatei (`<Ziel>.part`) und offene Datei.
@@ -167,6 +174,8 @@ impl DidaditRx {
             dir,
             timeout,
             deadline: now + timeout.min(INFO_WAIT_MS),
+            info_until: now + timeout.min(INFO_WAIT_MS),
+            text_since: None,
             phase: Phase::WaitInfo,
             reader: BlockReader::default(),
             part: None,
@@ -613,6 +622,14 @@ impl Machine for DidaditRx {
         if self.phase == Phase::WaitInfo {
             // Frist läuft ab `#DIDADIT#`, Text davor verlängert sie nicht.
             self.held.extend_from_slice(&data[..n]);
+            self.deadline = if self.held.contains(&FEND) {
+                self.info_until
+            } else if self.held.iter().all(u8::is_ascii_whitespace) {
+                self.deadline
+            } else {
+                let since = *self.text_since.get_or_insert(now);
+                self.info_until.min(since + TEXT_WAIT_MS)
+            };
             let step = match block {
                 Some(b) => self.on_block(now, b),
                 None => Step::default(),
@@ -1868,15 +1885,15 @@ mod tests {
     }
 
     #[test]
-    fn rx_without_info_times_out_after_10s_quietly() {
+    fn rx_without_info_times_out_quietly() {
         let tmp = tempfile::tempdir().unwrap();
         let mut m = rx(tmp.path());
-        assert_eq!(m.deadline(), Some(10_000));
+        assert_eq!(m.deadline(), Some(60_000));
         let st = feed(&mut m, 500, b"Weiter im Text\r");
         assert!(end(&st).is_none());
-        // Text ohne Block verlängert die Frist nicht.
-        assert_eq!(m.deadline(), Some(10_000));
-        let st = m.on_tick(10_000);
+        // Text ohne Block verkürzt die Frist.
+        assert_eq!(m.deadline(), Some(10_500));
+        let st = m.on_tick(10_500);
         assert!(st.end.is_some());
         assert!(raws(std::slice::from_ref(&st)).is_empty());
         assert!(texts(std::slice::from_ref(&st)).is_empty());
@@ -1944,6 +1961,30 @@ mod tests {
         assert!(t.e.send_user(t.id, "x\n").is_ok());
         t.e.rx_stream(t.id, b"Ende\r");
         assert_eq!(text_of(&t.events()), "Ende\n");
+    }
+
+    #[test]
+    fn rx_waits_a_minute_for_info_but_text_only_10s() {
+        let tmp = tempfile::tempdir().unwrap();
+        // Nichts oder nur Leerraum: langsame Strecke, lange warten.
+        let mut m = rx(tmp.path());
+        assert_eq!(m.deadline(), Some(60_000));
+        feed(&mut m, 5_000, b"\r\n");
+        assert_eq!(m.deadline(), Some(60_000));
+        // Text: kurz ab dem ersten Text, mehr Text verlängert nicht.
+        feed(&mut m, 20_000, b"Weiter im Text\r");
+        feed(&mut m, 25_000, b"noch mehr\r");
+        assert_eq!(m.deadline(), Some(30_000));
+        // Begonnener Block: wieder die lange Frist, INFO zählt spät noch.
+        let info = hello_info();
+        feed(&mut m, 28_000, &info[..9]);
+        assert_eq!(m.deadline(), Some(60_000));
+        let st = feed(&mut m, 55_000, &info[9..]);
+        assert_eq!(raws(&st), vec![start(0)]);
+        // Später Text verlängert über die lange Frist nicht hinaus.
+        let mut m = rx(tmp.path());
+        feed(&mut m, 58_000, b"Text\r");
+        assert_eq!(m.deadline(), Some(60_000));
     }
 
     #[test]
