@@ -5,7 +5,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 ## Noch nicht veröffentlicht
 
 ### Neu
-- **APRS-Notfallwarnung:** Meldet eine Station einen Notfall (Mic-E-Status „Emergency“, Symbol `\!`, Kennung `!EMERGENCY!` oder `!EM!`), öffnet hamterm sofort die Karte bei ihr und zeigt eine Meldung mit Text, Position und Entfernung; ein Ton wiederholt sich bis zum Quittieren. `!TESTALARM!` erscheint als Probealarm in Orange. Über Funk zählt jede Meldung, über NET nur aus dem eingestellten Umkreis. Abschalten unter OPTIONEN → APRS → „Notfallwarnung“.
+- **APRS-Notfallwarnung:** Meldet eine Station einen Notfall (Mic-E-Status „Emergency“, Symbol `\!`, Kennung `!EMERGENCY!` oder `!EM!` in Bake, Status oder einer Nachricht an dich), öffnet hamterm sofort die Karte bei ihr und zeigt eine Meldung mit Text, Position und Entfernung; ein Ton wiederholt sich bis zum Quittieren. Ein geänderter Text meldet sich erneut, dieselbe Bake nicht. `!TESTALARM!` erscheint als Probealarm in Orange. Über Funk zählt jede Bake, über NET nur aus dem eingestellten Umkreis. Abschalten unter OPTIONEN → APRS → „Notfallwarnung“.
 - **Notfälle im Logbuch:** Jeder empfangene APRS-Notfall steht rot hinterlegt im LOGBUCH, ein Probealarm orange, mit Text und Position; ein Klick zeigt den Ort auf der Karte. Das gilt auch bei ausgeschalteter Warnung.
 - **Notfallsymbol für die eigene Station:** Wer unter OPTIONEN → APRS das Symbol `\!` wählt oder eine Notfallkennung in den Kommentar schreibt, bekommt einen deutlichen Hinweis, damit das nicht versehentlich passiert.
 - **APRS-Nachrichten:** Pfeil hoch und runter im Eingabefeld blättert durch die eigenen Nachrichten an diese Station, wie im TERMINAL, auch nach einem Neustart.
@@ -15,6 +15,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **APRS-Anfragen senden:** Bekannte Anfragen wie `?APRSP` oder `?VER` gehen jetzt genau einmal und ohne Nummer hinaus, wie es der APRS-Standard vorsieht. Bisher verlangte hamterm eine Bestätigung und wiederholte sie bis zu 20-mal.
 
 ### Behoben
+- **Soundkarte belegt:** Hält ein anderes Programm die Soundkarte offen, sagt hamterm das jetzt verständlich statt mit einer Windows-Fehlernummer. Auch ein offenes Fenster der Klangeinstellungen kann sie belegen.
 - **APRS-Anfragen beantworten:** hamterm antwortet jetzt auch auf die Frage nach Programm und Version (`?VER`, `?APRSV`, `?ABOUT`); bisher erschien sie nur als gewöhnliche Nachricht.
 
 ## [0.9.9] – 2026-12-28

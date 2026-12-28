@@ -16,7 +16,7 @@ pub mod stations;
 pub mod symbol;
 pub mod types;
 
-pub use emergency::{Emergency, EmergencyKind, EmergencySign};
+pub use emergency::{detect_text, Emergency, EmergencyKind, EmergencySign};
 pub use message::{Message, MessageKind};
 pub use message_queue::OutState;
 pub use parse::{parse, parse_tnc2_line, tnc2, Body, Packet, PathHop};

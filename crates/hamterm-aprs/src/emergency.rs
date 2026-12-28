@@ -24,6 +24,8 @@ pub enum EmergencySign {
     MicE,
     Symbol,
     Keyword,
+    /// Kennung in einer persönlichen Nachricht.
+    Message,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,8 +37,21 @@ pub struct Emergency {
 const KEYWORDS: [&str; 2] = ["!EMERGENCY!", "!EM!"];
 const TEST_KEYWORD: &str = "!TESTALARM!";
 
-/// Notfallkennzeichen eines Pakets. Nachrichten zählen nicht (sie gelten
-/// einem Empfänger), gelöschte Objekte auch nicht.
+/// Notfallkennung in einem Text; `!TESTALARM!` hat Vorrang.
+pub fn detect_text(text: &str) -> Option<EmergencyKind> {
+    let text = text.to_ascii_uppercase();
+    if text.contains(TEST_KEYWORD) {
+        Some(EmergencyKind::Test)
+    } else if KEYWORDS.iter().any(|k| text.contains(k)) {
+        Some(EmergencyKind::Emergency)
+    } else {
+        None
+    }
+}
+
+/// Notfallkennzeichen eines Pakets. Gelöschte Objekte zählen nicht,
+/// Nachrichten auch nicht: Sie gelten einem Empfänger, der sie selbst mit
+/// [`detect_text`] prüft.
 pub fn detect(body: &Body, mice: Option<MiceMsg>) -> Option<Emergency> {
     let (text, report): (&str, Option<&PosReport>) = match body {
         Body::Position(r) | Body::Weather { pos: Some(r), .. } => (&r.comment, Some(r)),
@@ -53,8 +68,8 @@ pub fn detect(body: &Body, mice: Option<MiceMsg>) -> Option<Emergency> {
         Body::Status { text } => (text, None),
         _ => return None,
     };
-    let text = text.to_ascii_uppercase();
-    if text.contains(TEST_KEYWORD) {
+    let word = detect_text(text);
+    if word == Some(EmergencyKind::Test) {
         return Some(Emergency {
             kind: EmergencyKind::Test,
             sign: EmergencySign::Keyword,
@@ -64,7 +79,7 @@ pub fn detect(body: &Body, mice: Option<MiceMsg>) -> Option<Emergency> {
         EmergencySign::MicE
     } else if report.is_some_and(|r| r.symbol.table == '\\' && r.symbol.code == '!') {
         EmergencySign::Symbol
-    } else if KEYWORDS.iter().any(|k| text.contains(k)) {
+    } else if word.is_some() {
         EmergencySign::Keyword
     } else {
         return None;

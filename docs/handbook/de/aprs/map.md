@@ -62,9 +62,9 @@ Die Meldung siehst nur du. Ist Hilfe nötig, ruf den Notruf, in Europa 112. Die 
 | **[[aprs_emg_msg]]** | öffnet das Gespräch mit der Station |
 | **[[aprs_emg_sound_off]]** | schaltet nur den Ton ab, bis zum nächsten neuen Notfall |
 
-Als Notfall gelten der Mic-E-Status „Emergency“, das Symbol `\!` und die Kennungen `!EMERGENCY!` und `!EM!` im Kommentar oder Status. Mit `!TESTALARM!` üben Gruppen: hamterm zeigt dann in Orange **[[aprs_emg_test]]**.
+Als Notfall gelten der Mic-E-Status „Emergency“, das Symbol `\!` und die Kennungen `!EMERGENCY!` und `!EM!` im Kommentar, im Status oder in einer persönlichen Nachricht an dich. Mit `!TESTALARM!` üben Gruppen: hamterm zeigt dann in Orange **[[aprs_emg_test]]**.
 
-Über Funk zählt jede Meldung, über NET nur aus dem eingestellten [Umkreis](./setup#net). Jede neue Meldung steht auch im [Logbuch](../contacts/log). Willst du nur den Eintrag und keine Warnung, schalte unter **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]** den Schalter **[[aps_emergency]]** aus.
+Über Funk zählt jede Bake, über NET nur aus dem eingestellten [Umkreis](./setup#net). Eine Nachricht an dich zählt immer. Ändert die Station ihren Text, meldet sich hamterm erneut, bei gleichem Text nicht. Geänderte Ziffern allein zählen dabei nicht als neuer Text. Jede neue Meldung steht auch im [Logbuch](../contacts/log). Willst du nur den Eintrag und keine Warnung, schalte unter **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]** den Schalter **[[aps_emergency]]** aus.
 
 ## Tastenkürzel {#keys}
 

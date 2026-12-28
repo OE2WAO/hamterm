@@ -62,9 +62,9 @@ Only you see the message. If help is needed, call the emergency services, 112 in
 | **[[aprs_emg_msg]]** | opens the conversation with the station |
 | **[[aprs_emg_sound_off]]** | only stops the sound, until the next new emergency |
 
-An emergency is the Mic-E status “Emergency”, the symbol `\!`, or the keywords `!EMERGENCY!` and `!EM!` in the comment or status. Groups practise with `!TESTALARM!`: hamterm then shows **[[aprs_emg_test]]** in orange.
+An emergency is the Mic-E status “Emergency”, the symbol `\!`, or the keywords `!EMERGENCY!` and `!EM!` in the comment, in the status or in a personal message to you. Groups practise with `!TESTALARM!`: hamterm then shows **[[aprs_emg_test]]** in orange.
 
-By radio every report counts, via NET only those within the set [radius](./setup#net). Every new report is also in the [log](../contacts/log). If you want only the entry and no warning, switch off **[[aps_emergency]]** under **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**.
+By radio every beacon counts, via NET only those within the set [radius](./setup#net). A message to you always counts. If the station changes its text, hamterm alerts you again, but not for the same text. Changed digits alone do not count as new text. Every new report is also in the [log](../contacts/log). If you want only the entry and no warning, switch off **[[aps_emergency]]** under **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**.
 
 ## Keyboard shortcuts {#keys}
 

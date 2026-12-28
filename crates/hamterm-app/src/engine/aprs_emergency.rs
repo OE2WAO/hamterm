@@ -2,12 +2,14 @@
 //!
 //! Der erste Empfang eines Notfallkennzeichens je Station bzw. Objekt meldet
 //! `Event::AprsEmergency` mit `first = true` (Warnmeldung und Logbuch),
-//! weitere Aussendungen derselben Station nur `first = false` (Text und
+//! ebenso ein geänderter Text; weitere gleiche Aussendungen nur `first = false` (Text und
 //! Position nachführen). Wird aus einer Probe ein Notfall, gilt das wieder
 //! als neu. Sendet die Station auf demselben Weg (Position oder Status) kein
 //! Kennzeichen mehr, folgt `Event::AprsEmergencyEnded`.
 //!
 //! Über Funk zählt jede Meldung, über NET nur im eingestellten Umkreis.
+//! Eine Kennung in einer persönlichen Nachricht an uns gilt immer, und jede
+//! neue Nachricht meldet sich neu.
 //! Der Wiederaufbau aus der Ablage beim Start löst nichts aus.
 
 use std::collections::HashMap;
@@ -16,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use hamterm_aprs::geo::distance_km;
 use hamterm_aprs::stations::{NET_PORT, OBJECT_KEY_PREFIX};
-use hamterm_aprs::{Body, EmergencyKind, EmergencySign, Packet, Position, Symbol};
+use hamterm_aprs::{detect_text, Body, EmergencyKind, EmergencySign, Packet, Position, Symbol};
 use hamterm_transport::PortId;
 
 use super::aprs::position_ok;
@@ -60,6 +62,9 @@ pub struct AprsEmergency {
 struct Active {
     position: Option<EmergencyKind>,
     status: Option<EmergencyKind>,
+    /// Zuletzt gemeldeter Text je Weg (siehe `text_key`).
+    position_text: String,
+    status_text: String,
     /// Letztes Kennzeichen (Engine-Zeit).
     last: u64,
 }
@@ -73,6 +78,29 @@ impl Active {
 #[derive(Default)]
 pub(super) struct AprsEmergencyRun {
     active: HashMap<String, Active>,
+}
+
+/// Text zum Vergleichen: ohne Telemetrie (`|…|`), Ziffern und Leerraum.
+/// Sonst meldete ein Tracker, der Spannung oder Zähler mitsendet, mit jeder
+/// Bake einen neuen Notfall.
+fn text_key(text: &str) -> String {
+    let text = match (text.find('|'), text.rfind('|')) {
+        (Some(a), Some(b)) if a < b => format!("{}{}", &text[..a], &text[b + 1..]),
+        _ => text.to_string(),
+    };
+    text.chars()
+        .filter(|c| !c.is_ascii_digit() && !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Letzter Digipeater, über den das Paket kam (nur Funk).
+fn last_digi(port: u32, pkt: &Packet) -> Option<String> {
+    if port == NET_PORT {
+        return None;
+    }
+    let hop = pkt.path.iter().rev().find(|h| h.repeated)?;
+    Some(hop.call.clone())
 }
 
 impl Engine {
@@ -115,27 +143,26 @@ impl Engine {
         }
         let a = self.aprs.emergency.active.entry(key.clone()).or_default();
         let before = a.level();
-        if in_status {
-            a.status = Some(em.kind);
+        let (slot, last_text) = if in_status {
+            (&mut a.status, &mut a.status_text)
         } else {
-            a.position = Some(em.kind);
+            (&mut a.position, &mut a.position_text)
+        };
+        *slot = Some(em.kind);
+        // Bake ohne Text (manche Geräte senden ihn nicht jedes Mal): nichts Neues.
+        let key_text = text_key(text);
+        let changed = !key_text.is_empty() && key_text != *last_text;
+        if changed {
+            *last_text = key_text;
         }
         a.last = now;
-        let first = a.level() > before;
+        let raised = a.level() > before;
         // Probe im Status bei laufendem Notfall in der Position: nichts Neues.
-        if !first && Some(em.kind) < a.level() {
+        if !raised && Some(em.kind) < a.level() {
             return;
         }
-        let net = port == NET_PORT;
-        let port_name = if net {
-            "NET".to_string()
-        } else {
-            self.ports
-                .get(&PortId(port))
-                .map(|p| p.cfg.name.clone())
-                .unwrap_or_default()
-        };
-        let via = pkt.path.iter().rev().find(|h| h.repeated && !net);
+        let first = raised || changed;
+        let port_name = self.aprs_port_name(port);
         let alert = AprsEmergency {
             key,
             name: name.clone(),
@@ -147,12 +174,48 @@ impl Engine {
             symbol,
             port,
             port_name,
-            via: via.map(|h| h.call.clone()),
+            via: last_digi(port, pkt),
             local: own,
             time_ms: self.aprs_clock(),
             first,
         };
         self.emit(Event::AprsEmergency { alert });
+    }
+
+    /// Neue Nachricht von `from` an uns auf Notfallkennungen prüfen. Der
+    /// Absender meint uns, der Umkreis spielt deshalb auch über NET keine Rolle.
+    pub(super) fn aprs_emergency_msg(&mut self, port: u32, pkt: &Packet, text: &str) {
+        let Some(kind) = detect_text(text) else {
+            return;
+        };
+        let known = self.aprs.table.get(&pkt.src);
+        let alert = AprsEmergency {
+            key: pkt.src.clone(),
+            name: pkt.src.clone(),
+            from: pkt.src.clone(),
+            kind,
+            sign: EmergencySign::Message,
+            text: text.trim().to_string(),
+            pos: known.and_then(|s| s.pos),
+            symbol: known.and_then(|s| s.symbol),
+            port,
+            port_name: self.aprs_port_name(port),
+            via: last_digi(port, pkt),
+            local: self.aprs_own_call().unwrap_or_default(),
+            time_ms: self.aprs_clock(),
+            first: true,
+        };
+        self.emit(Event::AprsEmergency { alert });
+    }
+
+    fn aprs_port_name(&self, port: u32) -> String {
+        if port == NET_PORT {
+            return "NET".into();
+        }
+        self.ports
+            .get(&PortId(port))
+            .map(|p| p.cfg.name.clone())
+            .unwrap_or_default()
     }
 
     /// Paket ohne Kennzeichen: beendet den Notfall, den die Station auf
@@ -351,6 +414,78 @@ mod tests {
         t.e.settings.aprs.lat = None;
         feed(&mut t.e, line("OE0CCC", EMG));
         assert_eq!(short(&mut t.ev), "");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn changed_text_alarms_again_but_numbers_and_gaps_do_not() {
+        let mut t = tx_engine();
+        let b = |c: &str| format!("!4751.00N/01309.60E>{c}");
+        for (comment, want) in [
+            ("!TESTALARM!", "T"),
+            ("!TESTALARM!", "t"),
+            ("!TESTALARM! Das ist eine Probe", "T"),
+            ("!TESTALARM! Das ist eine Probe", "t"),
+            ("!TESTALARM!", "T"),
+            ("!TESTALARM! 13.8V", "T"),
+            ("!TESTALARM! 13.6V", "t"),
+            ("!TESTALARM! 13.6V|!!\"\"##|", "t"),
+        ] {
+            hear(&mut t, "OE0BBB-9", &b(comment)).await;
+            assert_eq!(short(&mut t.ev), want, "{comment}");
+        }
+        // Notfallsymbol: nicht jede Bake trägt den Kommentar.
+        let s = |c: &str| format!("!4751.00N\\01309.60E!{c}");
+        for (comment, want) in [("Hilfe", "!"), ("", "."), ("Hilfe", "."), ("Bein", "!")] {
+            hear(&mut t, "OE0AAA", &s(comment)).await;
+            assert_eq!(short(&mut t.ev), want, "{comment}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn each_new_message_to_us_alarms_once() {
+        let mut t = tx_engine();
+        hear(&mut t, "OE0BBB-9", OK).await;
+        hear(&mut t, "OE0BBB-9", ":OE2WAO   :!testalarm! Probe{6t}85").await;
+        let a = seen(&mut t.ev).remove(0).unwrap();
+        assert_eq!(
+            (a.key.as_str(), a.kind, a.sign, a.first),
+            (
+                "OE0BBB-9",
+                EmergencyKind::Test,
+                EmergencySign::Message,
+                true
+            )
+        );
+        assert_eq!(a.text, "!testalarm! Probe");
+        assert!(a.pos.is_some(), "letzte bekannte Position");
+        assert_eq!(a.via.as_deref(), Some("OE0XBB-10"));
+        hear(&mut t, "OE0BBB-9", ":OE2WAO   :!testalarm! Probe{6t}85").await;
+        assert_eq!(short(&mut t.ev), "", "Wiederholung derselben Nachricht");
+        hear(&mut t, "OE0BBB-9", ":OE2WAO   :!EM! Hilfe{6u}85").await;
+        assert_eq!(short(&mut t.ev), "!");
+        hear(&mut t, "OE0BBB-9", ":OE2WAO-7 :!EM! andere SSID{6v").await;
+        assert_eq!(short(&mut t.ev), "!");
+        // An andere, als Bulletin oder ohne Kennung: nichts.
+        hear(&mut t, "OE0BBB-9", ":OE0AAA   :!EM! Hilfe{6w").await;
+        hear(&mut t, "OE0BBB-9", ":BLN1     :!EM! Hilfe").await;
+        hear(&mut t, "OE0BBB-9", ":OE2WAO   :alles gut{6x").await;
+        hear(&mut t, "OE0BBB-9", OK).await;
+        assert_eq!(short(&mut t.ev), "", "Bake hebt die Nachricht nicht auf");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn message_over_net_counts_without_position() {
+        let mut t = tx_engine();
+        t.e.settings.aprs.net_enabled = true;
+        let _net = fake_net(&mut t.e);
+        t.e.aprs_start();
+        net_up(&mut t.e, true);
+        feed(
+            &mut t.e,
+            NetEvent::Line(b"OE0CCC>APRS,TCPIP*::OE2WAO   :!TESTALARM!{1".to_vec()),
+        );
+        let a = seen(&mut t.ev).remove(0).unwrap();
+        assert_eq!((a.port_name.as_str(), a.via, a.pos), ("NET", None, None));
     }
 
     #[tokio::test(start_paused = true)]

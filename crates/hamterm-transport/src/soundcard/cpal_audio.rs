@@ -474,6 +474,11 @@ pub struct CpalAudio {
     _output: cpal::Stream,
 }
 
+/// Manche Karten haben mehrere Eingänge, erlauben aber nur einen zugleich;
+/// schon die Pegelanzeige der Windows-Einstellungen belegt ihn.
+const BUSY_HINT: &str = "Gerät ist belegt – nutzt ein anderes Programm diese Soundkarte? \
+     Auch ein offenes Fenster der Klangeinstellungen kann sie belegen.";
+
 fn cpal_err(what: &str, e: cpal::Error) -> io::Error {
     let kind = match e.kind() {
         cpal::ErrorKind::DeviceNotAvailable => io::ErrorKind::NotFound,
@@ -484,6 +489,9 @@ fn cpal_err(what: &str, e: cpal::Error) -> io::Error {
         }
         _ => io::ErrorKind::Other,
     };
+    if kind == io::ErrorKind::ResourceBusy {
+        return io::Error::new(kind, format!("{what}: {BUSY_HINT}"));
+    }
     io::Error::new(kind, format!("{what}: {e}"))
 }
 
@@ -888,6 +896,16 @@ mod tests {
         assert!(
             (out[0] - 0.5).abs() < 1e-3 && (out[1] + 0.5).abs() < 1e-3,
             "{out:?}"
+        );
+    }
+
+    #[test]
+    fn busy_device_gets_a_readable_hint() {
+        let e = cpal_err("Eingang", cpal::Error::from(cpal::ErrorKind::DeviceBusy));
+        assert_eq!(e.kind(), io::ErrorKind::ResourceBusy);
+        assert!(
+            e.to_string().starts_with("Eingang: Gerät ist belegt"),
+            "{e}"
         );
     }
 

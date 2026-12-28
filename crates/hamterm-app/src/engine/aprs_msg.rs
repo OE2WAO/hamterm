@@ -602,8 +602,10 @@ impl Engine {
             } if for_us => {
                 // Beantwortbare Anfragen gehören nicht in den Verlauf.
                 let query = self.aprs_query_of(port, text);
-                if query.is_none() {
-                    self.aprs_msg_store_in(own, &src, number.as_deref(), text, port, false);
+                if query.is_none()
+                    && self.aprs_msg_store_in(own, &src, number.as_deref(), text, port, false)
+                {
+                    self.aprs_emergency_msg(port, pkt, text);
                 }
                 match number {
                     Some(n) => self.aprs.msgs.last_rx.insert(src.clone(), n.clone()),
@@ -626,8 +628,10 @@ impl Engine {
             }
             MessageKind::Text { text, number, .. } if base(&to) == base(own) => {
                 // Andere SSID unseres Rufzeichens: anzeigen, nie bestätigen.
-                if Callsign::parse(&to).is_ok() {
-                    self.aprs_msg_store_in(&to, &src, number.as_deref(), text, port, false);
+                if Callsign::parse(&to).is_ok()
+                    && self.aprs_msg_store_in(&to, &src, number.as_deref(), text, port, false)
+                {
+                    self.aprs_emergency_msg(port, pkt, text);
                 }
             }
             _ => {}
@@ -640,7 +644,7 @@ impl Engine {
         }
     }
 
-    /// Eingehende Nachricht speichern (einmal) und melden.
+    /// Eingehende Nachricht speichern (einmal) und melden; `true` = neu.
     fn aprs_msg_store_in(
         &mut self,
         own_call: &str,
@@ -649,14 +653,14 @@ impl Engine {
         text: &str,
         port: u32,
         bulletin: bool,
-    ) {
+    ) -> bool {
         let since = self.aprs_clock() - SEEN_WINDOW_MS;
         let seen = match &self.aprs.store {
             Some(st) => st.msg_seen_in(own_call, peer, number, text, since),
             None => Ok(false),
         };
         if self.aprs_store_result(seen) == Some(true) {
-            return;
+            return false;
         }
         let mut row = AprsMsgRow {
             id: 0,
@@ -678,10 +682,11 @@ impl Engine {
             let id = st.msg_insert(&row);
             match self.aprs_store_result(id) {
                 Some(id) => row.id = id,
-                None => return,
+                None => return false,
             }
         }
         self.emit(Event::AprsMessage { msg: row });
+        true
     }
 
     /// `ack` für eine empfangene Nachricht auf dem Empfangsweg `from`, wenn

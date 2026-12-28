@@ -31,6 +31,10 @@ Eine dieser Möglichkeiten:
 
 Steht in der Liste „[[po_sc_none_found]]“, ist kein Tongerät angeschlossen oder das Betriebssystem erkennt es nicht.
 
+Steckst du eine USB-Soundkarte an eine andere Buchse oder an einen Hub, gibt Windows ihr oft einen neuen Namen. Wähle dann beide Geräte neu.
+
+Meldet hamterm, dass das Gerät belegt ist, verwendet es ein anderes Programm. Schon ein offenes Fenster der Toneinstellungen genügt dafür.
+
 ::: warning VOX am Funkgerät ausschalten
 Ist am Funkgerät VOX eingeschaltet, sendet es auch ohne PTT, sobald Ton kommt.
 :::

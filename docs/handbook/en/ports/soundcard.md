@@ -31,6 +31,10 @@ One of these options:
 
 If the list says "[[po_sc_none_found]]", no audio device is connected or the operating system does not recognise it.
 
+If you plug a USB sound card into another socket or a hub, Windows often gives it a new name. Choose both devices again in that case.
+
+If hamterm reports that the device is busy, another program is using it. Even an open sound settings window is enough.
+
 ::: warning Switch off VOX on the radio
 If VOX is enabled on the radio, it transmits as soon as there is audio, even without PTT.
 :::

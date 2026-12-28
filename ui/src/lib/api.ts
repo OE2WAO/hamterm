@@ -241,7 +241,7 @@ export interface AprsEmergency {
   /** Absender des Pakets. */
   from: string;
   kind: "Emergency" | "Test";
-  sign: "MicE" | "Symbol" | "Keyword";
+  sign: "MicE" | "Symbol" | "Keyword" | "Message";
   text: string;
   pos: AprsPosition | null;
   symbol: AprsSymbol | null;
