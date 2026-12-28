@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { flushSync, mount, tick, unmount } from "svelte";
 import { get } from "svelte/store";
 
@@ -60,6 +62,13 @@ function einstellungen(txPorts: number[] = [1]): Settings {
 const laufend: AprsBeaconStatus = { state: "running", from: "OE2WAO-9", every_min: 30, last_ms: null, next_ms: 1, ports: [1] };
 
 describe("AprsMessages", () => {
+  it("lässt lange Zustände umbrechen, statt sie aus dem Feld ragen zu lassen", () => {
+    // theme.css setzt für `.bub .meta` nowrap; jsdom rechnet kein Layout, darum die Regel selbst prüfen.
+    const src = readFileSync(resolve(process.cwd(), "src/components/aprs/AprsMessages.svelte"), "utf8");
+    const rule = /\n {2}\.bub \.meta \{([^}]*)\}/.exec(src)?.[1] ?? "";
+    expect(rule).toMatch(/white-space:\s*normal/);
+  });
+
   let ziel: HTMLElement;
   beforeEach(() => {
     setLang("de");

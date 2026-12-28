@@ -602,7 +602,7 @@
   .thread.simple .bub.me .who {
     color: var(--t-own);
   }
-  .thread.simple .meta {
+  .thread.simple .bub .meta {
     display: inline-flex;
     margin: 0 0 0 10px;
   }
@@ -611,13 +611,21 @@
     background: var(--accent-soft);
     border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   }
-  .meta {
+  /* Mit `.bub` davor: muss die gleichnamige Regel in theme.css sicher überstimmen. */
+  .bub .meta {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     font-size: 11px;
     color: var(--faint);
     margin-top: 3px;
+    /* theme.css verbietet hier den Umbruch; ein langer Zustand ragte sonst aus dem Feld. */
+    white-space: normal;
+    line-height: 1.4;
+  }
+  .bub .meta > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .st {
     font-weight: 600;

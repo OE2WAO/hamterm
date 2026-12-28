@@ -270,7 +270,11 @@ describe("AprsPanel", () => {
     q("[data-testid='aprs-sym-dialog'] [data-sym='\\\\!']").click();
     await warten();
     expect(q("[data-hint='aprs-emergency-pick']")?.getAttribute("role")).toBe("alert");
-    expect(ok()).toBe("Trotzdem übernehmen");
+    // Die Aufforderung steht für sich in der letzten Zeile.
+    const hinweis = q("[data-hint='aprs-emergency-pick']");
+    expect(hinweis.textContent?.split("\n").at(-1)).toBe("Nur im Ernstfall verwenden!");
+    expect(hinweis.classList.contains("lines")).toBe(true);
+    expect(ok()).toBe("Trotzdem übernehmen und Notfall senden");
     // Mit Overlay oder aus der anderen Tabelle ist es kein Notfallsymbol.
     aendern(q("#aprs-overlay"), "a");
     await warten();

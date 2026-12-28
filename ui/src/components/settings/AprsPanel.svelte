@@ -398,7 +398,7 @@
             overlay: overlayChar || $t("aps_overlay_none"),
           })}</small
         >
-        {#if aprs.symbol === EMERGENCY_SYMBOL}<small class="bad" role="alert" data-hint="aprs-emergency-symbol">{$t("aps_sym_emergency")}</small>{/if}
+        {#if aprs.symbol === EMERGENCY_SYMBOL}<small class="bad lines" role="alert" data-hint="aprs-emergency-symbol">{$t("aps_sym_emergency")}</small>{/if}
       </div>
     </div>
   </section>
@@ -548,7 +548,7 @@
               class="bad">{$t("aps_overlay_bad")}</small
             >{:else}<small>{$t("aps_overlay_hint")}</small>{/if}</label
         >
-        {#if pickedSymbol === EMERGENCY_SYMBOL}<p class="form-error" role="alert" data-hint="aprs-emergency-pick">{$t("aps_sym_emergency")}</p>{/if}
+        {#if pickedSymbol === EMERGENCY_SYMBOL}<p class="form-error lines" role="alert" data-hint="aprs-emergency-pick">{$t("aps_sym_emergency")}</p>{/if}
         <footer class="actions end">
           <button type="button" class="btn ghost" onclick={() => (symOpen = false)}>{$t("cancel")}</button>
           <button type="button" id="aprs-sym-ok" class="btn primary" disabled={overlayError} onclick={applySymbol}>{$t(pickedSymbol === EMERGENCY_SYMBOL ? "aps_apply_anyway" : "aps_apply")}</button>
@@ -567,6 +567,8 @@
   .row input{flex:1; min-width:0}
   small.ok{color:var(--ok)}
   small.bad{color:var(--err)}
+  /* Zeilenumbruch aus dem Text übernehmen. */
+  .lines{white-space:pre-line}
   .netstatus{margin:8px 0}
   .netstatus.ok{color:var(--ok)}
   .netstatus.warn{color:var(--warn)}
