@@ -917,6 +917,9 @@ mod tests {
                 .unwrap();
         }
         let h = spawn_journal(Store::open(&p).unwrap());
+        // Das Aufräumen beim Start abwarten, sonst trifft es unter Last die
+        // eben eingespielten Zeilen.
+        h.flush(Duration::from_secs(10)).unwrap();
         let db = Store::open(&p).unwrap();
         db.restore_tables_from(&snap, &[crate::backup::format::Part::Log])
             .unwrap();
