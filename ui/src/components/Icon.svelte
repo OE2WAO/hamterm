@@ -17,6 +17,8 @@
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     repeat: '<path d="M3 12a9 9 0 1 0 2.7-6.4L3 8"/><path d="M3 3v5h5"/>',
     lines: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    pin: '<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+    megaphone: '<path d="M4 10v4h3l9 4V6l-9 4z"/><path d="M19 9.5a4 4 0 0 1 0 5M8 14.5l1 4.5h2l-1-3.5"/>',
     bubble: '<path d="M4 5h16v10H9l-5 4z"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',

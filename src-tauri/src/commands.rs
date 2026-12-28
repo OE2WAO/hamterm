@@ -2943,6 +2943,15 @@ pub async fn aprs_mark_read(
     db_call(&state, move |s| s.aprs_mark_read(&own_call, &peer)).await
 }
 
+/// Alle Bulletins bis einschließlich `up_to_id` als gelesen markieren.
+#[tauri::command]
+pub async fn aprs_bulletins_read(state: State<'_, AppState>, up_to_id: i64) -> Result<(), String> {
+    let Some(base) = aprs_base(&state)? else {
+        return Ok(());
+    };
+    db_call(&state, move |s| s.aprs_bulletins_mark_read(&base, up_to_id)).await
+}
+
 /// Ganzes Gespräch löschen: über die Engine, damit offene Nachrichten die
 /// Warteschlange verlassen, bevor die Zeilen in der Ablage verschwinden.
 #[tauri::command]

@@ -52,7 +52,7 @@ export const aprsMuted = writable(false);
 export const aprsMsgStyle = writable<"messenger" | "simple" | null>(null);
 /** Nachrichten des eigenen APRS-Rufzeichens (alle SSIDs). */
 export const aprsMessages = writable<AprsMsgRow[]>([]);
-/** Geöffnetes Gespräch (Gegenstelle oder `BULLETINS_PEER`); `null` = keins. */
+/** Geöffnetes Gespräch (Gegenstelle); `null` = Liste der Gespräche. */
 export const aprsPeer = writable<string | null>(null);
 export const aprsBeacon = writable<AprsBeaconStatus>({ state: "off" });
 
@@ -721,35 +721,28 @@ export const RELOAD_MAX_TILES = 400;
 export const MAX_TRIES = 20;
 /** Längster Nachrichtentext. */
 export const MSG_MAX_LEN = 67;
-/** Sammelschlüssel der Bulletins in der Gesprächsleiste. */
-export const BULLETINS_PEER = "BLN";
 
 export interface Conversation {
   peer: string;
   unread: number;
   last_ms: number;
-  bulletin: boolean;
+  /** Letzte Nachricht für die Vorschau; `null` bei einem neuen Gespräch. */
+  last: AprsMsgRow | null;
 }
 
-/** Gespräche nach letzter Nachricht (neueste zuerst); alle Bulletins bilden eine Gruppe. */
+/** Gespräche nach letzter Nachricht (neueste zuerst), ohne Bulletins. */
 export function conversations(msgs: AprsMsgRow[], ownCall: string): Conversation[] {
   const base = baseCall(ownCall);
   const m = new Map<string, Conversation>();
   for (const r of msgs) {
-    if (base && baseCall(r.own_call) !== base) continue;
-    const peer = r.bulletin ? BULLETINS_PEER : r.peer;
-    const c = m.get(peer) ?? { peer, unread: 0, last_ms: 0, bulletin: r.bulletin };
+    if (r.bulletin || (base && baseCall(r.own_call) !== base)) continue;
+    const c: Conversation = m.get(r.peer) ?? { peer: r.peer, unread: 0, last_ms: 0, last: null };
+    if (!c.last || r.created_ms > c.last_ms || (r.created_ms === c.last_ms && r.id > c.last.id)) c.last = r;
     c.last_ms = Math.max(c.last_ms, r.created_ms);
-    if (!r.outgoing && !r.read && !r.bulletin) c.unread += 1;
-    m.set(peer, c);
+    if (!r.outgoing && !r.read) c.unread += 1;
+    m.set(r.peer, c);
   }
   return [...m.values()].sort((a, b) => b.last_ms - a.last_ms || a.peer.localeCompare(b.peer));
-}
-
-/** Gegenstelle und Kennung eines Bulletins aus `BLN<id>/<Absender>`. */
-export function splitBulletin(peer: string): { id: string; from: string } {
-  const i = peer.indexOf("/");
-  return i < 0 ? { id: peer, from: "" } : { id: peer.slice(0, i), from: peer.slice(i + 1) };
 }
 
 /** Abstand vor dem Versuch n+1 nach n gesendeten (15 s, verdoppelt, höchstens 1 h). */

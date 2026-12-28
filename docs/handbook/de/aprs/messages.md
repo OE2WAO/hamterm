@@ -8,11 +8,13 @@ Nachrichten gehen offen über Funk und meist auch ins Internet. Schreibe nichts 
 
 ## Nachricht senden
 
-1. Öffne rechts **[[aprs_tab_messages]]** und klicke auf **[[aprs_conv_new]]**.
-2. Gib das Rufzeichen mit SSID ein und bestätige mit `Enter`.
+1. Öffne rechts **[[aprs_tab_messages]]**, das Symbol mit der Sprechblase.
+2. Gib oben das Rufzeichen mit SSID ein und bestätige mit `Enter`.
 3. Schreibe den Text und sende mit `Enter`.
 
 ![Gespräch über APRS](/shots/de/aprs-messages.png)
+
+Darunter stehen deine bisherigen Gespräche mit der letzten Nachricht und ihrem Zustand, das neueste zuerst. Das Eingabefeld sucht zugleich darin. Ein Klick öffnet ein Gespräch, **[[aprs_conv_all]]** führt zurück; die Zahl daran nennt ungelesene Nachrichten der anderen.
 
 Schneller geht es, wenn du die Station auf der Karte wählst und auf **[[aprs_detail_msg]]** klickst oder `M` drückst.
 
@@ -46,7 +48,7 @@ Auch nach einem Neustart macht hamterm mit offenen Nachrichten weiter.
 | **[[aprs_route_rf]]** | nur über Funk |
 | **[[aprs_route_net]]** | nur über den Server |
 
-Die Wahl gilt für das einzelne Gespräch und bleibt gespeichert. An jeder gesendeten Nachricht steht, welchen Weg sie genommen hat.
+Ein Klick auf **[[aprs_route_label]]** oben im Gespräch zeigt die Auswahl. Sie gilt für das einzelne Gespräch und bleibt gespeichert. An jeder gesendeten Nachricht steht, welchen Weg sie genommen hat.
 
 ## Anfragen {#queries}
 
@@ -75,8 +77,30 @@ Selbst fragen kannst du genauso: Schicke der Station zum Beispiel `?APRST` als N
 
 Nachrichten an dein Rufzeichen bestätigt hamterm von selbst, wenn es senden darf. Die Zahl am Menüpunkt **[[nav_aprs]]** zeigt ungelesene. Die Glocke rechts oben in der Karte schaltet Hinweise und Ton stumm.
 
-Unter **[[aprs_conv_bulletins]]** stehen Rundsprüche an alle. Lesen kannst du sie, eigene senden nicht.
-
 Weblinks in Nachrichten und Bulletins sind anklickbar, wenn sie mit `http://` oder `https://` beginnen.
 
 **[[aprs_msg_delete]]** entfernt den Verlauf auf deinem Rechner. Noch offene Nachrichten daraus werden nicht mehr gesendet.
+
+## Bulletins {#bulletins}
+
+Bulletins sind Rundsprüche an alle. Niemand bestätigt sie, der Absender wiederholt sie. In hamterm kannst du sie lesen, aber keine eigenen senden.
+
+![Bulletins, Warnungen zuerst](/shots/de/aprs-bulletins.png)
+
+| Abschnitt | Adresse | Inhalt |
+|---|---|---|
+| **[[aprs_bln_warning]]** | `BLN1WX`, `BLN1ALERT`, `NWS-WARN` … | Gruppen für Wetter und Gefahren |
+| **[[aprs_bln_general]]** | `BLN0` bis `BLN9` | Eiliges, gilt meist einige Stunden |
+| **[[aprs_bln_announce]]** | `BLNA` bis `BLNZ` | Hinweise auf Kommendes, gilt oft Tage |
+| Gruppe | `BLN1EQ` … | alle übrigen Gruppen, zum Beispiel Erdbeben |
+| **[[aprs_bln_old]]** | | seit einem Tag nicht wiederholt, Ankündigungen seit einer Woche |
+
+- Jeder Absender hat eine Karte, seine Zeilen stehen in der Reihenfolge ihrer Kennung.
+- Sendet er zu einer Kennung einen neuen Text, ersetzt dieser den alten. Die früheren öffnest du darunter.
+- Neues ist fett, die Zahl am Symbol zählt es. Ist eine Warnung dabei, wird die Zahl rot. **[[aprs_bln_read]]** setzt sie zurück.
+- Voreingestellt siehst du Absender im Umkreis von 200 km und alles, was über Funk kam. **[[aprs_bln_all]]** zeigt auch den Rest.
+- Warnungen ohne bekannte Position erscheinen immer, damit dir keine entgeht. Bei anderen Bulletins ohne Position brauchst du **[[aprs_bln_all]]**.
+
+::: warning Kein Ersatz für amtliche Warnungen
+Ob eine Warnung ankommt, stimmt und noch gilt, hängt vom Absender und vom Empfang ab. Bulletins lösen keinen Alarm aus.
+:::

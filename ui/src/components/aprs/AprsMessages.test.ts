@@ -21,7 +21,7 @@ vi.mock("../../lib/api", async () => {
 import AprsMessages from "./AprsMessages.svelte";
 import { aprsDeletePeer, aprsMarkRead, aprsMsgAction, aprsRoutes, aprsSend, aprsSetRoute, openUrl } from "../../lib/api";
 import type { AprsBeaconStatus, AprsMsgRow, Settings } from "../../lib/api";
-import { aprsBeacon, aprsMessages, aprsMsgStyle, aprsPeer, aprsRouteMap, aprsUnread, BULLETINS_PEER, NET_PORT } from "../../lib/aprs";
+import { aprsBeacon, aprsMessages, aprsMsgStyle, aprsPeer, aprsRouteMap, aprsUnread, NET_PORT } from "../../lib/aprs";
 import { setLang } from "../../lib/i18n";
 import { aprsNet, loadSettings, settingsPanel, view, windowActive } from "../../lib/stores";
 
@@ -159,13 +159,12 @@ describe("AprsMessages", () => {
     unmount(c);
   });
 
-  it("Weblinks sind anklickbar: empfangen, gesendet und in Bulletins; anderer Text nicht", async () => {
+  it("Weblinks sind anklickbar: empfangen und gesendet; anderer Text nicht", async () => {
     vi.mocked(openUrl).mockClear();
     aprsMessages.set([
       msg(1, { text: "Info: https://a.example/x." }),
       msg(2, { outgoing: true, state: "acked", text: "http://b.example" }),
       msg(3, { text: "javascript:alert(1) OE0AAA" }),
-      msg(4, { peer: "OE0XBB>BLN1", bulletin: true, text: "https://c.example/bln" }),
     ]);
     aprsPeer.set("OE2ABC-7");
     const c = mount(AprsMessages, { target: ziel });
@@ -177,9 +176,6 @@ describe("AprsMessages", () => {
     expect(openUrl).toHaveBeenLastCalledWith("https://a.example/x");
     links()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect(openUrl).toHaveBeenLastCalledWith("http://b.example");
-    aprsPeer.set(BULLETINS_PEER);
-    await tick();
-    expect(links().map((l) => l.textContent)).toEqual(["https://c.example/bln"]);
     unmount(c);
   });
 
@@ -305,6 +301,12 @@ describe("AprsMessages", () => {
     await tick();
     await tick();
     const knopf = (w: string) => ziel.querySelector<HTMLButtonElement>(`[data-testid="aprs-route-${w}"]`)!;
+    // Zugeklappt nennt der Kopf den gewählten Weg.
+    const kopf = ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-route-open"]')!;
+    expect(kopf.textContent).toBe("Weg: Funk");
+    expect(knopf("rf")).toBeNull();
+    kopf.click();
+    flushSync();
     expect(aprsRoutes).toHaveBeenCalledTimes(1);
     expect(knopf("rf").getAttribute("aria-pressed")).toBe("true");
     expect(knopf("net").disabled).toBe(true);
@@ -352,8 +354,8 @@ describe("AprsMessages", () => {
     const c = mount(AprsMessages, { target: ziel });
     await tick();
     await tick();
-    const knopf = (w: string) => ziel.querySelector<HTMLButtonElement>(`[data-testid="aprs-route-${w}"]`)!;
-    expect(knopf("rf").getAttribute("aria-pressed")).toBe("true");
+    const weg = () => ziel.querySelector('[data-testid="aprs-route-open"]')?.textContent;
+    expect(weg()).toBe("Weg: Funk");
     const b = ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-delete"]')!;
     b.click();
     flushSync();
@@ -364,8 +366,7 @@ describe("AprsMessages", () => {
     expect(get(aprsPeer)).toBeNull();
     aprsPeer.set("OE2ABC-7");
     await tick();
-    expect(knopf("auto").getAttribute("aria-pressed")).toBe("true");
-    expect(knopf("rf").getAttribute("aria-pressed")).toBe("false");
+    expect(weg()).toBe("Weg: Automatik");
     unmount(c);
   });
 
@@ -391,15 +392,69 @@ describe("AprsMessages", () => {
     unmount(c);
   });
 
-  it("Bulletins getrennt, nur lesen", async () => {
-    aprsMessages.set([msg(1, { peer: "BLN1/OE5XYZ", bulletin: true, text: "Rundspruch" })]);
-    aprsPeer.set("BLN");
+  const suche = () => ziel.querySelector<HTMLInputElement>('[data-testid="aprs-conv-search"]')!;
+  const tippe = (v: string, key = "") => {
+    suche().value = v;
+    suche().dispatchEvent(new Event("input", { bubbles: true }));
+    if (key) suche().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    flushSync();
+  };
+  const liste = () => [...ziel.querySelectorAll<HTMLElement>('[data-testid="aprs-conv"]')];
+
+  it("Liste: neuestes zuerst, Vorschau, Zustand und ungelesene; keine Bulletins", async () => {
+    aprsMessages.set([
+      msg(1, { text: "eins" }),
+      msg(2, { text: "zwei" }),
+      msg(3, { peer: "OE0AAA", outgoing: true, state: "waiting", tries: 10, text: "Kommst du?" }),
+      msg(4, { peer: "OE0BBB", outgoing: true, state: "acked", text: "Danke" }),
+      msg(5, { peer: "OE0CCC", outgoing: true, state: "gave_up", text: "Test" }),
+      msg(6, { peer: "BLN1/OE5XYZ", bulletin: true, text: "Rundspruch" }),
+    ]);
     const c = mount(AprsMessages, { target: ziel });
     await tick();
-    expect(text()).toContain("Rundspruch");
-    expect(text()).toContain("BLN1");
-    expect(text()).toContain("OE5XYZ");
-    expect(ziel.querySelector('[data-testid="aprs-input"]')).toBeNull();
+    expect(liste().map((e) => e.querySelector("b")?.textContent)).toEqual(["OE0CCC", "OE0BBB", "OE0AAA", "OE2ABC-7"]);
+    expect(liste().map((e) => e.querySelector(".last")?.textContent)).toEqual(["aufgegeben · Test", "✓ · Danke", "wartet 10/20 · Kommst du?", "zwei"]);
+    expect(liste().map((e) => e.querySelector(".badge")?.textContent ?? "")).toEqual(["", "", "", "2"]);
+    unmount(c);
+  });
+
+  it("Klick öffnet das Gespräch, „Alle“ zählt andere ungelesene und führt zurück", async () => {
+    aprsMessages.set([msg(1), msg(2, { peer: "OE0AAA" })]);
+    const c = mount(AprsMessages, { target: ziel });
+    await tick();
+    liste()[1]!.click();
+    await tick();
+    expect(get(aprsPeer)).toBe("OE2ABC-7");
+    const back = ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-conv-back"]')!;
+    expect(back.textContent).toBe("Alle1");
+    back.click();
+    await tick();
+    expect(liste().length).toBe(2);
+    unmount(c);
+  });
+
+  it("Suchfeld filtert; ein unbekanntes Rufzeichen beginnt ein neues Gespräch", async () => {
+    aprsMessages.set([msg(1), msg(2, { peer: "OE0AAA" })]);
+    const c = mount(AprsMessages, { target: ziel });
+    await tick();
+    tippe("abc");
+    expect(liste().map((e) => e.querySelector("b")?.textContent)).toEqual(["OE2ABC-7"]);
+    expect(ziel.querySelector('[data-testid="aprs-conv-new"] b')?.textContent).toBe("+ ABC");
+    // Vorhandenes Rufzeichen: Eingabe öffnet es, ohne „neu“ anzubieten.
+    tippe("oe0aaa");
+    expect(ziel.querySelector('[data-testid="aprs-conv-new"]')).toBeNull();
+    tippe("oe0aaa", "Enter");
+    expect(get(aprsPeer)).toBe("OE0AAA");
+    aprsPeer.set(null);
+    await tick();
+    tippe("oe0zzz-7", "Enter");
+    expect(get(aprsPeer)).toBe("OE0ZZZ-7");
+    aprsPeer.set(null);
+    await tick();
+    // Kein gültiges Rufzeichen: nichts öffnen.
+    tippe("oe0-", "Enter");
+    expect(get(aprsPeer)).toBeNull();
+    expect(text()).toContain("Kein Gespräch gefunden");
     unmount(c);
   });
 
@@ -431,7 +486,7 @@ describe("AprsMessages", () => {
     unmount(c);
   });
 
-  it("gelöschtes Gespräch verschwindet aus der Leiste", async () => {
+  it("gelöschtes Gespräch verschwindet aus der Liste", async () => {
     aprsMessages.set([msg(1, { read: true }), msg(2, { peer: "DL1XYZ", read: true })]);
     aprsPeer.set("OE2ABC-7");
     const c = mount(AprsMessages, { target: ziel });
@@ -486,13 +541,7 @@ describe("AprsMessages", () => {
   it("Neues Gespräch mit BLN… wird abgelehnt", async () => {
     const c = mount(AprsMessages, { target: ziel });
     await tick();
-    ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-conv-new"]')!.click();
-    flushSync();
-    const i = ziel.querySelector<HTMLInputElement>('[data-testid="aprs-new-call"]')!;
-    i.value = "bln1";
-    i.dispatchEvent(new Event("input", { bubbles: true }));
-    i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    flushSync();
+    tippe("bln1", "Enter");
     expect(get(aprsPeer)).toBeNull();
     expect(ziel.querySelector('[data-testid="aprs-new-error"]')).not.toBeNull();
     unmount(c);

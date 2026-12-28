@@ -10,6 +10,7 @@ Mit APRS teilen Stationen ihren Standort, Wetterwerte und kurze Nachrichten. ham
 | **Rechts oben** | Einzelheiten der gewählten Station |
 | **[[aprs_tab_stations]]** | Liste aller gehörten Stationen |
 | **[[aprs_tab_messages]]** | deine Gespräche, siehe [Nachrichten](./messages) |
+| **[[aprs_tab_bulletins]]** | Rundsprüche und Warnungen an alle, siehe [Bulletins](./messages#bulletins) |
 | **Leiste unten** | Zustand der eigenen Bake und der Verbindung ins Netz |
 
 ## Zwei Wege: Funk und NET

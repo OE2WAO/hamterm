@@ -29,7 +29,8 @@ pub enum MessageKind {
     Rej {
         number: String,
     },
-    /// Adressat `BLN0`..`BLNZ` bzw. `BLNa` (Ankündigung)
+    /// Adressat `BLN…` (`id` = Rest dahinter: Ziffer, Buchstabe oder Ziffer
+    /// mit Gruppe) oder US-Wetterwarnung `NWS-…` (`id` = ganzer Adressat)
     Bulletin {
         id: String,
         text: String,
@@ -49,10 +50,11 @@ pub fn parse_message(info: &[u8]) -> Option<Message> {
         MessageKind::Ack { number, reply_ack }
     } else if let Some((number, _)) = body.strip_prefix("rej").and_then(ack_parts) {
         MessageKind::Rej { number }
-    } else if let Some(id) = addressee.strip_prefix("BLN") {
+    } else if let Some(id) = bulletin_id(&addressee) {
         MessageKind::Bulletin {
             id: id.to_string(),
-            text: body,
+            // Eine Nummer am Ende ist nur ein Verweis, bestätigt wird nie.
+            text: split_number(&body).0,
         }
     } else {
         let (text, number, reply_ack) = split_number(&body);
@@ -63,6 +65,13 @@ pub fn parse_message(info: &[u8]) -> Option<Message> {
         }
     };
     Some(Message { addressee, kind })
+}
+
+/// Kennung eines Bulletins aus dem Adressaten, sonst `None`.
+fn bulletin_id(addressee: &str) -> Option<&str> {
+    addressee
+        .strip_prefix("BLN")
+        .or_else(|| addressee.starts_with("NWS-").then_some(addressee))
 }
 
 /// Gültige Nachrichtennummer für Ack/Rej: 1 bis 5 alphanumerische ASCII-Zeichen.

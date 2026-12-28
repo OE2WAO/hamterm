@@ -906,6 +906,33 @@ describe("AprsView", () => {
     unmount(c);
   });
 
+  it("drei Bereiche: nur der aktive zeigt seinen Namen, Zähler immer; Warnung hebt sich ab", async () => {
+    loadSettings(einstellungen());
+    const zeile = (id: number, peer: string, bulletin: boolean) => ({
+      id, own_call: "OE2WAO-9", peer, outgoing: false, text: "Text", number: null, state: null, tries: 0,
+      created_ms: Date.now(), last_tx_ms: null, done_ms: null, port: 1, read: false, bulletin,
+    });
+    aprsMessages.set([zeile(1, "OE0AAA", false), zeile(2, "BLN1/OE0AAA", true), zeile(3, "BLN2/OE0AAA", true)]);
+    const c = mount(AprsView, { target: ziel });
+    await tick();
+    const reiter = (id: string) => ziel.querySelector<HTMLButtonElement>(`[data-testid="aprs-tab-${id}"]`)!;
+    expect(reiter("stations").textContent).toContain("Stationen");
+    expect(reiter("messages").textContent).toBe("1");
+    expect(reiter("messages").getAttribute("aria-label")).toBe("Nachrichten, 1 ungelesen");
+    expect(reiter("bulletins").textContent).toBe("2");
+    expect(reiter("bulletins").querySelector(".badge.warn")).toBeNull();
+    reiter("bulletins").click();
+    flushSync();
+    expect(reiter("bulletins").textContent).toBe("Bulletins2");
+    expect(reiter("stations").textContent).toBe("");
+    expect(ziel.querySelectorAll('[data-testid="aprs-bln-card"]').length).toBe(1);
+    aprsMessages.update((l) => [...l, zeile(4, "BLN1WX/OE0AAA", true)]);
+    flushSync();
+    expect(reiter("bulletins").querySelector(".badge.warn")?.textContent).toBe("3");
+    aprsMessages.set([]);
+    unmount(c);
+  });
+
   it("Liste ordnet höchstens alle 3 s neu, Inhalte und Entfernen sofort, Sortierwechsel sofort", async () => {
     vi.useFakeTimers();
     onTestFinished(() => {

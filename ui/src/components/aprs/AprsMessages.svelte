@@ -2,7 +2,7 @@
   import { framePorts } from "../../lib/portStatus";
   import Icon from "../Icon.svelte";
   import { onMount, tick } from "svelte";
-  // Reiter Nachrichten: Gesprächsleiste, Verlauf, Eingabe. Bulletins nur lesen.
+  // Reiter Nachrichten: Liste der Gespräche oder ein Gespräch mit Verlauf und Eingabe.
   import {
     aprsDeletePeer,
     aprsMarkRead,
@@ -21,7 +21,6 @@
     aprsOwnCall,
     aprsPeer,
     aprsRouteMap,
-    BULLETINS_PEER,
     conversations,
     loadAprsRoutes,
     markReadLocal,
@@ -31,16 +30,16 @@
     msgStateLabel,
     netRouteHint,
     removeConversation,
-    splitBulletin,
+    MAX_TRIES,
     type Conversation,
   } from "../../lib/aprs";
-  import { dateStyle, fmtTime } from "../../lib/datetime";
+  import { dateStyle, fmtDate, fmtTime } from "../../lib/datetime";
   import { fill, lang, t } from "../../lib/i18n";
   import { errText } from "../../lib/engineText";
   import { HistoryCursor, sentTexts } from "../../lib/history";
   import { linkify } from "../../lib/linkify";
   import { baseCall } from "../../lib/ownCalls";
-  import { aprsNet, loadAprsNet, normalizeTermStyle, settings, settingsPanel, view, windowActive } from "../../lib/stores";
+  import { aprsNet, clock, loadAprsNet, normalizeTermStyle, settings, settingsPanel, view, windowActive } from "../../lib/stores";
 
   // Darstellung wie im TERMINAL: Vorgabe aus DARSTELLUNG, hier für die Sitzung umschaltbar.
   let msgStyleGlobal = $derived(normalizeTermStyle($settings?.ui?.term_style));
@@ -84,21 +83,22 @@
   let stil = $derived(dateStyle($settings?.ui.date_format, $lang));
   let ownCall = $derived(aprsOwnCall($settings));
   let canSend = $derived($aprsBeacon.state === "running" || $aprsBeacon.state === "paused");
-  let isBulletins = $derived($aprsPeer === BULLETINS_PEER);
 
-  let convs = $derived.by((): Conversation[] => {
-    const l = conversations($aprsMessages, ownCall);
-    const p = $aprsPeer;
-    if (p && !l.some((c) => c.peer === p)) l.push({ peer: p, unread: 0, last_ms: 0, bulletin: p === BULLETINS_PEER });
-    return l;
-  });
+  let convs = $derived(conversations($aprsMessages, ownCall));
+  /** Suchfeld der Liste: filtert und beginnt mit einem unbekannten Rufzeichen ein Gespräch. */
+  let query = $state("");
+  let wanted = $derived(query.trim().toUpperCase());
+  let found = $derived(convs.filter((c) => c.peer.toUpperCase().includes(wanted)));
+  let canStart = $derived(/^[A-Z0-9]{1,6}(-\d{1,2})?$/.test(wanted) && !convs.some((c) => c.peer.toUpperCase() === wanted));
+  /** Ungelesene der anderen Gespräche, am Knopf „Alle“. */
+  let otherUnread = $derived(convs.reduce((n, c) => (c.peer === $aprsPeer ? n : n + c.unread), 0));
 
   let rows = $derived.by((): AprsMsgRow[] => {
     const p = $aprsPeer;
     if (!p) return [];
     const base = baseCall(ownCall);
     return $aprsMessages
-      .filter((r) => (p === BULLETINS_PEER ? r.bulletin : !r.bulletin && r.peer === p) && (!base || baseCall(r.own_call) === base))
+      .filter((r) => !r.bulletin && r.peer === p && (!base || baseCall(r.own_call) === base))
       .sort((a, b) => a.created_ms - b.created_ms || a.id - b.id);
   });
 
@@ -107,6 +107,10 @@
   let netUsable = $derived($aprsNet.state === "connected" && $aprsNet.verified);
   let rfUsable = $derived(framePorts($settings?.aprs?.tx_ports ?? [], $settings?.ports ?? []).length > 0);
   let netHint = $derived(netRouteHint($aprsNet, !!$settings?.aprs?.net_enabled, $t, fill));
+
+  // Weg-Auswahl im Kopf auf- und zuklappen; geht der gewählte Weg nicht, steht sie samt Grund offen.
+  let routeOpen = $state(false);
+  let routeBlocked = $derived(route === "rf" ? !rfUsable : route === "net" ? !netUsable : !rfUsable && !netUsable);
 
   onMount(() => {
     void loadAprsNet();
@@ -145,8 +149,6 @@
   let error = $state("");
   // Pfeil oben/unten wie im TERMINAL: eigene Nachrichten dieses Gesprächs, auch nach einem Neustart.
   const verlauf = new HistoryCursor(() => sentTexts(rows.filter((r) => r.outgoing).map((r) => r.text)));
-  let newOpen = $state(false);
-  let newCall = $state("");
   let newError = $state("");
   let confirmDelete = $state(false);
   let thread: HTMLElement | undefined = $state();
@@ -163,7 +165,7 @@
   const tried = new Set<number>();
   $effect(() => {
     const p = $aprsPeer;
-    if (!p || p === BULLETINS_PEER) return;
+    if (!p) return;
     if (!atBottom || !$windowActive || $view !== "aprs") return;
     const open = rows.filter((r) => !r.outgoing && !r.read && !tried.has(r.id));
     for (const r of open) tried.add(r.id);
@@ -193,6 +195,7 @@
     void $aprsPeer;
     verlauf.reset();
     confirmDelete = false;
+    routeOpen = false;
     error = "";
   });
 
@@ -200,6 +203,16 @@
   const stateText = (r: AprsMsgRow): string => {
     const l = msgStateLabel(r, fmt);
     return l.key ? fill($t(l.key), l.vars) : "";
+  };
+  /** Kurzer Zustand der letzten eigenen Nachricht für die Liste. */
+  const shortState = (r: AprsMsgRow): string => {
+    if (r.state === "acked") return "✓";
+    if (r.state === "waiting") return fill($t("aprs_st_waiting_short"), { n: String(r.tries), max: String(MAX_TRIES) });
+    return stateText(r);
+  };
+  const listTime = (ms: number): string => {
+    const d = fmtDate(ms, stil);
+    return d === fmtDate($clock, stil) ? fmt(ms) : d;
   };
   const stateClass = (r: AprsMsgRow): string =>
     r.state === "acked" ? "ok" : r.state === "waiting" ? "wait" : r.state === "rejected" || r.state === "gave_up" ? "err" : "hold";
@@ -217,7 +230,7 @@
   async function send(): Promise<void> {
     const p = $aprsPeer;
     const s = text.trim();
-    if (!p || p === BULLETINS_PEER || !s || !canSend) return;
+    if (!p || !s || !canSend) return;
     error = "";
     try {
       await aprsSend(p, s);
@@ -243,24 +256,31 @@
     void tick().then(() => feld.setSelectionRange(s.length, s.length));
   }
 
+  function openConv(peer: string): void {
+    newError = "";
+    query = "";
+    aprsPeer.set(peer);
+  }
+
   function startNew(): void {
-    const c = newCall.trim().toUpperCase();
-    if (!/^[A-Z0-9]{1,6}(-\d{1,2})?$/.test(c)) return;
-    if (c.startsWith("BLN")) {
+    if (/^(BLN|NWS-)/.test(wanted)) {
       newError = $t("aprs_conv_bln_denied");
       return;
     }
-    newError = "";
-    aprsPeer.set(c);
-    newOpen = false;
-    newCall = "";
+    if (canStart) openConv(wanted);
   }
 
-  function onNewKey(e: KeyboardEvent): void {
-    if (e.key === "Enter") {
+  function onSearchKey(e: KeyboardEvent): void {
+    if (e.key === "Enter" && !e.isComposing) {
       e.preventDefault();
-      startNew();
-    } else if (e.key === "Escape") newOpen = false;
+      const c = convs.find((x) => x.peer.toUpperCase() === wanted);
+      if (c) openConv(c.peer);
+      else startNew();
+    } else if (e.key === "Escape" && query) {
+      e.stopPropagation();
+      query = "";
+      newError = "";
+    }
   }
 
   async function remove(): Promise<void> {
@@ -297,7 +317,7 @@
 
   /** Eingehend an genau unser Rufzeichen, aber auf einem Port ohne APRS-Senden: kein ack möglich. */
   const unacked = (r: AprsMsgRow): boolean =>
-    !r.outgoing && !r.bulletin && r.own_call === ownCall && r.port !== NET_PORT && !($settings?.aprs?.tx_ports ?? []).includes(r.port);
+    !r.outgoing && r.own_call === ownCall && r.port !== NET_PORT && !($settings?.aprs?.tx_ports ?? []).includes(r.port);
   const otherSsid = (r: AprsMsgRow): boolean => !!ownCall && r.own_call !== ownCall;
 </script>
 
@@ -316,41 +336,59 @@
       >{:else}{p.value}{/if}{/each}{/snippet}
 
 <div class="msgs" data-slot="aprs-messages">
-  <div class="convs">
-    {#each convs as c (c.peer)}
-      <button class="conv" type="button" data-testid="aprs-conv" aria-pressed={$aprsPeer === c.peer} onclick={() => aprsPeer.set(c.peer)}
-        >{c.bulletin ? $t("aprs_conv_bulletins") : c.peer}{#if c.unread}<span class="badge">{c.unread}</span>{/if}</button
-      >
-    {/each}
-    {#if newOpen}
+  {#if !$aprsPeer}
+    <div class="find">
       <input
-        class="newcall"
         type="text"
         maxlength="9"
-        data-testid="aprs-new-call"
-        placeholder={$t("aprs_conv_call")}
-        aria-label={$t("aprs_conv_call")}
-        bind:value={newCall}
-        onkeydown={onNewKey}
+        spellcheck="false"
+        autocomplete="off"
+        data-testid="aprs-conv-search"
+        placeholder={$t("aprs_conv_search")}
+        aria-label={$t("aprs_conv_search")}
+        bind:value={query}
+        oninput={() => (newError = "")}
+        onkeydown={onSearchKey}
       />
-    {:else}
-      <button class="conv" type="button" data-testid="aprs-conv-new" onclick={() => (newOpen = true)}>{$t("aprs_conv_new")}</button>
-    {/if}
-    <button
-      type="button"
-      class="icon-btn stylebtn"
-      data-testid="aprs-msg-style"
-      title={$t(msgStyle === "simple" ? "aprs_style_to_messenger" : "aprs_style_to_simple")}
-      aria-label={$t(msgStyle === "simple" ? "aprs_style_to_messenger" : "aprs_style_to_simple")}
-      onclick={toggleStyle}><Icon name={msgStyle === "simple" ? "bubble" : "lines"} small /></button
-    >
-  </div>
-  {#if newError}<div class="hint-line err" role="alert" data-testid="aprs-new-error">{newError}</div>{/if}
-
-  {#if !$aprsPeer}
-    <div class="none">{convs.length ? $t("aprs_conv_pick") : $t("aprs_conv_none")}</div>
+    </div>
+    {#if newError}<div class="hint-line err" role="alert" data-testid="aprs-new-error">{newError}</div>{/if}
+    <div class="list">
+      {#each found as c (c.peer)}
+        <button class="conv" class:unread={c.unread > 0} type="button" data-testid="aprs-conv" onclick={() => openConv(c.peer)}>
+          <b>{c.peer}</b><time>{listTime(c.last_ms)}</time>
+          <span class="last"
+            >{#if c.last?.outgoing}{@const s = shortState(c.last)}{#if s}<span class="st {stateClass(c.last)}">{s}</span>{" · "}{/if}{/if}{c.last?.text}</span
+          >
+          {#if c.unread}<span class="badge">{c.unread}</span>{/if}
+        </button>
+      {/each}
+      {#if canStart}
+        <button class="conv" type="button" data-testid="aprs-conv-new" onclick={startNew}
+          ><b>+ {wanted}</b><span class="last">{$t("aprs_conv_start")}</span></button
+        >
+      {:else if !found.length}
+        <div class="none">{$t(convs.length ? "aprs_conv_nomatch" : "aprs_conv_none")}</div>
+      {/if}
+    </div>
   {:else}
-    {#if !isBulletins}
+    <div class="top">
+      <button type="button" class="back" data-testid="aprs-conv-back" title={$t("aprs_conv_back")} aria-label={$t("aprs_conv_back")} onclick={() => aprsPeer.set(null)}
+        ><Icon name="left" small />{$t("aprs_conv_all")}{#if otherUnread}<span class="badge">{otherUnread}</span>{/if}</button
+      >
+      <b>{$aprsPeer}</b>
+      <button type="button" class="link way-btn" data-testid="aprs-route-open" aria-expanded={routeOpen || routeBlocked} onclick={() => (routeOpen = !routeOpen)}
+        >{$t("aprs_route_label")}: {$t(`aprs_route_${route}`)}</button
+      >
+      <button
+        type="button"
+        class="icon-btn stylebtn"
+        data-testid="aprs-msg-style"
+        title={$t(msgStyle === "simple" ? "aprs_style_to_messenger" : "aprs_style_to_simple")}
+        aria-label={$t(msgStyle === "simple" ? "aprs_style_to_messenger" : "aprs_style_to_simple")}
+        onclick={toggleStyle}><Icon name={msgStyle === "simple" ? "bubble" : "lines"} small /></button
+      >
+    </div>
+    {#if routeOpen || routeBlocked}
       <div class="route" role="group" aria-label={$t("aprs_route_label")} data-testid="aprs-route">
         <span class="lbl">{$t("aprs_route_label")}</span>
         <button type="button" data-testid="aprs-route-auto" aria-pressed={route === "auto"} onclick={() => setRoute("auto")}
@@ -378,13 +416,7 @@
     {/if}
     <div class="thread" class:simple={msgStyle === "simple"} bind:this={thread} onscroll={onThreadScroll} data-testid="aprs-thread">
       {#each rows as r (r.id)}
-        {#if r.bulletin}
-          {@const b = splitBulletin(r.peer)}
-          <div class="bub" data-id={r.id}>
-            <span class="who">{b.from}›</span>{@render body(r.text)}
-            <div class="meta"><span>{b.id}</span><span>{b.from}</span><span>{fmt(r.created_ms)}</span></div>
-          </div>
-        {:else if r.outgoing}
+        {#if r.outgoing}
           <div class="bub me" data-id={r.id}>
             <span class="who">{r.own_call}›</span>{@render body(r.text)}
             <div class="meta">
@@ -415,9 +447,6 @@
         {/if}
       {/each}
     </div>
-    {#if isBulletins}
-      <div class="hint-line">{$t("aprs_bln_readonly")}</div>
-    {:else}
       <div class="compose"><div class="inrow">
         <input
           type="text"
@@ -447,7 +476,6 @@
       {:else}
         <div class="hint-line">{fill($t("aprs_msg_to"), { call: $aprsPeer })}</div>
       {/if}
-    {/if}
     {#if error}<div class="hint-line err" role="alert">{error}</div>{/if}
     <div class="foot">
       <button class="mini-btn" type="button" data-testid="aprs-delete" onclick={remove}
@@ -505,44 +533,96 @@
     flex: 1;
     min-height: 0;
   }
-  .convs {
-    display: flex;
-    gap: 4px;
+  .find {
     padding: 8px 10px;
     border-bottom: 1px solid var(--line-soft);
-    flex-wrap: wrap;
     flex: none;
   }
-  .conv {
+  .find input {
+    width: 100%;
+    padding: 5px 9px;
     border: 1px solid var(--line);
+    border-radius: 8px;
     background: var(--surface-2);
-    border-radius: 999px;
-    padding: 3px 10px;
-    font: 600 12px var(--font-mono);
+    font-size: 13px;
+  }
+  .find input:not(:placeholder-shown) {
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+  }
+  .list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  .conv {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 8px;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    background: none;
+    padding: 7px 12px;
+    text-align: left;
     cursor: pointer;
     color: var(--fg);
   }
-  .conv[aria-pressed="true"] {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: var(--accent);
+  .conv:hover {
+    background: var(--surface-2);
+  }
+  .conv b,
+  .top b {
+    font: 600 13px var(--font-mono);
+  }
+  .conv time {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .conv .last {
+    font-size: 12.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .conv.unread .last {
+    color: var(--fg);
+    font-weight: 600;
   }
   .conv .badge {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-radius: 999px;
-    font: 600 10px var(--font-ui);
-    padding: 0 5px;
-    margin-left: 4px;
+    justify-self: end;
   }
-  .newcall {
-    width: 110px;
-    padding: 3px 8px;
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line-soft);
+    flex: none;
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     border: 1px solid var(--line);
-    border-radius: 999px;
     background: var(--surface-2);
-    font: 600 12px var(--font-mono);
-    text-transform: uppercase;
+    border-radius: 8px;
+    padding: 2px 9px 2px 5px;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .top b,
+  .back {
+    flex: none;
+    white-space: nowrap;
+  }
+  .way-btn {
+    margin-left: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .none {
     padding: 14px;
@@ -573,7 +653,7 @@
     display: none;
   }
   .stylebtn {
-    margin-left: auto;
+    flex: none;
     width: 28px;
     height: 28px;
   }

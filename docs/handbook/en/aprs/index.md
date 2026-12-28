@@ -10,6 +10,7 @@ With APRS, stations share their position, weather data and short messages. hamte
 | **Top right** | details of the selected station |
 | **[[aprs_tab_stations]]** | list of all stations heard |
 | **[[aprs_tab_messages]]** | your conversations, see [Messages](./messages) |
+| **[[aprs_tab_bulletins]]** | announcements and warnings to everyone, see [Bulletins](./messages#bulletins) |
 | **Bar at the bottom** | state of your own beacon and of the network connection |
 
 ## Two ways: radio and NET

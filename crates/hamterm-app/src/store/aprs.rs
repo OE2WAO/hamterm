@@ -88,6 +88,7 @@ pub struct AprsMsgRow {
     pub tries: u8,
     pub created_ms: i64,
     pub last_tx_ms: Option<i64>,
+    /// Ausgehend: bestätigt oder beendet; Bulletin: zuletzt gehört.
     pub done_ms: Option<i64>,
     pub port: u32,
     pub read: bool,
@@ -317,6 +318,57 @@ impl Store {
         .optional()
         .map_err(map_err)?;
         Ok(found.is_some())
+    }
+
+    /// Dasselbe Bulletin, zuletzt gehört ab `since_ms`: „zuletzt gehört“ auf
+    /// `now_ms` setzen und die Zeile liefern; `None` = noch nicht gespeichert.
+    /// Einmal über Funk gehört, bleibt der Funkport stehen (`port` ersetzt nur NET).
+    pub fn aprs_bulletin_heard(
+        &self,
+        own_call: &str,
+        peer: &str,
+        text: &str,
+        since_ms: i64,
+        now_ms: i64,
+        port: u32,
+    ) -> Result<Option<AprsMsgRow>, String> {
+        self.conn
+            .query_row(
+                &format!(
+                    "UPDATE aprs_messages SET done_ms = ?5, \
+                     port = CASE WHEN port = ?7 THEN ?6 ELSE port END \
+                     WHERE id = (SELECT id FROM aprs_messages WHERE own_call = ?1 \
+                     AND peer = ?2 AND bulletin = 1 AND text = ?3 \
+                     AND coalesce(done_ms, created_ms) >= ?4 \
+                     ORDER BY created_ms DESC LIMIT 1) RETURNING {MSG_COLS}"
+                ),
+                params![
+                    own_call,
+                    peer,
+                    text,
+                    since_ms,
+                    now_ms,
+                    port,
+                    hamterm_aprs::stations::NET_PORT
+                ],
+                msg_from_row,
+            )
+            .optional()
+            .map_err(map_err)
+    }
+
+    /// Bulletins des Grundrufzeichens `base` (alle SSIDs) bis einschließlich
+    /// `up_to_id` als gelesen markieren: später eingetroffene bleiben neu.
+    pub fn aprs_bulletins_mark_read(&self, base: &str, up_to_id: i64) -> Result<(), String> {
+        self.conn
+            .execute(
+                "UPDATE aprs_messages SET read = 1 WHERE bulletin = 1 AND read = 0 \
+                 AND id <= ?2 AND (own_call = ?1 \
+                 OR substr(own_call, 1, length(?1) + 1) = ?1 || '-')",
+                params![base, up_to_id],
+            )
+            .map_err(map_err)?;
+        Ok(())
     }
 
     /// Markiert alle eingehenden Nachrichten von `peer` als gelesen.
@@ -568,6 +620,54 @@ mod tests {
         let l = s.aprs_msgs("OE2WAO").unwrap();
         assert!(l[0].read);
         assert!(!l[1].read);
+    }
+
+    #[test]
+    fn bulletin_heard_moves_time_and_prefers_radio() {
+        let net = hamterm_aprs::stations::NET_PORT;
+        let s = Store::open_memory().unwrap();
+        let mut m = msg("OE2WAO", "BLN1/OE0AAA", false, "Runde", 1_000);
+        m.bulletin = true;
+        m.port = net;
+        s.aprs_msg_insert(&m).unwrap();
+        s.aprs_bulletins_mark_read("OE2WAO", 1).unwrap();
+        let heard = |text: &str, since: i64, now: i64, port: u32| {
+            s.aprs_bulletin_heard("OE2WAO", "BLN1/OE0AAA", text, since, now, port)
+                .unwrap()
+        };
+        assert!(heard("anders", 0, 2_000, net).is_none());
+        // Ohne eigenen Eintrag gilt die Anlagezeit.
+        assert!(heard("Runde", 1_001, 2_000, net).is_none());
+        let r = heard("Runde", 1_000, 2_000, net).unwrap();
+        assert_eq!(
+            (r.created_ms, r.done_ms, r.read),
+            (1_000, Some(2_000), true)
+        );
+        // Maßgeblich ist danach das letzte Hören; Funk schlägt NET und bleibt.
+        assert_eq!(heard("Runde", 2_000, 3_000, 4).unwrap().port, 4);
+        assert_eq!(heard("Runde", 2_000, 4_000, net).unwrap().port, 4);
+    }
+
+    #[test]
+    fn bulletins_mark_read_up_to_id() {
+        let s = Store::open_memory().unwrap();
+        for own in ["OE2WAO", "OE2WAO-9", "OE2XNF"] {
+            let mut m = msg(own, "BLN1/OE0AAA", false, "Runde", 1);
+            m.bulletin = true;
+            s.aprs_msg_insert(&m).unwrap();
+        }
+        s.aprs_msg_insert(&msg("OE2WAO", "OE0AAA", false, "an uns", 2))
+            .unwrap();
+        let mut late = msg("OE2WAO", "BLN2/OE0AAA", false, "danach", 3);
+        late.bulletin = true;
+        s.aprs_msg_insert(&late).unwrap();
+        s.aprs_bulletins_mark_read("OE2WAO", 4).unwrap();
+        let read = |base: &str| -> Vec<bool> {
+            let l = s.aprs_msgs_of_base(base).unwrap();
+            l.iter().map(|m| m.read).collect()
+        };
+        assert_eq!(read("OE2WAO"), [true, true, false, false]);
+        assert_eq!(read("OE2XNF"), [false]);
     }
 
     #[test]

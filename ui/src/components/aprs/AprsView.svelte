@@ -1,13 +1,16 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  // Bereich APRS: Karte links, Seitenleiste (Detail, Reiter Stationen/Nachrichten) rechts,
+  // Bereich APRS: Karte links, Seitenleiste (Detail, Reiter Stationen/Nachrichten/Bulletins) rechts,
   // darunter Platz für die Bakenleiste.
   import AprsMap from "./AprsMap.svelte";
   import StationList from "./StationList.svelte";
   import StationDetail from "./StationDetail.svelte";
   import AprsMessages from "./AprsMessages.svelte";
+  import AprsBulletins from "./AprsBulletins.svelte";
   import AprsBeaconBar from "./AprsBeaconBar.svelte";
   import {
+    aprsMessages,
+    aprsOwnCall,
     aprsPeer,
     aprsSelected,
     aprsSideOpen,
@@ -21,10 +24,12 @@
     type SortKey,
     type WayFilter,
   } from "../../lib/aprs";
+  import { aprsBulletinsAll, bulletinSections, bulletinUnread } from "../../lib/aprsBulletins";
+  import Icon from "../Icon.svelte";
   import { fill, t } from "../../lib/i18n";
   import { changeSettings, loadAprsNet, settings } from "../../lib/stores";
 
-  let tab = $state<"stations" | "messages">("stations");
+  let tab = $state<"stations" | "messages" | "bulletins">("stations");
   let sortKey = $state<SortKey>("time");
   let way = $state<WayFilter>("all");
   let query = $state("");
@@ -57,6 +62,27 @@
   let sorted = $derived(order.map((k) => $aprsStations.get(k)).filter((s) => s !== undefined));
   let shown = $derived(pickedStations ?? sorted);
   let selectedStation = $derived($aprsSelected ? ($aprsStations.get($aprsSelected) ?? null) : null);
+
+  // Bulletins: sofort bei neuen Nachrichten, Positionen der Absender und Alter im Takt der Liste.
+  let ownCall = $derived(aprsOwnCall($settings));
+  let bulletins = $derived.by(() => {
+    void resortTick;
+    const o = { ownCall, own, all: $aprsBulletinsAll, now: Date.now() };
+    const rows = $aprsMessages;
+    return untrack(() => bulletinSections(rows, { ...o, pos: (call) => $aprsStations.get(call)?.pos ?? null }));
+  });
+  /** Zähler am Reiter: immer nur der Umkreis, auch wenn gerade alle gezeigt werden. */
+  let blnUnread = $derived.by(() => {
+    void resortTick;
+    const o = { ownCall, own, all: false, now: Date.now() };
+    const rows = $aprsMessages;
+    return untrack(() => bulletinUnread(bulletinSections(rows, { ...o, pos: (call) => $aprsStations.get(call)?.pos ?? null })));
+  });
+  let tabs = $derived([
+    { id: "stations", icon: "pin", n: 0, warn: false },
+    { id: "messages", icon: "bubble", n: $aprsUnread, warn: false },
+    { id: "bulletins", icon: "megaphone", n: blnUnread.n, warn: blnUnread.warning },
+  ] as const);
 
   // NET-Zustand für Fußleiste und Gespräche.
   onMount(() => {
@@ -188,22 +214,24 @@
   ></div>
   <aside class="side">
     <StationDetail station={selectedStation} {own} oncenter={center} onmessage={openMessage} />
+    <!-- Platz ist knapp: nur der aktive Reiter zeigt seinen Namen, die anderen Symbol und Zähler. -->
     <div class="tabs" role="tablist">
-      <button
-        type="button"
-        role="tab"
-        data-testid="aprs-tab-stations"
-        aria-selected={tab === "stations"}
-        onclick={() => (tab = "stations")}>{$t("aprs_tab_stations")}<span class="n">{all.length}</span></button
-      >
-      <button
-        type="button"
-        role="tab"
-        data-testid="aprs-tab-messages"
-        aria-selected={tab === "messages"}
-        onclick={() => (tab = "messages")}
-        >{$t("aprs_tab_messages")}{#if $aprsUnread}<span class="badge">{$aprsUnread}</span>{/if}</button
-      >
+      {#each tabs as x (x.id)}
+        {@const name = $t(`aprs_tab_${x.id}`)}
+        <button
+          type="button"
+          role="tab"
+          data-testid={`aprs-tab-${x.id}`}
+          aria-selected={tab === x.id}
+          title={name}
+          aria-label={x.n ? `${name}, ${fill($t("aprs_tab_unread"), { n: String(x.n) })}` : name}
+          onclick={() => (tab = x.id)}
+          ><Icon name={x.icon} />{#if tab === x.id}<span class="name">{name}</span>{#if x.id === "stations"}<span class="n">{all.length}</span>{/if}{/if}{#if x.n}<span
+              class="badge"
+              class:warn={x.warn}>{x.n > 999 ? "999+" : x.n}</span
+            >{/if}</button
+        >
+      {/each}
     </div>
     {#if tab === "stations"}
       {#if picked}
@@ -213,6 +241,8 @@
         </div>
       {/if}
       <StationList stations={shown} {own} selected={$aprsSelected} bind:sortKey bind:way onselect={select} oncenter={center} />
+    {:else if tab === "bulletins"}
+      <AprsBulletins sections={bulletins} hasOwn={own !== null} onselect={center} />
     {:else}
       <AprsMessages />
     {/if}
@@ -272,7 +302,13 @@
     flex: none;
   }
   .tabs button {
-    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-width: 58px;
+    white-space: nowrap;
     border: 0;
     background: transparent;
     padding: 8px;
@@ -283,15 +319,17 @@
     font-size: 13px;
   }
   .tabs button[aria-selected="true"] {
+    flex: 1 1 auto;
+    min-width: 0;
     color: var(--accent);
     border-bottom-color: var(--accent);
   }
   .tabs .n {
     font-weight: 400;
     color: var(--faint);
-    margin-left: 4px;
   }
-  .tabs .badge {
-    margin-left: 4px;
+  .tabs .badge.warn {
+    background: var(--err);
+    color: var(--surface);
   }
 </style>

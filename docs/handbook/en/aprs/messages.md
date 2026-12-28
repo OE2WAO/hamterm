@@ -8,11 +8,13 @@ Messages travel openly over radio and usually to the internet as well. Do not wr
 
 ## Sending a message
 
-1. Open **[[aprs_tab_messages]]** on the right and click **[[aprs_conv_new]]**.
-2. Enter the callsign with SSID and confirm with `Enter`.
+1. Open **[[aprs_tab_messages]]** on the right, the speech bubble symbol.
+2. Enter the callsign with SSID at the top and confirm with `Enter`.
 3. Write the text and send it with `Enter`.
 
 ![Conversation over APRS](/shots/en/aprs-messages.png)
+
+Below are your conversations so far with the last message and its state, newest first. The input field also searches them. A click opens a conversation, **[[aprs_conv_all]]** takes you back; the number on it counts unread messages from the others.
 
 It is quicker to select the station on the map and click **[[aprs_detail_msg]]** or press `M`.
 
@@ -46,7 +48,7 @@ hamterm also carries on with open messages after a restart.
 | **[[aprs_route_rf]]** | over radio only |
 | **[[aprs_route_net]]** | over the server only |
 
-The choice applies to the individual conversation and is remembered. Every message you send shows which way it took.
+Click **[[aprs_route_label]]** at the top of the conversation to see the choice. It applies to the individual conversation and is remembered. Every message you send shows which way it took.
 
 ## Queries {#queries}
 
@@ -75,8 +77,30 @@ You can ask in the same way: send the station `?APRST` as a message, for example
 
 hamterm acknowledges messages to your callsign by itself if it is allowed to transmit. The number at the menu item **[[nav_aprs]]** shows unread ones. The bell at the top right of the map mutes notifications and sound.
 
-**[[aprs_conv_bulletins]]** holds announcements to everyone. You can read them but not send your own.
-
 Web links in messages and bulletins can be clicked if they start with `http://` or `https://`.
 
 **[[aprs_msg_delete]]** removes the history on your computer. Messages in it that are still open are no longer sent.
+
+## Bulletins {#bulletins}
+
+Bulletins are announcements to everyone. Nobody acknowledges them, the sender repeats them. In hamterm you can read them but not send your own.
+
+![Bulletins, warnings first](/shots/en/aprs-bulletins.png)
+
+| Section | Address | Content |
+|---|---|---|
+| **[[aprs_bln_warning]]** | `BLN1WX`, `BLN1ALERT`, `NWS-WARN` … | groups for weather and hazards |
+| **[[aprs_bln_general]]** | `BLN0` to `BLN9` | urgent items, usually valid for a few hours |
+| **[[aprs_bln_announce]]** | `BLNA` to `BLNZ` | notes on upcoming events, often valid for days |
+| Group | `BLN1EQ` … | all other groups, for example earthquakes |
+| **[[aprs_bln_old]]** | | not repeated for a day, announcements for a week |
+
+- Each sender has one card, with its lines in the order of their identifiers.
+- If a sender transmits a new text for an identifier, it replaces the old one. You can open the earlier ones below it.
+- New items are bold and counted at the symbol. If a warning is among them, the number turns red. **[[aprs_bln_read]]** resets it.
+- By default you see senders within 200 km and everything that came over radio. **[[aprs_bln_all]]** shows the rest as well.
+- Warnings without a known position always appear, so you do not miss any. Other bulletins without a position need **[[aprs_bln_all]]**.
+
+::: warning No substitute for official warnings
+Whether a warning arrives, is correct and still applies depends on the sender and on reception. Bulletins do not raise an alarm.
+:::

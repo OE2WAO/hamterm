@@ -9,6 +9,9 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Notfälle im Logbuch:** Jeder empfangene APRS-Notfall steht rot hinterlegt im LOGBUCH, ein Probealarm orange, mit Text und Position; ein Klick zeigt den Ort auf der Karte. Das gilt auch bei ausgeschalteter Warnung.
 - **Notfallsymbol für die eigene Station:** Wer unter OPTIONEN → APRS das Symbol `\!` wählt oder eine Notfallkennung in den Kommentar schreibt, bekommt einen deutlichen Hinweis, damit das nicht versehentlich passiert.
 - **Schwerpunkt Notfallkommunikation:** „Über hamterm“ und das Handbuch sagen jetzt deutlich, dass hamterm speziell auch dafür entwickelt ist. Die neue Handbuchseite „Für den Notfall“ zeigt, wie du dich vorbereitest, übst und im Ernstfall vorgehst.
+- **APRS-Bulletins:** Rundsprüche haben jetzt einen eigenen Bereich neben Stationen und Nachrichten: Warnungen zuerst, dann Allgemeines, Ankündigungen und Gruppen, je Absender eine Karte. Ein neuer Text ersetzt den alten, frühere bleiben abrufbar, und nicht mehr Wiederholtes rutscht nach unten. Voreingestellt sind 200 km Umkreis, „Alle“ zeigt den Rest.
+- **US-Wetterwarnungen über APRS:** Warnungen im Format `NWS-…` erscheinen jetzt bei den Bulletins; bisher gingen sie verloren.
+- **APRS-Gespräche als Liste:** NACHRICHTEN zeigt alle Gespräche mit letzter Nachricht, Zeit, Zustand und Zahl der ungelesenen, statt vieler Rufzeichen in einer Leiste. Ein Feld sucht darin und beginnt neue Gespräche.
 - **APRS-Nachrichten:** Pfeil hoch und runter im Eingabefeld blättert durch die eigenen Nachrichten an diese Station, wie im TERMINAL, auch nach einem Neustart.
 
 ### Geändert

@@ -280,7 +280,7 @@ describe("aprs", () => {
 });
 
 describe("Gespräche und Nachrichtenzustand", () => {
-  it("conversations: nach letzter Nachricht, ungelesen gezählt, Bulletins getrennt", () => {
+  it("conversations: nach letzter Nachricht, ungelesen gezählt, ohne Bulletins", () => {
     const l = [
       msg(1, { peer: "OE2ABC-7", created_ms: 1000 }),
       msg(2, { peer: "OE5DXL-9", created_ms: 3000, read: true }),
@@ -289,9 +289,9 @@ describe("Gespräche und Nachrichtenzustand", () => {
       msg(5, { peer: "OE2ABC-7", own_call: "OE2WAO-7", created_ms: 1500 }),
     ];
     const c = conversations(l, "OE2WAO-9");
-    expect(c.map((x) => x.peer)).toEqual(["BLN", "OE5DXL-9", "OE2ABC-7"]);
-    expect(c[0]).toMatchObject({ bulletin: true, unread: 0, last_ms: 9000 });
-    expect(c[2]).toMatchObject({ unread: 2, last_ms: 2000, bulletin: false });
+    expect(c.map((x) => x.peer)).toEqual(["OE5DXL-9", "OE2ABC-7"]);
+    expect(c[1]).toMatchObject({ unread: 2, last_ms: 2000 });
+    expect(c[1]?.last?.id).toBe(3);
   });
 
   it("msgStateLabel: waiting mit Versuch und nächstem Zeitpunkt", () => {

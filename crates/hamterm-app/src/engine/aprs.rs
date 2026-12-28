@@ -800,6 +800,32 @@ pub(super) mod testkit {
                 .cloned()
                 .collect())
         }
+        fn bulletin_heard(
+            &self,
+            own_call: &str,
+            peer: &str,
+            text: &str,
+            since_ms: i64,
+            now_ms: i64,
+            port: u32,
+        ) -> Result<Option<AprsMsgRow>, String> {
+            let mut v = self.msgs.lock().unwrap();
+            Ok(v.iter_mut()
+                .find(|r| {
+                    r.bulletin
+                        && r.own_call == own_call
+                        && r.peer == peer
+                        && r.text == text
+                        && r.done_ms.unwrap_or(r.created_ms) >= since_ms
+                })
+                .map(|r| {
+                    r.done_ms = Some(now_ms);
+                    if r.port == hamterm_aprs::stations::NET_PORT {
+                        r.port = port;
+                    }
+                    r.clone()
+                }))
+        }
         fn msg_seen_in(
             &self,
             own_call: &str,

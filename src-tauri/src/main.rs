@@ -430,6 +430,7 @@ fn main() {
             commands::aprs_send,
             commands::aprs_msg_action,
             commands::aprs_mark_read,
+            commands::aprs_bulletins_read,
             commands::aprs_delete_peer,
             commands::aprs_routes,
             commands::aprs_set_route,

@@ -2034,6 +2034,7 @@ export interface AprsMsgRow {
   tries: number;
   created_ms: number;
   last_tx_ms: number | null;
+  /** Ausgehend: bestätigt oder beendet; Bulletin: zuletzt gehört. */
   done_ms: number | null;
   port: number;
   read: boolean;
@@ -2074,6 +2075,8 @@ export const aprsMsgAction = (id: number, action: AprsMsgAction): Promise<void> 
 /** `ownCall`: `own_call` der Zeilen des Gesprächs. */
 export const aprsMarkRead = (ownCall: string, peer: string): Promise<void> =>
   invoke("aprs_mark_read", { ownCall, peer });
+/** Alle Bulletins bis einschließlich der Kennung `upToId` als gelesen markieren. */
+export const aprsBulletinsRead = (upToId: number): Promise<void> => invoke("aprs_bulletins_read", { upToId });
 export const aprsDeletePeer = (ownCall: string, peer: string): Promise<void> =>
   invoke("aprs_delete_peer", { ownCall, peer });
 export const aprsBeaconNow = (): Promise<void> => invoke("aprs_beacon_now");

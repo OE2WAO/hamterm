@@ -106,6 +106,7 @@ export function aprsData(lang) {
         msg(2, false, de ? "In etwa 20 Minuten" : "In about 20 minutes", 18),
         msg(3, true, de ? "Gut, ich warte beim Klubheim" : "Good, I am waiting at the club house", 2, { state: "waiting", tries: 2, done_ms: null }),
       ],
+      aprs_bulletins_read: null,
       aprs_beacon_status: { state: "running", from: "OE0AAA", every_min: 30, last_ms: NOW - 6 * MIN, next_ms: NOW + 24 * MIN, ports: [2] },
       aprs_net_status: { state: "connected", addr: "aprs.example:14580", verified: true, retry_ms: null, missing: [], since_ms: NOW - 60 * MIN },
       aprs_passcode_check: true,
@@ -178,4 +179,22 @@ export function contactsData(lang) {
       entry("OE0XBB-8", at(18, 21, 22), 6, "Local", { port_id: 1, port_name: "HAMNET", rx_bytes: 11_870, tx_bytes: 96 }),
     ],
   };
+}
+
+/** Bulletins: Warnung, Rundspruch mit geänderter Zeile, Ankündigung, Gruppe (alle Rufzeichen erfunden). */
+export function aprsBulletins(lang) {
+  const de = lang === "de";
+  const bln = (id, peer, text, age, o = {}) => ({
+    id, own_call: "OE0AAA", peer, outgoing: false, text, number: null, state: null, tries: 0,
+    created_ms: NOW - age * MIN, last_tx_ms: null, done_ms: NOW - Math.min(age, 9) * MIN, port: 2, read: true, bulletin: true, ...o,
+  });
+  return [
+    bln(101, "BLN1WXN/OE0XBB-10", de ? "Sturmböen bis 22:00" : "Storm gusts until 22:00", 9, { read: false }),
+    bln(102, "BLN1WXS/OE0XBB-10", de ? "Schneefall bis morgen 06:00" : "Snowfall until 06:00 tomorrow", 40),
+    bln(103, "BLN1/OE0AAA", de ? "Funkrunde heute 19:00 auf 145,500" : "Radio net today 19:00 on 145.500", 90, { done_ms: NOW - 60 * MIN }),
+    bln(104, "BLN1/OE0AAA", de ? "Funkrunde heute 20:00 auf 145,500" : "Radio net today 20:00 on 145.500", 12, { read: false }),
+    bln(105, "BLN2/OE0AAA", de ? "Danach Technikabend im Klubheim" : "Then a technical evening at the club house", 90),
+    bln(106, "BLNA/OE0XBB-10", de ? "Fieldday am Samstag, Aufbau ab 9 Uhr" : "Field day on Saturday, set-up from 9", 300),
+    bln(107, "BLN1EQ/OE0XBB-6", "EQ 15:39Z ML 3.0", 20),
+  ];
 }

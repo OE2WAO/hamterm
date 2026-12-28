@@ -484,6 +484,32 @@ mod tests {
     }
 
     #[test]
+    fn bulletin_without_reference_number_and_nws() {
+        let kind = |info: &[u8]| match p(info).body {
+            Body::Message(m) => m.kind,
+            b => panic!("{b:?}"),
+        };
+        let bulletin = |info: &[u8]| match kind(info) {
+            MessageKind::Bulletin { id, text } => (id, text),
+            k => panic!("{k:?}"),
+        };
+        // Die Nummer am Ende dient nur als Verweis, Bulletins bestätigt niemand.
+        assert_eq!(
+            bulletin(b":BLN0     :digi {001"),
+            ("0".into(), "digi ".into())
+        );
+        assert_eq!(
+            bulletin(b":NWS-WARN :092010z,THUNDER_STORM,AR_ASHLEY,{S9JbA"),
+            ("NWS-WARN".into(), "092010z,THUNDER_STORM,AR_ASHLEY,".into())
+        );
+        // Ein Rufzeichen, das nur ähnlich beginnt, ist keine Warnung.
+        assert!(matches!(
+            kind(b":NW5ABC   :Hallo"),
+            MessageKind::Text { .. }
+        ));
+    }
+
+    #[test]
     fn third_party_unwrapped() {
         let k = p(b"}OE5XYZ>APRS,TCPIP,OE2XZR-10*:!4748.21N/01306.58E-");
         assert_eq!(k.src, "OE5XYZ");

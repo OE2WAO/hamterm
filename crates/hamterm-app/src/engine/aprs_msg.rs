@@ -50,6 +50,9 @@ const ADDRESSEE_MAX: usize = 9;
 /// Eingehende Nachricht gilt so lange als Wiederholung (ms); danach ist
 /// dieselbe Nummer eine neue Nachricht (Nummern wiederholen sich).
 const SEEN_WINDOW_MS: i64 = 24 * 3_600_000;
+/// Bulletin mit gleichem Text: so lange nach dem letzten Hören dieselbe Zeile
+/// (ms). Viele Stationen wiederholen nur einmal am Tag.
+const BULLETIN_WINDOW_MS: i64 = 3 * 24 * 3_600_000;
 
 /// Laufzeitzustand der Nachrichten.
 #[derive(Default)]
@@ -583,10 +586,10 @@ impl Engine {
         let src = pkt.src.to_ascii_uppercase();
         let for_us = to == own;
         match kind {
-            MessageKind::Bulletin { id, text } => {
+            MessageKind::Bulletin { text, .. } => {
                 // Mit Absender: BLN1 verschiedener Stationen bleibt getrennt.
-                let peer = format!("BLN{id}/{src}");
-                self.aprs_msg_store_in(own, &peer, None, text, port, true);
+                let peer = format!("{}/{src}", addressee.trim());
+                self.aprs_bulletin_in(own, &peer, text, port);
             }
             MessageKind::Ack { number, reply_ack } if for_us => {
                 self.aprs_msg_acked(&src, number, false);
@@ -644,6 +647,23 @@ impl Engine {
         }
     }
 
+    /// Bulletin speichern; bei einer Wiederholung nur „zuletzt gehört“
+    /// nachführen, damit die Anzeige Aktuelles von Altem trennen kann.
+    fn aprs_bulletin_in(&mut self, own: &str, peer: &str, text: &str, port: u32) {
+        let now = self.aprs_clock();
+        let heard = match &self.aprs.store {
+            Some(st) => st.bulletin_heard(own, peer, text, now - BULLETIN_WINDOW_MS, now, port),
+            None => Ok(None),
+        };
+        match self.aprs_store_result(heard) {
+            Some(Some(row)) => self.emit(Event::AprsMessage { msg: row }),
+            Some(None) => {
+                self.aprs_msg_store_in(own, peer, None, text, port, true);
+            }
+            None => {}
+        }
+    }
+
     /// Eingehende Nachricht speichern (einmal) und melden; `true` = neu.
     fn aprs_msg_store_in(
         &mut self,
@@ -656,6 +676,8 @@ impl Engine {
     ) -> bool {
         let since = self.aprs_clock() - SEEN_WINDOW_MS;
         let seen = match &self.aprs.store {
+            // Bulletins prüft `aprs_bulletin_in`.
+            _ if bulletin => Ok(false),
             Some(st) => st.msg_seen_in(own_call, peer, number, text, since),
             None => Ok(false),
         };
@@ -673,7 +695,7 @@ impl Engine {
             tries: 0,
             created_ms: self.aprs_clock(),
             last_tx_ms: None,
-            done_ms: None,
+            done_ms: bulletin.then(|| self.aprs_clock()),
             port,
             read: false,
             bulletin,
@@ -1161,8 +1183,19 @@ mod tests {
         assert_eq!(got[0].peer, "BLN1/OE2XZR");
         assert_eq!(got[0].own_call, "OE2WAO");
         assert_eq!(got[0].text, "Treffen heute 19 Uhr");
-        // Wiederholte Aussendung: nicht noch einmal gespeichert.
+        assert_eq!(got[0].done_ms, Some(got[0].created_ms), "zuletzt gehört");
+        // Wiederholte Aussendung: nicht noch einmal gespeichert, nur „zuletzt
+        // gehört“ rückt nach; Anlagezeit und „gelesen“ bleiben.
+        t.fake.msgs.lock().unwrap()[0].read = true;
         tokio::time::advance(Duration::from_secs(600)).await;
+        rx(&mut t.e, P1, &aprs_frame("OE2XZR", &[], info));
+        let again = incoming(&t.fake);
+        assert_eq!(again.len(), 1);
+        assert_eq!(again[0].created_ms, got[0].created_ms);
+        assert_eq!(again[0].done_ms, Some(got[0].created_ms + 600_000));
+        assert!(again[0].read);
+        // Einmal am Tag wiederholt (etwas über 24 h): immer noch dieselbe.
+        tokio::time::advance(Duration::from_secs(24 * 3600 + 300)).await;
         rx(&mut t.e, P1, &aprs_frame("OE2XZR", &[], info));
         assert_eq!(incoming(&t.fake).len(), 1);
         // Gleiche Nummer, anderer Absender; Ankündigung BLNa ebenso.
@@ -1174,6 +1207,18 @@ mod tests {
         );
         let peers: Vec<String> = incoming(&t.fake).into_iter().map(|r| r.peer).collect();
         assert_eq!(peers, ["BLN1/OE2XZR", "BLN1/OE5XYZ", "BLNa/OE5XYZ"]);
+        // Wetterwarnung im US-Format: gespeichert unter ihrer Adresse.
+        rx(
+            &mut t.e,
+            P1,
+            &aprs_frame("OE5XYZ", &[], ":NWS-WARN :Sturm,{S9JbA"),
+        );
+        let last = incoming(&t.fake).pop().unwrap();
+        assert_eq!(
+            (last.peer.as_str(), last.text.as_str()),
+            ("NWS-WARN/OE5XYZ", "Sturm,")
+        );
+        assert!(last.bulletin);
         assert!(sent(&mut t.wire1).is_empty());
     }
 

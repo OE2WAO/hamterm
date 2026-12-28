@@ -20,6 +20,16 @@ pub trait AprsStore: Send {
         text: &str,
         since_ms: i64,
     ) -> Result<bool, String>;
+    /// Wiederholtes Bulletin: „zuletzt gehört“ nachführen; `None` = neu.
+    fn bulletin_heard(
+        &self,
+        own_call: &str,
+        peer: &str,
+        text: &str,
+        since_ms: i64,
+        now_ms: i64,
+        port: u32,
+    ) -> Result<Option<AprsMsgRow>, String>;
     /// Ganzes Gespräch mit `peer` löschen (samt Umschalter).
     fn delete_peer(&self, own_call: &str, peer: &str) -> Result<(), String>;
     /// Umschalter der Gespräche, die nicht auf Automatik stehen.
@@ -56,6 +66,17 @@ impl AprsStore for Store {
         since_ms: i64,
     ) -> Result<bool, String> {
         self.aprs_msg_seen_in(own_call, peer, number, text, since_ms)
+    }
+    fn bulletin_heard(
+        &self,
+        own_call: &str,
+        peer: &str,
+        text: &str,
+        since_ms: i64,
+        now_ms: i64,
+        port: u32,
+    ) -> Result<Option<AprsMsgRow>, String> {
+        self.aprs_bulletin_heard(own_call, peer, text, since_ms, now_ms, port)
     }
     fn delete_peer(&self, own_call: &str, peer: &str) -> Result<(), String> {
         self.aprs_delete_peer(own_call, peer)
