@@ -148,6 +148,7 @@ export function commands(lang, ports, dock = true) {
       { name: "COM7", description: "IC-705 Serial Port A (CI-V)" },
     ],
     device_fingerprint: "a",
+    update_status: { acknowledged: true, last_ok_ms: null, newer: null, skipped: false },
     audio_devices: {
       inputs: ["USB Audio CODEC (IN)", "USB PnP Sound Device (IN)"],
       outputs: ["USB Audio CODEC (OUT)", "USB PnP Sound Device (OUT)"],

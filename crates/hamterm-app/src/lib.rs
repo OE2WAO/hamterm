@@ -36,6 +36,7 @@ pub mod text;
 pub mod tiles;
 pub mod trace;
 pub mod transfer;
+pub mod update;
 pub mod vault;
 pub mod weburl;
 

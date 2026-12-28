@@ -3,10 +3,11 @@
   import HelpButton from "./HelpButton.svelte";
   import Icon from "./Icon.svelte";
   import PortPill from "./PortPill.svelte";
-  import { t, lang, LANGS, type Lang } from "../lib/i18n";
+  import { fill, t, lang, LANGS, type Lang } from "../lib/i18n";
   import { changeSettings, normalizeTheme, ports, settings, settingsPanel, view } from "../lib/stores";
   import type { AcceptMode, PortSettings } from "../lib/api";
   import { appVersion, NO_VERSION } from "../lib/version";
+  import { updateStatus } from "../lib/update";
   import { emergencyOn } from "../lib/emergency";
   import { portOn, portReconnecting } from "../lib/portStatus";
   import { portsFit } from "../lib/portsFit";
@@ -54,6 +55,13 @@
   let notfall = $derived(emergencyOn($settings));
   function notfallOeffnen(): void {
     settingsPanel.set("advanced");
+    view.set("settings");
+  }
+
+  // Neue Version: ruhiger Hinweis neben dem Namen; Neuerungen und Knöpfe stehen in „Über hamterm“.
+  let neueVersion = $derived($updateStatus?.newer && !$updateStatus.skipped ? $updateStatus.newer.version : null);
+  function updateOeffnen(): void {
+    settingsPanel.set("about");
     view.set("settings");
   }
 
@@ -122,6 +130,12 @@
       <span class="emcom-1"><Icon name="shield-alert" small />{$t("emcom_title")}</span>
       <span class="emcom-2">{$t("emcom_sub")}</span>
     </button>
+  {/if}
+  {#if neueVersion}
+    {@const titel = fill($t("upd_available"), { version: neueVersion })}
+    <button type="button" class="pill btn-pill tb-update" data-testid="update-pill" title={titel} aria-label={titel} onclick={updateOeffnen}
+      ><Icon name="sync" small />{fill($t("upd_pill"), { version: neueVersion })}</button
+    >
   {/if}
   <div class="tb-ports" bind:this={box}>
     {#if $settings && portListe.length}

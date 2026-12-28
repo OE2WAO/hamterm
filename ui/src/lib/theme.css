@@ -94,6 +94,20 @@ button{cursor:pointer}
 .icon-btn:hover{background:var(--surface-3); color:var(--fg)}
 .icon-btn[aria-pressed="true"]{color:var(--accent); background:var(--accent-soft)}
 
+/* Frage zur Updateprüfung (einmalig) als eigene Zeile unter der Titelleiste. */
+.app.with-bar{grid-template-rows:52px auto minmax(0,1fr) 30px}
+.update-bar{grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; padding:8px 16px; border-bottom:1px solid var(--line); background:var(--accent-soft); font-size:13px}
+.update-bar > span{flex:1 1 320px}
+.tb-update{flex:none; border-color:var(--accent)}
+.tb-update .ic{color:var(--accent)}
+.update-notes{max-height:320px; overflow:auto; margin:10px 0; padding:4px 14px; border:1px solid var(--line-soft); border-radius:8px; background:var(--surface-2); font-size:13px; overflow-wrap:anywhere}
+.settings-view .card .update-notes p{margin:8px 0; max-width:none}
+.update-notes .head{font-weight:700}
+.update-notes .item{padding-left:14px; text-indent:-14px}
+.update-notes .item::before{content:"•"; display:inline-block; width:14px; text-indent:0}
+.update-last{color:var(--muted); font-size:12.5px}
+.update-btns{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0}
+
 .rail{display:flex; flex-direction:column; gap:4px; padding:10px 8px; background:var(--surface-2); border-right:1px solid var(--line)}
 .rail button{display:flex; flex-direction:column; align-items:center; gap:4px; padding:9px 2px 7px; border:0; border-radius:10px; background:transparent; color:var(--muted); font-size:10.5px; font-weight:500; position:relative}
 .rail button .ic{width:21px; height:21px}
@@ -114,6 +128,8 @@ button{cursor:pointer}
 .view-placeholder{height:100%; display:grid; place-items:center; color:var(--faint); font-size:13px}
 @media (max-width:700px){
   .app{grid-template-columns:minmax(0,1fr); grid-template-rows:52px minmax(0,1fr) 62px}
+  .app.with-bar{grid-template-rows:52px auto minmax(0,1fr) 62px}
+  .app.with-bar .rail{grid-row:4}
   .rail{grid-row:3; flex-direction:row; justify-content:space-around; border-right:0; border-top:1px solid var(--line); padding:6px; overflow-x:auto}
   .rail button{flex:1; min-width:52px; padding:6px 2px}
   .rail button[aria-current="page"]::before{display:none}

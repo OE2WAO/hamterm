@@ -46,6 +46,8 @@ pub struct Settings {
     pub terminal: TerminalSettings,
     pub transfer: TransferSettings,
     pub advanced: AdvancedSettings,
+    /// Hinweis auf neue Versionen (Abschnitt `[update]`).
+    pub update: UpdateSettings,
     /// Hinweis aus `load` (fehlende/kaputte Datei); die Engine zeigt ihn
     /// beim Start als Debug-Eintrag im Monitor. Wird nicht gespeichert.
     #[serde(skip)]
@@ -59,6 +61,20 @@ pub struct Settings {
     /// Datenbank); danach gelöscht.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_mail_owner: Option<String>,
+}
+
+/// Abschnitt `[update]`: Hinweis auf neue Versionen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateSettings {
+    /// Einmal am Tag auf GitHub nachsehen (siehe [`crate::update`]).
+    pub check: bool,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        UpdateSettings { check: true }
+    }
 }
 
 /// Erweiterte Einstellungen (Abschnitt `[advanced]`).

@@ -12,6 +12,7 @@ vi.mock("./lib/api", () => ({
   onSettingsChanged: vi.fn(() => Promise.resolve(() => {})),
   mailStatus: vi.fn(() => new Promise(() => {})),
   mailOverview: vi.fn(() => Promise.resolve([])),
+  updateStatus: vi.fn(() => Promise.resolve({ acknowledged: true, last_ok_ms: null, newer: null, skipped: false })),
   requestAttention: vi.fn(() => Promise.resolve()),
   setUnreadTitle: vi.fn(() => Promise.resolve()),
   showNotification: vi.fn(() => Promise.resolve()),
@@ -47,7 +48,7 @@ vi.mock("./components/stations/StationsView.svelte", () => ({
 import App from "./App.svelte";
 import { ackEmergency, emergencies } from "./lib/aprsEmergency";
 import * as klang from "./lib/notify";
-import { getSettings, onEngineEvent, onMailEvent, onSettingsChanged, onWinlinkEvent, requestAttention, showNotification, startupNotes, type MailStatus, type Settings, type WinlinkStatus } from "./lib/api";
+import { getSettings, onEngineEvent, onMailEvent, onSettingsChanged, onWinlinkEvent, requestAttention, showNotification, startupNotes, updateStatus, type MailStatus, type Settings, type WinlinkStatus } from "./lib/api";
 import { mailState } from "./lib/mail";
 import { setLang } from "./lib/i18n";
 import { notice, settings, settingsPanel, view } from "./lib/stores";
@@ -66,6 +67,22 @@ describe("App", () => {
     expect(target.querySelector(".brand")?.textContent).toContain("hamterm");
     expect(target.querySelector("nav.rail")).not.toBeNull();
     expect(target.querySelector("footer.statusbar")).not.toBeNull();
+    unmount(app);
+  });
+
+  it("fragt einmal nach der Updateprüfung, solange sie unbeantwortet und eingeschaltet ist", async () => {
+    vi.mocked(updateStatus).mockResolvedValueOnce({ acknowledged: false, last_ok_ms: null, newer: null, skipped: false });
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    for (let i = 0; i < 6; i++) await tick();
+    const frage = () => target.querySelector('[data-testid="update-bar"]');
+    expect(frage()).toBeNull();
+    settings.set(leereEinstellungen("OE2WAO"));
+    await tick();
+    expect(frage()).not.toBeNull();
+    settings.set({ ...leereEinstellungen("OE2WAO"), update: { check: false } });
+    await tick();
+    expect(frage()).toBeNull();
     unmount(app);
   });
 

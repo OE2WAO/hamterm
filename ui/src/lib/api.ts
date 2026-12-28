@@ -891,6 +891,8 @@ export interface Settings {
   transfer?: TransferSettings;
   /** Abschnitt `[advanced]`; fehlt in älteren Tests. */
   advanced?: AdvancedSettings;
+  /** Abschnitt `[update]` (Hinweis auf neue Versionen); fehlt in älteren Tests. */
+  update?: { check: boolean };
 }
 
 export type MailCharset = "latin1" | "utf8" | "cp437";
@@ -1137,6 +1139,19 @@ export const cm108Devices = (): Promise<HidPttDevice[]> => invoke("cm108_devices
 
 /** Tongeräte für die Port-Art Soundkarte (Namen der Ein- und Ausgänge). */
 export const audioDevices = (): Promise<{ inputs: string[]; outputs: string[] }> => invoke("audio_devices");
+
+/** Stand der Updateprüfung; `newer` nur, wenn es eine neuere Version gibt. */
+export interface UpdateStatus {
+  acknowledged: boolean;
+  last_ok_ms: number | null;
+  newer: { version: string; notes: string; url: string } | null;
+  skipped: boolean;
+}
+export const updateStatus = (): Promise<UpdateStatus> => invoke("update_status");
+/** Fragt GitHub; nicht `manual`: nur, wenn eingeschaltet und fällig, ohne Fehler. */
+export const updateCheck = (manual: boolean): Promise<UpdateStatus> => invoke("update_check", { manual });
+export const updateAck = (): Promise<UpdateStatus> => invoke("update_ack");
+export const updateSkip = (version: string | null): Promise<UpdateStatus> => invoke("update_skip", { version });
 
 /** Kennung aller angeschlossenen Geräte; ändert sich beim An- und Abstecken (öffnet kein Tongerät). */
 export const deviceFingerprint = (): Promise<string> => invoke("device_fingerprint");

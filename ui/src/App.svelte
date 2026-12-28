@@ -4,6 +4,7 @@
   import { get } from "svelte/store";
   import Titlebar from "./components/Titlebar.svelte";
   import Rail from "./components/Rail.svelte";
+  import UpdateBar from "./components/UpdateBar.svelte";
   import Statusbar from "./components/Statusbar.svelte";
   import Terminal from "./components/Terminal.svelte";
   import MonitorView from "./components/MonitorView.svelte";
@@ -39,6 +40,7 @@
   import { preventReload } from "./lib/noReload";
   import { loadVersion } from "./lib/version";
   import { startTabPersistence } from "./lib/tabsPersist";
+  import { startUpdates, updatesOn, updateStatus } from "./lib/update";
   import { startMailTabs } from "./lib/mailTabs";
   import { applyEvent, lastError, loadSettings, mailSessions, muted, notice, sessions, settings, settingsPanel, showNotice, target, view, windowActive } from "./lib/stores";
 
@@ -161,6 +163,9 @@
     neueMailMelden(anlass.winlink(), n);
   }
 
+  // Vor der ersten Abfrage auf GitHub einmal fragen; ohne Antwort fragt hamterm nicht nach.
+  let updateFrage = $derived($settings !== null && $updateStatus?.acknowledged === false && updatesOn($settings));
+
   onMount(() => {
     let un: UnlistenFn | undefined;
     let mailUn: UnlistenFn | undefined;
@@ -206,6 +211,7 @@
       .catch(() => {});
     let tabsStop: (() => void) | undefined;
     const mailTabsStop = startMailTabs();
+    const updatesStop = startUpdates();
     getSettings()
       .then((s) => {
         loadSettings(s);
@@ -240,12 +246,14 @@
       settingsUn?.();
       tabsStop?.();
       mailTabsStop();
+      updatesStop();
     };
   });
 </script>
 
-<div class="app">
+<div class="app" class:with-bar={updateFrage}>
   <Titlebar />
+  {#if updateFrage}<UpdateBar />{/if}
   <Rail />
   <main class="views">
     {#if $view === "terminal"}

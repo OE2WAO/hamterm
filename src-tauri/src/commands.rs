@@ -29,7 +29,8 @@ use hamterm_app::store::{
 };
 use hamterm_app::tabs::TabStore;
 use hamterm_app::template::{self, date_style, format_last_conn, Rendered, Values};
-use hamterm_app::tiles::{TileKey, TileResult, TileStatus, Tiles};
+use hamterm_app::tiles::{SystemClock, TileKey, TileResult, TileStatus, Tiles, UreqFetch};
+use hamterm_app::update::{UpdateStatus, Updates};
 use hamterm_app::vault::{SecretKind, Vault};
 use hamterm_app::weburl::validate_url;
 use hamterm_app::{
@@ -117,6 +118,8 @@ pub struct AppState {
     pub tiles: Arc<Tiles>,
     /// Geländehöhe aus SRTM-Dateien in `<data_dir>/srtm`.
     pub elevation: Arc<hamterm_app::srtm::Elevation>,
+    /// Hinweis auf neue Versionen (`<data_dir>/update.json`).
+    pub updates: Arc<Updates>,
 }
 
 impl AppState {
@@ -147,8 +150,15 @@ impl AppState {
         let elevation = Arc::new(hamterm_app::srtm::Elevation::new(
             data_dir.join(hamterm_app::srtm::SRTM_DIR),
         ));
+        let updates = Arc::new(Updates::new(
+            &data_dir,
+            env!("CARGO_PKG_VERSION"),
+            Box::new(UreqFetch::with_user_agent("hamterm")),
+            Box::new(SystemClock),
+        ));
         AppState {
             engine,
+            updates,
             tiles,
             elevation,
             settings: Mutex::new(settings),
@@ -2796,6 +2806,49 @@ pub fn startup_note_keys(restore_interrupted: bool, crash_reports: bool) -> Vec<
 #[tauri::command]
 pub fn startup_notes(state: State<'_, AppState>) -> Vec<String> {
     state.startup_notes.clone()
+}
+
+/// Stand der Updateprüfung, ohne Abfrage.
+#[tauri::command]
+pub fn update_status(state: State<'_, AppState>) -> UpdateStatus {
+    state.updates.status()
+}
+
+/// Sieht auf GitHub nach einer neuen Version. `manual`: auf Wunsch, mit
+/// Fehlermeldung; sonst nur, wenn eingeschaltet und fällig, Fehler bleiben still.
+#[tauri::command]
+pub async fn update_check(
+    state: State<'_, AppState>,
+    manual: bool,
+) -> Result<UpdateStatus, String> {
+    let updates = state.updates.clone();
+    let enabled = state
+        .settings
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .update
+        .check;
+    tauri::async_runtime::spawn_blocking(move || {
+        if manual {
+            updates.check_now()
+        } else {
+            Ok(updates.check_auto(enabled))
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Hinweis zur Updateprüfung beim ersten Start beantwortet.
+#[tauri::command]
+pub fn update_ack(state: State<'_, AppState>) -> UpdateStatus {
+    state.updates.acknowledge()
+}
+
+/// Version überspringen; ohne Version wieder anzeigen.
+#[tauri::command]
+pub fn update_skip(state: State<'_, AppState>, version: Option<String>) -> UpdateStatus {
+    state.updates.skip(version)
 }
 
 /// Startet die Weiterleitung der Engine-Ereignisse an das Fenster. Wird von

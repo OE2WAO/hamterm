@@ -144,7 +144,7 @@ fn remove_quiet(path: &Path) {
     }
 }
 
-fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
+pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("Tabs nicht gespeichert: {e}"))?;
     }

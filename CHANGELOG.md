@@ -5,6 +5,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 ## Noch nicht veröffentlicht
 
 ### Neu
+- **Hinweis auf neue Versionen:** hamterm sieht höchstens einmal am Tag auf GitHub nach und zeigt eine neue Version oben neben dem Namen; „Über hamterm“ nennt die Neuerungen und öffnet die Release-Seite. Vor der ersten Abfrage fragt hamterm einmal nach. Es wird nichts von selbst heruntergeladen oder installiert, eine Version lässt sich überspringen, und ohne Internet bleibt die Prüfung still.
 - **APRS-Notfallwarnung:** Meldet eine Station einen Notfall (Mic-E-Status „Emergency“, Symbol `\!`, Kennung `!EMERGENCY!` oder `!EM!` in Bake, Status oder einer Nachricht an dich), öffnet hamterm sofort die Karte bei ihr und zeigt eine Meldung mit Text, Position und Entfernung; ein Ton wiederholt sich bis zum Quittieren. Ein geänderter Text meldet sich erneut, dieselbe Bake nicht. `!TESTALARM!` erscheint als Probealarm in Orange. Über Funk zählt jede Bake, über NET nur aus dem eingestellten Umkreis. Abschalten unter OPTIONEN → APRS → „Notfallwarnung“.
 - **Notfälle im Logbuch:** Jeder empfangene APRS-Notfall steht rot hinterlegt im LOGBUCH, ein Probealarm orange, mit Text und Position; ein Klick zeigt den Ort auf der Karte. Das gilt auch bei ausgeschalteter Warnung.
 - **Notfallsymbol für die eigene Station:** Wer unter OPTIONEN → APRS das Symbol `\!` wählt oder eine Notfallkennung in den Kommentar schreibt, bekommt einen deutlichen Hinweis, damit das nicht versehentlich passiert.

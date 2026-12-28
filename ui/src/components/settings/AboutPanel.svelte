@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "../Icon.svelte";
+  import UpdateCard from "./UpdateCard.svelte";
   import LicenseText from "./LicenseText.svelte";
   import { lang, t } from "../../lib/i18n";
   import { helpUrl, HANDBOOK_URL, openHelp } from "../../lib/help";
@@ -27,6 +28,8 @@
     <p class="about-focus">{$t("ab_focus")}</p>
   </div>
 </div>
+
+<UpdateCard />
 
 <div class="card">
   <dl class="kv about-kv">

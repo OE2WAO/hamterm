@@ -124,11 +124,15 @@ pub struct UreqFetch {
 
 impl UreqFetch {
     pub fn new(version: &str) -> Self {
+        Self::with_user_agent(&format!("hamterm/{version}"))
+    }
+
+    pub fn with_user_agent(user_agent: &str) -> Self {
         let agent = ureq::AgentBuilder::new()
             .timeout_connect(CONNECT_TIMEOUT)
             .timeout(TOTAL_TIMEOUT)
             .redirects(0)
-            .user_agent(&format!("hamterm/{version}"))
+            .user_agent(user_agent)
             .build();
         UreqFetch { agent }
     }

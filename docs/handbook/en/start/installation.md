@@ -39,9 +39,18 @@ If you use a TNC, a radio or a PTT circuit on a serial port, give your user the 
 sudo usermod -aG dialout $USER
 ```
 
-## Updating
+## Updating {#update}
 
 Simply install the new version over the old one. Your settings are kept.
+
+hamterm can tell you about new versions. On first start it asks whether it may check with GitHub. If there is a new version, it is shown at the top next to the name. Click it to see what is new under **[[set_about]]**:
+
+- **[[upd_open]]** opens the download page in your browser.
+- **[[upd_skip]]** hides the notice until the next version appears.
+- **[[upd_check]]** checks right away.
+- **[[upd_auto]]** turns the daily check on or off.
+
+hamterm never downloads or installs anything by itself. Without internet, or with HAMNET only, the daily check stays silent. GitHub sees your IP address when hamterm asks, but neither your callsign nor any other details.
 
 ## Choosing the language
 

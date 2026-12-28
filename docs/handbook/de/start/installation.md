@@ -39,9 +39,18 @@ Verwendest du einen TNC, ein Funkgerät oder eine PTT an einer seriellen Schnitt
 sudo usermod -aG dialout $USER
 ```
 
-## Aktualisieren
+## Aktualisieren {#update}
 
 Installiere die neue Version einfach über die alte. Deine Einstellungen bleiben erhalten.
+
+hamterm kann dich auf neue Versionen hinweisen. Beim ersten Start fragt es, ob es dafür bei GitHub nachsehen darf. Gibt es eine neue Version, steht sie oben neben dem Namen. Ein Klick darauf zeigt unter **[[set_about]]** die Neuerungen:
+
+- **[[upd_open]]** öffnet die Seite zum Herunterladen im Browser.
+- **[[upd_skip]]** blendet den Hinweis aus, bis die nächste Version erscheint.
+- **[[upd_check]]** fragt sofort nach.
+- **[[upd_auto]]** schaltet die tägliche Prüfung ein oder aus.
+
+hamterm lädt und installiert nichts von selbst. Ohne Internet oder nur im HAMNET bleibt die tägliche Prüfung still. GitHub sieht bei der Abfrage deine IP-Adresse, aber weder dein Rufzeichen noch andere Angaben.
 
 ## Sprache wählen
 
