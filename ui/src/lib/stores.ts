@@ -1435,6 +1435,10 @@ export function applyEvent(e: EngineEvent): void {
     case "AprsMessage":
       applyMessage(e.msg);
       break;
+    case "AprsEmergency":
+      // Neuer Notfall steht im Logbuch.
+      if (e.alert.first) logTick.update((n) => n + 1);
+      break;
     case "AprsPeerDeleted":
       removeConversation(e.own_call, e.peer);
       break;

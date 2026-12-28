@@ -174,6 +174,10 @@
   let overlay = $state("");
   let overlayError = $state(false);
 
+  /** Notfallsymbol: andere Programme schlagen damit Alarm. Nicht versehentlich wählen lassen. */
+  const EMERGENCY_SYMBOL = "\\!";
+  let pickedSymbol = $derived((selTable === "\\" && overlay ? overlay : selTable) + selCode);
+
   function openSymbols(): void {
     selTable = symTable === "/" ? "/" : "\\";
     selCode = aprs.symbol.charAt(1) || "-";
@@ -191,8 +195,7 @@
 
   function applySymbol(): void {
     if (overlayError) return;
-    const table = selTable === "\\" && overlay ? overlay : selTable;
-    chooseSymbol(table + selCode);
+    chooseSymbol(pickedSymbol);
     symOpen = false;
   }
 
@@ -379,7 +382,7 @@
           onchange={(e) => commentChanged(e.currentTarget)}
         />{#if commentError}<small class="bad" data-error="aprs-comment">{fill($t("aps_comment_bad"), { max: String(APRS_COMMENT_MAX) })}</small>{:else}<small class:bad={shownLen > APRS_COMMENT_MAX}
             >{fill($t("aps_comment_count"), { n: String(shownLen), max: String(APRS_COMMENT_MAX) })}</small
-          >{/if}</label
+          >{/if}{#if /!(EMERGENCY|EM|TESTALARM)!/i.test(aprs.comment)}<small class="bad" role="alert" data-hint="aprs-emergency-comment">{$t("aps_comment_emergency")}</small>{/if}</label
       >
       <div class="field full">
         <span>{$t("aps_symbol")}</span>
@@ -395,6 +398,7 @@
             overlay: overlayChar || $t("aps_overlay_none"),
           })}</small
         >
+        {#if aprs.symbol === EMERGENCY_SYMBOL}<small class="bad" role="alert" data-hint="aprs-emergency-symbol">{$t("aps_sym_emergency")}</small>{/if}
       </div>
     </div>
   </section>
@@ -425,6 +429,7 @@
     </div>
     <p class="mhint callout">{$t("aps_beacon_note")}</p>
     <SwitchRow id="aprs-answer-queries" title={$t("aps_queries")} sub={$t("aps_queries_sub")} checked={aprs.answer_queries} onchange={(v) => void change((a) => ({ ...a, answer_queries: v }))} />
+    <SwitchRow id="aprs-emergency" title={$t("aps_emergency")} sub={$t("aps_emergency_sub")} checked={aprs.emergency_alert} onchange={(v) => void change((a) => ({ ...a, emergency_alert: v }))} />
   </section>
 
   <section class="msec">
@@ -543,9 +548,10 @@
               class="bad">{$t("aps_overlay_bad")}</small
             >{:else}<small>{$t("aps_overlay_hint")}</small>{/if}</label
         >
+        {#if pickedSymbol === EMERGENCY_SYMBOL}<p class="form-error" role="alert" data-hint="aprs-emergency-pick">{$t("aps_sym_emergency")}</p>{/if}
         <footer class="actions end">
           <button type="button" class="btn ghost" onclick={() => (symOpen = false)}>{$t("cancel")}</button>
-          <button type="button" id="aprs-sym-ok" class="btn primary" disabled={overlayError} onclick={applySymbol}>{$t("aps_apply")}</button>
+          <button type="button" id="aprs-sym-ok" class="btn primary" disabled={overlayError} onclick={applySymbol}>{$t(pickedSymbol === EMERGENCY_SYMBOL ? "aps_apply_anyway" : "aps_apply")}</button>
         </footer>
       </div>
     </div>

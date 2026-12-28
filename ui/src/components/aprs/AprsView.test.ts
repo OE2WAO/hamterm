@@ -6,7 +6,7 @@ import { get } from "svelte/store";
 vi.mock("leaflet", () => {
   const layer = () => {
     const l: Record<string, unknown> = {};
-    for (const f of ["addTo", "on", "off", "setLatLng", "setIcon", "setLatLngs", "setStyle", "remove", "redraw", "bringToFront"])
+    for (const f of ["addTo", "on", "off", "setLatLng", "setIcon", "setZIndexOffset", "setLatLngs", "setStyle", "remove", "redraw", "bringToFront"])
       l[f] = vi.fn(() => l);
     return l;
   };
@@ -25,7 +25,7 @@ vi.mock("leaflet", () => {
     getSize: vi.fn(() => ({ x: 800, y: 600 })),
     attributionControl: { setPrefix: vi.fn() },
   };
-  for (const f of ["setView", "fitBounds", "off", "remove", "invalidateSize", "addLayer", "removeLayer"]) mapObj[f] = vi.fn(() => mapObj);
+  for (const f of ["setView", "panBy", "fitBounds", "off", "remove", "invalidateSize", "addLayer", "removeLayer"]) mapObj[f] = vi.fn(() => mapObj);
   mapObj.createPane = vi.fn(() => document.createElement("div"));
   mapObj.getPane = vi.fn(() => undefined);
   mapObj.containerPointToLayerPoint = vi.fn(() => ({ x: 0, y: 0 }));
@@ -104,8 +104,9 @@ vi.mock("../../lib/api", async () => {
 import AprsView from "./AprsView.svelte";
 import L from "leaflet";
 import { aprsHeardPaths, aprsNetView, aprsTrackFrames, aprsWxHistory, saveSettings, tileReload, tileStatus } from "../../lib/api";
-import type { AprsStation, MapDef, Settings } from "../../lib/api";
+import type { AprsEmergency, AprsStation, MapDef, Settings } from "../../lib/api";
 import { applyStations, aprsMessages, aprsMuted, aprsPeer, aprsSelected, aprsSideOpen, aprsStations, aprsTrackPick, NET_PORT, ROW_H, trackColor } from "../../lib/aprs";
+import { ackEmergency, applyEmergency, emergencies, emergencyIndex, emergencyJump, emergencySilent, endEmergency } from "../../lib/aprsEmergency";
 import { setLang } from "../../lib/i18n";
 import { clock, loadSettings, view } from "../../lib/stores";
 
@@ -146,7 +147,7 @@ function einstellungen(standardAn = true): Settings {
       net_servers: [],
       net_radius_km: 150,
       net_filter: "",
-      net_beacon: true, answer_queries: true,
+      net_beacon: true, answer_queries: true, emergency_alert: true,
     },
     map: { maps: [karte("standard", standardAn), karte("topo", false)], active: "standard", cache_max_mb: 1024, refresh_days: 30 },
   };
@@ -187,6 +188,80 @@ describe("AprsView", () => {
     aprsMuted.set(false);
     aprsMessages.set([]);
     vi.mocked(tileReload).mockReset();
+    emergencies.set([]);
+    emergencyIndex.set(0);
+    emergencyJump.set(null);
+    emergencySilent.set(false);
+  });
+
+  const alarm = (key: string, extra: Partial<AprsEmergency> = {}): AprsEmergency => ({
+    key, name: key, from: key, kind: "Emergency", sign: "MicE", text: "Fuss gebrochen", pos: { lat: 47.85, lon: 13.06 },
+    symbol: null, port: 1, port_name: "Funk", via: "OE0XBB-10", local: "OE2WAO", time_ms: Date.now(), first: true, ...extra,
+  });
+  const qa = (id: string) => ziel.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const setzen = async () => {
+    flushSync();
+    await tick();
+    await tick();
+    flushSync();
+  };
+
+  it("Notfall: Karte auf die Station, Fokus auf der Meldung, Rahmen; Quittieren lässt eine Zeile", async () => {
+    loadSettings(einstellungen());
+    applyEmergency(alarm("OE0BBB-9"));
+    const m = (L as unknown as { __map: Record<string, ReturnType<typeof vi.fn>> }).__map;
+    m.setView!.mockClear();
+    const c = mount(AprsView, { target: ziel });
+    applyStations({ stations: [station("OE0BBB-9", 2000, 47.85)], removed: [] });
+    await setzen();
+    expect(m.setView!.mock.calls.at(-1)).toEqual([[47.85, 13.06], 14, { animate: false }]);
+    expect(get(aprsSelected)).toBe("OE0BBB-9");
+    const karte = qa("aprs-emergency")!;
+    expect(karte.textContent).toContain("NOTFALL");
+    expect(karte.textContent).toContain("Fuss gebrochen");
+    expect(qa("aprs-emergency-source")!.textContent).toBe("Mic-E-Status „Emergency“ · Funk über OE0XBB-10");
+    expect(document.activeElement).toBe(karte);
+    const icons = vi.mocked(L.divIcon).mock.calls.map((x) => String(x[0]!.html));
+    expect(icons.at(-1)).toContain('class="emgbox real"');
+    // Tippen auf der Meldung löst kein Kartenkürzel aus („l“ blendet sonst Rufzeichen aus) und quittiert nicht.
+    vi.mocked(L.divIcon).mockClear();
+    for (const key of ["l", "Enter", " "]) karte.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    await setzen();
+    expect(vi.mocked(L.divIcon)).not.toHaveBeenCalled();
+    expect(get(emergencies)[0].ackedMs).toBeNull();
+    qa("aprs-emergency-ack")!.click();
+    await setzen();
+    expect(qa("aprs-emergency")).toBeNull();
+    expect(qa("aprs-emergency-strip")!.textContent).toContain("Notfall quittiert");
+    // Aufgehoben: Zeile und Rahmen verschwinden.
+    vi.mocked(L.divIcon).mockClear();
+    endEmergency("OE0BBB-9");
+    await setzen();
+    expect(qa("aprs-emergency-strip")).toBeNull();
+    expect(String(vi.mocked(L.divIcon).mock.calls.at(-1)![0]!.html)).not.toContain("emgbox");
+    unmount(c);
+  });
+
+  it("Zwei Notfälle: Blättern bewegt die Karte; Probealarm ist als solcher erkennbar", async () => {
+    loadSettings(einstellungen());
+    applyEmergency(alarm("OE0BBB-9"));
+    const c = mount(AprsView, { target: ziel });
+    await setzen();
+    const m = (L as unknown as { __map: Record<string, ReturnType<typeof vi.fn>> }).__map;
+    m.setView!.mockClear();
+    applyEmergency(alarm("OE0AAA", { kind: "Test", sign: "Keyword", text: "", pos: { lat: 48, lon: 14 } }));
+    await setzen();
+    expect(m.setView).not.toHaveBeenCalled();
+    expect(qa("aprs-emergency")!.textContent).toContain("1 von 2");
+    qa("aprs-emergency")!.querySelector<HTMLButtonElement>('[aria-label="Nächster Notfall"]')!.click();
+    await setzen();
+    expect(m.setView!.mock.calls.at(-1)![0]).toEqual([48, 14]);
+    expect(qa("aprs-emergency")!.textContent).toContain("PROBEALARM");
+    expect(qa("aprs-emergency")!.textContent).toContain("kein Text gesendet");
+    ackEmergency("OE0AAA");
+    await setzen();
+    expect(m.setView!.mock.calls.at(-1)![0]).toEqual([47.85, 13.06]);
+    unmount(c);
   });
 
   it("Seitenleiste lässt sich über das Symbol zu- und aufklappen; Klick auf ein Symbol öffnet sie", async () => {

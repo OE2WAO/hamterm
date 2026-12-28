@@ -28,6 +28,7 @@ use crate::vault::SecretKind;
 
 mod aprs;
 mod aprs_beacon;
+mod aprs_emergency;
 mod aprs_msg;
 mod aprs_net;
 mod aprs_query;
@@ -48,6 +49,7 @@ mod xfer;
 
 pub use aprs::{decode_aprs_row, APRS_DEST};
 pub use aprs_beacon::AprsBeaconStatus;
+pub use aprs_emergency::AprsEmergency;
 pub use aprs_msg::AprsMsgAction;
 pub use aprs_net::{AprsNetState, AprsNetStatus};
 pub use beacon::{BeaconSpec, BeaconStatus, BEACON_MAX_BYTES};
@@ -528,6 +530,14 @@ pub enum Event {
     /// APRS-Nachricht neu oder geändert.
     AprsMessage {
         msg: crate::store::aprs::AprsMsgRow,
+    },
+    /// Notfallkennzeichen empfangen (`first`: neu, sonst weitere Aussendung).
+    AprsEmergency {
+        alert: AprsEmergency,
+    },
+    /// Die Station `key` sendet kein Notfallkennzeichen mehr.
+    AprsEmergencyEnded {
+        key: String,
     },
     /// Zustand der NET-Verbindung (bei jeder Änderung).
     AprsNet {

@@ -34,7 +34,19 @@ const leereEinstellungen = (call: string): Settings => ({
   },
 });
 
+// Nur Platzhalter: die Karte selbst prüft AprsView.test.ts.
+vi.mock("./components/aprs/AprsView.svelte", () => ({ default: () => {} }));
+vi.mock("./components/stations/StationsView.svelte", () => ({
+  default: (anchor: ChildNode) => {
+    const el = document.createElement("section");
+    el.dataset.view = "stations";
+    anchor.before(el);
+  },
+}));
+
 import App from "./App.svelte";
+import { ackEmergency, emergencies } from "./lib/aprsEmergency";
+import * as klang from "./lib/notify";
 import { getSettings, onEngineEvent, onMailEvent, onSettingsChanged, onWinlinkEvent, requestAttention, showNotification, startupNotes, type MailStatus, type Settings, type WinlinkStatus } from "./lib/api";
 import { mailState } from "./lib/mail";
 import { setLang } from "./lib/i18n";
@@ -108,6 +120,61 @@ describe("App", () => {
     expect(get(mailState)?.counts.inbox_unread).toBe(2);
     expect(target.querySelector(".rail .badge")?.textContent).toBe("2");
     unmount(app);
+  });
+
+  it("APRS-Notfall schaltet auf die Karte, läutet und lässt offene Formulare stehen", async () => {
+    vi.useFakeTimers();
+    const ton = vi.spyOn(klang, "notfallTon").mockImplementation(() => {});
+    emergencies.set([]);
+    const s = leereEinstellungen("OE2WAO");
+    settings.set(s);
+    view.set("stations");
+    const target = document.createElement("div");
+    const app = mount(App, { target });
+    flushSync();
+    const formular = target.querySelector('[data-view="stations"]');
+    expect(formular).not.toBeNull();
+    const cb = vi.mocked(onEngineEvent).mock.calls.at(-1)![0] as (e: unknown) => void;
+    const alert = {
+      key: "OE0BBB-9", name: "OE0BBB-9", from: "OE0BBB-9", kind: "Emergency", sign: "MicE", text: "Hilfe", pos: null,
+      symbol: null, port: 1, port_name: "Funk", via: null, local: "OE2WAO", time_ms: 1, first: true,
+    };
+    cb({ type: "AprsEmergency", alert });
+    flushSync();
+    expect(get(view)).toBe("aprs");
+    expect(ton).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(klang.NOTFALL_TON_MS * 2);
+    expect(ton).toHaveBeenCalledTimes(3);
+    expect(target.querySelector('[data-view="stations"]')).toBe(formular);
+    expect((formular!.parentElement as HTMLElement).style.display).toBe("none");
+    view.set("stations");
+    flushSync();
+    expect(target.querySelector('[data-view="stations"]')).toBe(formular);
+    expect((formular!.parentElement as HTMLElement).style.display).toBe("contents");
+    // Weitere Bake derselben Station schaltet nicht wieder um; quittiert ist Ruhe.
+    cb({ type: "AprsEmergency", alert: { ...alert, first: false } });
+    flushSync();
+    expect(get(view)).toBe("stations");
+    ackEmergency("OE0BBB-9");
+    flushSync();
+    ton.mockClear();
+    vi.advanceTimersByTime(klang.NOTFALL_TON_MS * 2);
+    expect(ton).not.toHaveBeenCalled();
+    // Danach normal wegschalten: nichts bleibt im Hintergrund.
+    view.set("aprs");
+    flushSync();
+    expect(target.querySelector('[data-view="stations"]')).toBeNull();
+    // Warnung ausgeschaltet: keine Meldung, kein Umschalten.
+    emergencies.set([]);
+    settings.set({ ...s, aprs: { emergency_alert: false } as never });
+    view.set("monitor");
+    cb({ type: "AprsEmergency", alert });
+    flushSync();
+    expect(get(view)).toBe("monitor");
+    expect(get(emergencies)).toEqual([]);
+    unmount(app);
+    ton.mockRestore();
+    vi.useRealTimers();
   });
 
   it("neue Winlink-Mail meldet sich bei inaktivem Fenster, je Abgleich einmal", async () => {

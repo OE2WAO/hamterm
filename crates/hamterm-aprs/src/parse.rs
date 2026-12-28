@@ -3,8 +3,9 @@
 //! Nachbau des Verfahrens aus aprsmap/aprsdecode (dxlAPRS, Christian Rabler OE5DXL),
 //! GPL-2.0-or-later.
 
+use crate::emergency::{self, Emergency};
 use crate::message::{parse_message, Message};
-use crate::mice;
+use crate::mice::{self, MiceMsg};
 use crate::position::{apply_dao, course_speed_alt, parse_compressed, parse_uncompressed};
 use crate::types::PosReport;
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,9 @@ pub struct Packet {
     pub third_party: bool,
     pub body: Body,
     pub raw: String,
+    /// Notfallkennzeichen (Mic-E-Status, Symbol, Kennung).
+    #[serde(default)]
+    pub emergency: Option<Emergency>,
 }
 
 /// Inhalt eines Pakets.
@@ -170,6 +174,11 @@ fn parse_with_timestamp(data: &[u8]) -> Option<PosReport> {
     Some(r)
 }
 
+/// Mic-E-Status, wenn das Paket ein gültiges Mic-E-Paket ist.
+fn mice_status(dest: &str, info: &[u8]) -> Option<MiceMsg> {
+    mice::parse(dest, info).map(|(_, m)| m)
+}
+
 fn typed_body(dest: &str, info: &[u8]) -> Option<Body> {
     let rest = info.get(1..)?;
     match *info.first()? {
@@ -275,6 +284,7 @@ pub fn parse(src: &str, dest: &str, path: &[PathHop], info: &[u8]) -> Packet {
         raw: String::from_utf8_lossy(info).into_owned(),
     });
     let raw = tnc2(&src, &dest, &path, info);
+    let emergency = emergency::detect(&body, mice_status(&dest, info));
     Packet {
         src,
         dest,
@@ -282,6 +292,7 @@ pub fn parse(src: &str, dest: &str, path: &[PathHop], info: &[u8]) -> Packet {
         third_party,
         body,
         raw,
+        emergency,
     }
 }
 

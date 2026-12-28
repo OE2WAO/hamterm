@@ -46,6 +46,26 @@ The **F** button below the map hides implausible points, such as jumps over many
 
 hamterm leaves out obviously wrong readings. Next to the callsign they are shown on a grey background.
 
+## Emergency {#emergency}
+
+When a station reports an emergency, hamterm opens the map by itself, shows the station and puts a message above it. A sound repeats until you react.
+
+![Emergency message above the map](/shots/en/aprs-emergency.png)
+
+::: warning hamterm does not alert anyone
+Only you see the message. If help is needed, call the emergency services, 112 in Europe. **[[aprs_emg_copy]]** copies the position for you.
+:::
+
+| Button | Effect |
+|---|---|
+| **[[aprs_emg_ack]]** | stops the sound. A narrow line and the frame around the station stay until you choose **[[close]]** or the station ends the emergency. |
+| **[[aprs_emg_msg]]** | opens the conversation with the station |
+| **[[aprs_emg_sound_off]]** | only stops the sound, until the next new emergency |
+
+An emergency is the Mic-E status “Emergency”, the symbol `\!`, or the keywords `!EMERGENCY!` and `!EM!` in the comment or status. Groups practise with `!TESTALARM!`: hamterm then shows **[[aprs_emg_test]]** in orange.
+
+By radio every report counts, via NET only those within the set [radius](./setup#net). Every new report is also in the [log](../contacts/log). If you want only the entry and no warning, switch off **[[aps_emergency]]** under **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**.
+
 ## Keyboard shortcuts {#keys}
 
 They work only in the APRS area while you are not typing in a field. Upper and lower case make a difference. `?` shows the list in the program.

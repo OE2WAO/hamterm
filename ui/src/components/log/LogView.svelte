@@ -8,6 +8,8 @@
   import { formatBytes, formatDuration } from "../../lib/format";
   import { logCallFilter, logTick, sessions, settings, stationFocus, view } from "../../lib/stores";
   import { ownCallList } from "../../lib/ownCalls";
+  import { aprsSelected, aprsStations, mapView } from "../../lib/aprs";
+  import { fmtCoord, units } from "../../lib/units";
 
   type Dir = "all" | "out" | "in";
   type Range = "30" | "7" | "all";
@@ -141,12 +143,23 @@
   const kette = (e: LogEntry) => (e.visits.length ? `${e.remote} › ${e.visits.join(", ")}` : e.remote);
 
   function endKlasse(end: EndReason | null): string {
-    if (end === "Timeout") return "to";
-    if (end === "Refused" || end === "Aborted") return "err";
+    if (end === "Timeout" || end === "TestAlarm") return "to";
+    if (end === "Refused" || end === "Aborted" || end === "Emergency") return "err";
     return "";
   }
 
+  /** Notfallmeldung über APRS: keine Verbindung, eigene Farbe. */
+  const notfall = (e: LogEntry): boolean => e.end === "Emergency" || e.end === "TestAlarm";
+
   function oeffnen(e: LogEntry): void {
+    if (notfall(e)) {
+      if (!e.pos) return;
+      mapView.center = e.pos;
+      mapView.zoom = 14;
+      aprsSelected.set([e.remote, `obj:${e.remote}`].find((k) => $aprsStations.has(k)) ?? null);
+      view.set("aprs");
+      return;
+    }
     stationFocus.set({ call: e.visits.length ? e.visits[e.visits.length - 1] : e.remote });
     view.set("stations");
   }
@@ -195,7 +208,7 @@
           {#each items as e (e.id)}
             <!-- Zeilenklick als Mausabkürzung; per Tastatur dient der Knopf in der Gegenstelle. -->
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-            <tr onclick={() => oeffnen(e)}>
+            <tr class:emg={e.end === "Emergency"} class:emgtest={e.end === "TestAlarm"} onclick={() => oeffnen(e)}>
               <td class="m">{datum(e.started_ms)}</td>
               <td class="m">{zeit(e.started_ms)}</td>
               <td class="m">{dauer(e)}</td>
@@ -207,11 +220,11 @@
                     ev.stopPropagation();
                     oeffnen(e);
                   }}>{kette(e)}</button
-                ></td
+                >{#if notfall(e)}<div class="emgnote">{#if e.note}<b>{e.note}</b>{/if}{#if e.pos}<span>{fmtCoord(e.pos, $units.coord)}</span>{/if}</div>{/if}</td
               >
               <td>{e.incoming ? $t("dir_in") : $t("dir_out")}</td>
               <td>{e.port_name}</td>
-              <td class="m">{formatBytes(e.rx_bytes)} / {formatBytes(e.tx_bytes)}</td>
+              <td class="m">{#if !notfall(e)}{formatBytes(e.rx_bytes)} / {formatBytes(e.tx_bytes)}{/if}</td>
               <td
                 ><span class="endst {endKlasse(e.end)}"
                   >{e.end === null ? $t("log_running") : $t(`log_end_${e.end}`)}</span
@@ -227,3 +240,40 @@
     </div>
   {/if}
 </section>
+
+<style>
+  /* Notfallmeldung rot, Probealarm orange hinterlegt; der Balken links hilft auch ohne Farbsehen. */
+  tr.emg {
+    --c: var(--err);
+  }
+  tr.emgtest {
+    --c: var(--warn);
+  }
+  tr.emg,
+  tr.emgtest {
+    background: color-mix(in srgb, var(--c) 16%, transparent);
+  }
+  tr.emg:hover,
+  tr.emgtest:hover {
+    background: color-mix(in srgb, var(--c) 24%, transparent);
+  }
+  tr.emg td:first-child,
+  tr.emgtest td:first-child {
+    box-shadow: inset 4px 0 0 var(--c);
+  }
+  tr.emg :global(.endst),
+  tr.emgtest :global(.endst) {
+    font-weight: 700;
+  }
+  .emgnote {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    font-size: 12px;
+  }
+  .emgnote b {
+    font-family: var(--font-ui);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+</style>

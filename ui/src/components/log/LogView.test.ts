@@ -9,6 +9,7 @@ vi.mock("../../lib/api", () => ({
 
 import LogView from "./LogView.svelte";
 import { queryLog, storeStatus, type LogEntry } from "../../lib/api";
+import { mapView } from "../../lib/aprs";
 import { setLang } from "../../lib/i18n";
 import { applyEvent, logCallFilter, resetTerminal, settings, stationFocus, view } from "../../lib/stores";
 
@@ -72,6 +73,31 @@ describe("LogView", () => {
     app = undefined;
     ziel.remove();
     vi.useRealTimers();
+  });
+
+  it("Notfallmeldung: hinterlegt, mit Text und Position; Klick zeigt sie auf der Karte", async () => {
+    const extra = { connected_ms: null, rx_bytes: 0, tx_bytes: 0, incoming: true, note: "Fuss gebrochen", pos: { lat: 47.85, lon: 13.16 } };
+    vi.mocked(queryLog).mockResolvedValue([
+      eintrag(3, { ...extra, remote: "OE0BBB-9", end: "Emergency" }),
+      eintrag(2, { ...extra, remote: "OE0AAA", end: "TestAlarm", pos: null }),
+      eintrag(1),
+    ]);
+    await oeffnen();
+    const [notfall, probe, normal] = [...ziel.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+    expect(notfall.classList.contains("emg")).toBe(true);
+    expect(notfall.textContent).toContain("Fuss gebrochen");
+    expect(notfall.textContent).toContain("47.85");
+    expect(notfall.cells[6].textContent).toBe("");
+    expect(notfall.cells[7].textContent).toBe("Notfall");
+    expect(probe.classList.contains("emgtest")).toBe(true);
+    expect(probe.cells[7].textContent).toBe("Probealarm");
+    expect(normal.className).not.toContain("emg");
+    // Ohne Position führt der Klick nirgends hin.
+    probe.click();
+    expect(get(view)).toBe("log");
+    notfall.click();
+    expect(get(view)).toBe("aprs");
+    expect(mapView).toEqual({ center: { lat: 47.85, lon: 13.16 }, zoom: 14 });
   });
 
   it("Logbuch filtert nach eigenem Rufzeichen", async () => {

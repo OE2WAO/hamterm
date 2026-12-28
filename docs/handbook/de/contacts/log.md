@@ -30,6 +30,8 @@ Laufende Verbindungen stehen oben, darunter die neuesten zuerst.
 | [[log_end_Aborted]] | Du hast abgebrochen, bevor die Verbindung zustande kam. |
 | [[log_end_Shutdown]] | hamterm wurde beendet. |
 
+Keine Verbindung, sondern ein über APRS empfangener [Notfall](../aprs/map#emergency) ist eine rot hinterlegte Zeile mit **[[log_end_Emergency]]**. Ein **[[log_end_TestAlarm]]** ist orange. Darunter stehen Text und Position. Ein Klick zeigt den Ort auf der Karte.
+
 ## Suchen und filtern
 
 Beim Öffnen siehst du die letzten 30 Tage. Oben änderst du Zeitraum, Richtung und eigenes Rufzeichen.

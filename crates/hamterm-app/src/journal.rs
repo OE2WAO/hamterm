@@ -274,6 +274,10 @@ impl Journal {
                 };
                 self.errors.report("Abweisung", self.store.log_rejected(&e));
             }
+            Event::AprsEmergency { alert } if alert.first => {
+                self.errors
+                    .report("Notfall", self.store.log_emergency(alert));
+            }
             Event::ShuttingDown => self.shutting_down = true,
             _ => {}
         }
@@ -526,6 +530,42 @@ mod tests {
 
     fn memory() -> Journal {
         Journal::new(Store::open_memory().unwrap())
+    }
+
+    #[test]
+    fn journal_writes_only_the_first_reception_of_an_emergency() {
+        let mut j = memory();
+        let mut alert = crate::engine::AprsEmergency {
+            key: "OE0BBB-9".into(),
+            name: "OE0BBB-9".into(),
+            from: "OE0BBB-9".into(),
+            kind: hamterm_aprs::EmergencyKind::Emergency,
+            sign: hamterm_aprs::EmergencySign::MicE,
+            text: "Hilfe".into(),
+            pos: None,
+            symbol: None,
+            port: 1,
+            port_name: "Funk".into(),
+            via: None,
+            local: String::new(),
+            time_ms: 5000,
+            first: true,
+        };
+        j.handle(
+            &Event::AprsEmergency {
+                alert: alert.clone(),
+            },
+            5000,
+        );
+        alert.first = false;
+        j.handle(&Event::AprsEmergency { alert }, 65_000);
+        let l = log(&j);
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].end, Some(EndReason::Emergency));
+        assert_eq!(
+            (l[0].remote.as_str(), l[0].note.as_str()),
+            ("OE0BBB-9", "Hilfe")
+        );
     }
 
     #[test]

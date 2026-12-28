@@ -25,6 +25,7 @@ export const anlass = {
   mail: (): string => "mail",
   winlink: (): string => "winlink",
   aprs: (peer: string): string => `aprs:${peer}`,
+  notfall: (key: string): string => `notfall:${key}`,
 };
 
 /** Ruhezeit je Anlass, nach der neue Daten wieder einen Hinweis auslösen. */
@@ -102,17 +103,38 @@ export function tonVorbereiten(): void {
 }
 
 export function ton(): void {
+  spielen(
+    [
+      [880, 0],
+      [1320, 0.12],
+    ],
+    0.15,
+  );
+}
+
+/** Abstand, in dem sich der Notfallton wiederholt. */
+export const NOTFALL_TON_MS = 3000;
+
+/** Notfallton: drei absteigende Paare, lauter als der Hinweiston. */
+export function notfallTon(): void {
+  spielen(
+    [0, 0.3, 0.6].flatMap((s) => [
+      [1320, s],
+      [880, s + 0.13],
+    ]),
+    0.35,
+  );
+}
+
+function spielen(toene: number[][], laut: number): void {
   if (!ctx) return;
   const t0 = ctx.currentTime;
-  for (const [f, start] of [
-    [880, 0],
-    [1320, 0.12],
-  ] as const) {
+  for (const [f, start] of toene as [number, number][]) {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t0 + start);
-    g.gain.exponentialRampToValueAtTime(0.15, t0 + start + 0.01);
+    g.gain.exponentialRampToValueAtTime(laut, t0 + start + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + 0.11);
     o.connect(g).connect(ctx.destination);
     o.start(t0 + start);

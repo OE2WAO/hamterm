@@ -29,6 +29,7 @@ use hamterm_ax25::{Address, Callsign, Control, Digi, Frame};
 use hamterm_transport::PortId;
 
 use super::aprs_beacon::AprsBeaconRun;
+use super::aprs_emergency::AprsEmergencyRun;
 use super::aprs_msg::AprsMsgState;
 use super::aprs_net::AprsNetRun;
 use super::aprs_query::AprsQueryRun;
@@ -76,6 +77,8 @@ pub(super) struct AprsState {
     pub(super) net: AprsNetRun,
     /// Antworten auf Anfragen: Bremse und geplante Antworten.
     pub(super) queries: AprsQueryRun,
+    /// Laufende Notfälle (Notfallwarnung).
+    pub(super) emergency: AprsEmergencyRun,
     /// Testuhr: Wanduhr beim ersten Gebrauch minus Engine-Zeit.
     #[cfg(test)]
     clock_base: std::sync::OnceLock<i64>,
@@ -423,6 +426,8 @@ impl Engine {
                 if let Some(key) = self.aprs.table.note_rf(&src, &pkt, port.0, now) {
                     self.aprs_changed([key]);
                 }
+                // Über NET kam sie vielleicht von außerhalb des Umkreises.
+                self.aprs_emergency_rx(port.0, &pkt);
                 let point = position_key(&pkt).and_then(|key| {
                     let ms = self.aprs.table.last_point_ms(&key)?;
                     Some(MonitorAprs { key, ms })
@@ -457,6 +462,7 @@ impl Engine {
         );
         let (keys, point) = self.aprs.table.apply_with_point(&pkt, port.0, now);
         self.aprs_changed(keys);
+        self.aprs_emergency_rx(port.0, &pkt);
         Some(AprsRx {
             point: point.map(|(key, ms)| MonitorAprs { key, ms }),
             packet: Some(pkt),
@@ -492,6 +498,7 @@ impl Engine {
         self.aprs_store_result(res);
         let keys = self.aprs.table.apply(&pkt, NET_PORT, now);
         self.aprs_changed(keys);
+        self.aprs_emergency_rx(NET_PORT, &pkt);
         self.aprs_msg_rx(NET_PORT, &pkt);
     }
 
@@ -641,6 +648,7 @@ impl Engine {
         match (old.enabled, new.enabled) {
             (false, true) => self.aprs_enable(),
             (true, false) => {
+                self.aprs.emergency = AprsEmergencyRun::default();
                 self.aprs.purge_at = None;
                 self.aprs.pending.clear();
                 self.aprs.flush_at = None;

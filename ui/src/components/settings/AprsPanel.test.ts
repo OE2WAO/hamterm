@@ -258,6 +258,44 @@ describe("AprsPanel", () => {
     expect(q("[data-testid='aprs-sym-dialog']")).toBeNull();
   });
 
+  it("Notfallsymbol: Warnung vor dem Übernehmen und solange es eingestellt ist", async () => {
+    loadSettings(basis());
+    einhaengen();
+    await warten();
+    expect(q("[data-hint='aprs-emergency-symbol']")).toBeNull();
+    q("#aprs-sym-all").click();
+    await warten();
+    const ok = () => q("#aprs-sym-ok").textContent;
+    expect(ok()).toBe("Übernehmen");
+    q("[data-testid='aprs-sym-dialog'] [data-sym='\\\\!']").click();
+    await warten();
+    expect(q("[data-hint='aprs-emergency-pick']")?.getAttribute("role")).toBe("alert");
+    expect(ok()).toBe("Trotzdem übernehmen");
+    // Mit Overlay oder aus der anderen Tabelle ist es kein Notfallsymbol.
+    aendern(q("#aprs-overlay"), "a");
+    await warten();
+    expect(q("[data-hint='aprs-emergency-pick']")).toBeNull();
+    aendern(q("#aprs-overlay"), "");
+    await warten();
+    q("#aprs-sym-ok").click();
+    await warten();
+    expect(gespeichert().aprs?.symbol).toBe("\\!");
+    expect(q("[data-hint='aprs-emergency-symbol']")).not.toBeNull();
+    q("[data-sym='/>']").click();
+    await warten();
+    expect(q("[data-hint='aprs-emergency-symbol']")).toBeNull();
+  });
+
+  it("Notfallkennung im Kommentar: Warnung", async () => {
+    loadSettings(basis());
+    einhaengen();
+    await warten();
+    expect(q("[data-hint='aprs-emergency-comment']")).toBeNull();
+    aendern(q("#aprs-comment"), "Hilfe !em!");
+    await warten();
+    expect(q("[data-hint='aprs-emergency-comment']")).not.toBeNull();
+  });
+
   it("„Auf Karte wählen“ wechselt in APRS und setzt den Wählmodus", async () => {
     loadSettings(basis());
     einhaengen();
@@ -332,6 +370,16 @@ describe("AprsPanel", () => {
     q("#aprs-answer-queries").click();
     await warten();
     expect(gespeichert().aprs?.answer_queries).toBe(false);
+  });
+
+  it("emergency warning is on by default and can be switched off", async () => {
+    loadSettings(basis());
+    einhaengen();
+    await warten();
+    expect(q("#aprs-emergency").getAttribute("aria-checked") ?? String(q("#aprs-emergency").checked)).toBe("true");
+    q("#aprs-emergency").click();
+    await warten();
+    expect(gespeichert().aprs?.emergency_alert).toBe(false);
   });
 
   it("net radius outside 1-2000 or empty is not saved", async () => {

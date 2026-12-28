@@ -25,7 +25,7 @@ Stations appear on the map one after another. Without a radio, use [NET](#net) i
 | [[aps_call]], [[aps_ssid]] | You transmit under this callsign. In APRS the SSID hints at the kind of station, see below. |
 | [[aps_position]] | your position in decimal degrees, degrees and minutes, or as a locator. **[[aps_pick]]** takes over a click on the map. |
 | [[aps_comment]] | short text, 43 characters at most, without umlauts or accents. Placeholders such as `%myname%` are possible. |
-| [[aps_symbol]] | picture on the map. **[[aps_sym_all]]** shows the full choice. |
+| [[aps_symbol]] | picture on the map. **[[aps_sym_all]]** shows the full choice. The code `\!` is the [emergency symbol](./map#emergency) and raises an alarm at other stations. hamterm warns you about it. |
 | [[aps_passcode]] | only for [NET](#net) |
 
 Common SSIDs are: none for the station at home, `-7` for the handheld, `-9` for the car. Two devices must not use the same one, otherwise your track jumps back and forth.

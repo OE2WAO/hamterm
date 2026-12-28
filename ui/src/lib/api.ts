@@ -223,11 +223,36 @@ export type EngineEvent =
   | { type: "AprsNet"; status: AprsNetStatus }
   /** APRS-Nachricht neu oder geändert. */
   | { type: "AprsMessage"; msg: AprsMsgRow }
+  /** Notfallkennzeichen über APRS (`alert.first`: neu, sonst weitere Aussendung). */
+  | { type: "AprsEmergency"; alert: AprsEmergency }
+  /** Die Station sendet kein Notfallkennzeichen mehr. */
+  | { type: "AprsEmergencyEnded"; key: string }
   /** APRS-Gespräch gelöscht. */
   | { type: "AprsPeerDeleted"; own_call: string; peer: string }
   | { type: "Error"; message: string }
   /** Programmende (vor dem Trennen aller Verbindungen). */
   | { type: "ShuttingDown" };
+
+/** Notfallmeldung einer APRS-Station bzw. eines Objekts. */
+export interface AprsEmergency {
+  /** Schlüssel in der Stationsliste (Objekte mit `obj:`). */
+  key: string;
+  name: string;
+  /** Absender des Pakets. */
+  from: string;
+  kind: "Emergency" | "Test";
+  sign: "MicE" | "Symbol" | "Keyword";
+  text: string;
+  pos: AprsPosition | null;
+  symbol: AprsSymbol | null;
+  port: number;
+  port_name: string;
+  /** Letzter Digipeater (nur Funk). */
+  via: string | null;
+  local: string;
+  time_ms: number;
+  first: boolean;
+}
 
 export type HamtermState = "off" | "offered" | "active";
 
@@ -726,6 +751,8 @@ export interface AprsSettings {
   net_beacon: boolean;
   /** APRS-Anfragen (?APRSP usw.) selbsttätig beantworten. */
   answer_queries: boolean;
+  /** Bei einem Notfallkennzeichen warnen (Karte, Meldung, Ton). */
+  emergency_alert: boolean;
 }
 
 export type NetServer = { addr: string; enabled: boolean };
@@ -964,7 +991,7 @@ export interface StationInfo {
   compass: string | null;
 }
 
-export type EndReason = "Local" | "Remote" | "Timeout" | "Refused" | "Rejected" | "Aborted" | "Shutdown" | "Unknown";
+export type EndReason = "Local" | "Remote" | "Timeout" | "Refused" | "Rejected" | "Aborted" | "Shutdown" | "Emergency" | "TestAlarm" | "Unknown";
 
 export interface LogEntry {
   id: number;
@@ -984,6 +1011,10 @@ export interface LogEntry {
   tx_bytes: number;
   /** `null` = Sitzung läuft noch. */
   end: EndReason | null;
+  /** Text einer APRS-Notfallmeldung (`end` Emergency/TestAlarm), sonst leer. */
+  note?: string;
+  /** Position einer Notfallmeldung. */
+  pos?: AprsPosition | null;
 }
 
 /** Alle Felder optional. */

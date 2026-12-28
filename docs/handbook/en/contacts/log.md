@@ -30,6 +30,8 @@ Active connections are at the top, followed by the most recent ones.
 | [[log_end_Aborted]] | You cancelled before the connection was made. |
 | [[log_end_Shutdown]] | hamterm was closed. |
 
+A line with a red background and **[[log_end_Emergency]]** is not a connection but an [emergency](../aprs/map#emergency) received over APRS. A **[[log_end_TestAlarm]]** is orange. Text and position are shown below the callsign. A click shows the place on the map.
+
 ## Searching and filtering
 
 When you open the log, you see the last 30 days. At the top you change the period, the direction and your own callsign.

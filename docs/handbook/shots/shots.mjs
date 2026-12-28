@@ -370,6 +370,28 @@ export const SHOTS = [
     },
   },
   {
+    name: "aprs-emergency",
+    dock: false,
+    commands: { request_attention: null },
+    adjust: withAprs,
+    async setup(page, lang) {
+      await portsUp(page);
+      await openView(page, APRS);
+      await page.waitForSelector(".leaflet-marker-icon");
+      await page.evaluate((text) => {
+        window.__shots.emit("engine", {
+          type: "AprsEmergency",
+          alert: {
+            key: "OE0BBB-7", name: "OE0BBB-7", from: "OE0BBB-7", kind: "Emergency", sign: "MicE", text, pos: null, symbol: null, port: 2,
+            port_name: "Direwolf", via: "OE0XBB-10", local: "OE0AAA", time_ms: Date.now() - 8000, first: true,
+          },
+        });
+      }, lang === "de" ? "Fuss gebrochen, brauche Hilfe" : "Broken foot, need help");
+      await page.waitForSelector('[data-testid="aprs-emergency"]');
+      await page.waitForLoadState("networkidle");
+    },
+  },
+  {
     name: "aprs-weather",
     dock: false,
     adjust: withAprs,

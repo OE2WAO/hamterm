@@ -126,7 +126,7 @@ export function aprsData(lang) {
       enabled: true, profile: 1, ssid: 0, lat: HOME.lat, lon: HOME.lon, symbol: "/-", comment: "hamterm", path: "WIDE2-1", interval_min: 30,
       rx_ports: [2], tx_ports: [2], keep_hours: 24, net_enabled: true,
       net_servers: [{ addr: "aprs.oe2xzr.hamnet.radio:14580", enabled: true }, { addr: "euro.aprs2.net:14580", enabled: true }],
-      net_radius_km: 150, net_filter: "", net_beacon: true, answer_queries: true,
+      net_radius_km: 150, net_filter: "", net_beacon: true, answer_queries: true, emergency_alert: true,
     },
   };
 }

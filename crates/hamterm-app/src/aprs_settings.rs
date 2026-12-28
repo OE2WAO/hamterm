@@ -53,6 +53,9 @@ pub struct AprsSettings {
     pub net_beacon: bool,
     /// APRS-Anfragen (`?APRSP` usw.) selbsttätig beantworten.
     pub answer_queries: bool,
+    /// Bei einem Notfallkennzeichen warnen: Karte öffnen, Meldung, Ton. Das
+    /// Logbuch hält den Empfang unabhängig davon fest.
+    pub emergency_alert: bool,
 }
 
 /// Ein APRS-IS-Server (`Host:Port`); ausgeschaltet wird nie verbunden.
@@ -104,6 +107,7 @@ impl Default for AprsSettings {
             net_filter: String::new(),
             net_beacon: true,
             answer_queries: true,
+            emergency_alert: true,
         }
     }
 }

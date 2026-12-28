@@ -46,6 +46,26 @@ Der Knopf **F** unter der Karte blendet unglaubwürdige Punkte aus, etwa Sprüng
 
 Offensichtlich falsche Messwerte lässt hamterm dabei weg. Neben dem Rufzeichen stehen sie auf grauem Grund.
 
+## Notfall {#emergency}
+
+Meldet eine Station einen Notfall, öffnet hamterm von selbst die Karte, zeigt die Station und legt eine Meldung darüber. Ein Ton wiederholt sich, bis du reagierst.
+
+![Notfallmeldung über der Karte](/shots/de/aprs-emergency.png)
+
+::: warning hamterm alarmiert niemanden
+Die Meldung siehst nur du. Ist Hilfe nötig, ruf den Notruf, in Europa 112. Die Position übernimmst du mit **[[aprs_emg_copy]]**.
+:::
+
+| Knopf | Wirkung |
+|---|---|
+| **[[aprs_emg_ack]]** | beendet den Ton. Es bleiben eine schmale Zeile und der Rahmen um die Station, bis du **[[close]]** wählst oder die Station den Notfall aufhebt. |
+| **[[aprs_emg_msg]]** | öffnet das Gespräch mit der Station |
+| **[[aprs_emg_sound_off]]** | schaltet nur den Ton ab, bis zum nächsten neuen Notfall |
+
+Als Notfall gelten der Mic-E-Status „Emergency“, das Symbol `\!` und die Kennungen `!EMERGENCY!` und `!EM!` im Kommentar oder Status. Mit `!TESTALARM!` üben Gruppen: hamterm zeigt dann in Orange **[[aprs_emg_test]]**.
+
+Über Funk zählt jede Meldung, über NET nur aus dem eingestellten [Umkreis](./setup#net). Jede neue Meldung steht auch im [Logbuch](../contacts/log). Willst du nur den Eintrag und keine Warnung, schalte unter **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]** den Schalter **[[aps_emergency]]** aus.
+
 ## Tastenkürzel {#keys}
 
 Sie gelten nur im Bereich APRS, solange du nicht in ein Feld tippst. Groß- und Kleinschreibung macht einen Unterschied. `?` zeigt die Liste im Programm.

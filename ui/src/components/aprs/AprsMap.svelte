@@ -1,7 +1,7 @@
 <script lang="ts">
   // Karte im Bereich APRS: Leaflet ohne Animationen, Kacheln über `hamtile`
   // (oder als Rückfall über IPC), Stationssymbole, Spuren, Kartenleiste.
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import L from "leaflet";
   import "leaflet/dist/leaflet.css";
   import { aprsElevation, aprsElevations, aprsHeardPaths, aprsNetView, tileGet, tileReload, tileStatus, tileUrl, tileViaIpc, type AprsStation, type MapDef, type TileStatus } from "../../lib/api";
@@ -51,6 +51,8 @@
   import { errText } from "../../lib/engineText";
   import { fill, lang, t } from "../../lib/i18n";
   import { changeSettings, settings, settingsPanel, view } from "../../lib/stores";
+  import { emergencies, emergencyIndex, emergencyJump, watchHeight } from "../../lib/aprsEmergency";
+  import AprsEmergency from "./AprsEmergency.svelte";
   import Icon from "../Icon.svelte";
 
   let {
@@ -182,6 +184,9 @@
     // Vor jeder Bewegung die bisherige Ansicht merken (nicht beim Zurückgehen selbst).
     m.on("movestart", () => {
       if (!restoring) pushView();
+    });
+    m.on("move", () => {
+      if (emgItem?.open) moveTick++;
     });
     m.on("moveend", () => {
       viewTick++;
@@ -448,13 +453,16 @@
     // Untereinander gesetzte Beschriftungen eines Standorts mittig zum Symbol.
     const dy = centerLabels(items, placeLabels(items));
     for (const [k, lbl] of els) {
-      const n = dy.get(k) ?? 0;
+      // Im Notfall bleibt das Rufzeichen im Rahmen.
+      const n = emgKinds.has(k) ? 0 : (dy.get(k) ?? 0);
       const tf = n ? `translateY(${n * LABEL_H}px)` : "";
       if (lbl.style.transform !== tf) lbl.style.transform = tf;
     }
     labelsDirty = false;
   }
   const markers = new Map<string, Eintrag>();
+  /** Stationen mit gemeldetem Notfall (Rahmen), bis die Meldung geschlossen oder aufgehoben ist. */
+  let emgKinds = $derived(new Map($emergencies.map((i) => [i.alert.key, i.alert.kind === "Test" ? "test" : "real"] as const)));
   /** Unplausible Temperaturen: Station → Wetterbericht, für den das gilt (graue Pille). */
   let badTemps = $state.raw(new Map<string, string | null>());
   /** Spurfilter (Taste f, wie aprsmap), ab Werk an. */
@@ -521,6 +529,7 @@
     const tf = trackFilter;
     const tu = $units.temp;
     const bad = badTemps;
+    const emgs = emgKinds;
     viewTick;
     const age = showAge;
     if (!m) return;
@@ -538,7 +547,8 @@
       if (!s.pos || s.pos_implausible) continue;
       // Filter der Ansicht: nur eine Station (Klick auf Spur), nur Wetterstationen (w).
       // Die Beteiligten der Funkwege bleiben dabei sichtbar.
-      if (!rfNames.has(s.key)) {
+      const emg = emgs.get(s.key);
+      if (!rfNames.has(s.key) && !emg) {
         if (nur && s.key !== nur) continue;
         if (wx && !hasWeather(s.weather)) continue;
       }
@@ -549,7 +559,8 @@
         if (!box || box.south > north || box.north < south || box.west > east || box.east < west) continue;
       }
       // Ausblenden nach Alter; die gewählte Station und die Beteiligten ihrer Funkwege bleiben sichtbar.
-      const fade = istSel || rfNames.has(s.key) ? Math.max(fadeLevel(t0 - s.last_ms, lk), 0.23) : fadeLevel(t0 - s.last_ms, lk);
+      // Eine Station im Notfall verblasst nicht.
+      const fade = emg ? 1 : istSel || rfNames.has(s.key) ? Math.max(fadeLevel(t0 - s.last_ms, lk), 0.23) : fadeLevel(t0 - s.last_ms, lk);
       if (fade === 0) continue;
       da.add(s.key);
       const obj = s.kind.type !== "Station";
@@ -560,19 +571,19 @@
       const wind = weatherWind(s.weather);
       const windSig = wind ? `${wind.dir}/${wind.kn}` : "";
       const ageTxt = age ? ageShort(t0 - s.last_ms) : "";
-      const sig = `${symSig}|${names}|${istSel}|${s.name}|${tmp}|${tmpCls}|${windSig}|${obj}|${ageTxt}`;
+      const sig = `${emg ?? ""}|${symSig}|${names}|${istSel}|${s.name}|${tmp}|${tmpCls}|${windSig}|${obj}|${ageTxt}`;
       const posSig = `${s.pos.lat}|${s.pos.lon}`;
       const icon = () =>
         L.divIcon({
           className: "aprs-mk-wrap",
-          html: `<span class="aprs-mk${istSel ? " sel" : ""}${obj ? " obj" : ""}">${wind ? windBarbSvg(wind, s.pos!.lat < 0) : ""}${symbolHtml(s.symbol, 24)}${names ? `<span class="lbl" title="${esc(rfTitle)}">${esc(s.name)}${t === null ? "" : `<span class="tmp ${tmpCls}">${tmp}</span>`}${ageTxt ? `<span class="age">${ageTxt}</span>` : ""}</span>` : ""}</span>`,
+          html: `<span class="aprs-mk${istSel ? " sel" : ""}${obj ? " obj" : ""}">${wind ? windBarbSvg(wind, s.pos!.lat < 0) : ""}${symbolHtml(s.symbol, 24)}${names ? `<span class="lbl" title="${esc(rfTitle)}">${esc(s.name)}${t === null ? "" : `<span class="tmp ${tmpCls}">${tmp}</span>`}${ageTxt ? `<span class="age">${ageTxt}</span>` : ""}</span>` : ""}${emg ? `<span class="emgbox ${emg}">${esc(s.name)}${t === null ? "" : `<span class="tmp">${tmp}</span>`}</span>` : ""}</span>`,
           iconSize: [24, 24],
           iconAnchor: [12, 12],
         });
       let e = markers.get(s.key);
       if (!e) {
         const key = s.key;
-        const marker = L.marker([s.pos.lat, s.pos.lon], { icon: icon(), keyboard: false, opacity: fade });
+        const marker = L.marker([s.pos.lat, s.pos.lon], { icon: icon(), keyboard: false, opacity: fade, zIndexOffset: emg ? 1000 : 0 });
         marker.on("click", (ev?: L.LeafletMouseEvent) => {
           const tgt = ev?.originalEvent?.target;
           if (tgt instanceof Element && tgt.closest(".lbl")) toggleRf(key);
@@ -590,6 +601,7 @@
         }
         if (e.sig !== sig) {
           e.marker.setIcon(icon());
+          e.marker.setZIndexOffset(emg ? 1000 : 0);
           e.sig = sig;
           e.name = s.name;
           e.tmp = tmp;
@@ -1314,6 +1326,69 @@
     }
   }
 
+  // ---- Notfallwarnung: Rahmen um die Station, Karte springt hin, Verbindung zur Meldung ----
+  const EMG_ZOOM = 14;
+  /** Halbe Höhe des Rahmens und Länge der Verbindung zur Meldung (Pixel). */
+  const EMG_RING = 25;
+  const EMG_STEM = 24;
+  let barH = $state(0);
+  let emgH = $state(0);
+  let emgTop = $derived(barH + 20);
+  let emgItem = $derived($emergencies[$emergencyIndex] ?? null);
+  let emgPos = $derived(
+    emgItem ? (stations.find((s) => s.key === emgItem.alert.key && !s.pos_implausible)?.pos ?? emgItem.alert.pos) : null,
+  );
+  /** Rechnet die Verbindung beim Ziehen der Karte mit. */
+  let moveTick = $state(0);
+
+  $effect(() => {
+    mapReady;
+    const key = $emergencyJump;
+    if (!key || !map) return;
+    untrack(() => void jumpTo(key));
+  });
+
+  async function jumpTo(key: string): Promise<void> {
+    emergencyJump.set(null);
+    aprsPickPosition.set(false);
+    pushView();
+    // Filter der Ansicht könnten die Station verbergen.
+    only = null;
+    wxMode = 0;
+    rfKey = null;
+    keysOpen = false;
+    aprsSelected.set(key);
+    // Erst die Höhe der Meldung abwarten, damit die Station darunter liegt.
+    await tick();
+    const m = map;
+    const p = emgPos;
+    if (!m || !p || emgItem?.alert.key !== key) return;
+    restoring = true;
+    try {
+      m.setView([p.lat, p.lon], Math.min(EMG_ZOOM, activeMap?.max_zoom ?? EMG_ZOOM), { animate: false });
+      const h = m.getSize().y;
+      const y = Math.min(emgTop + emgH + EMG_STEM + EMG_RING, h - EMG_RING);
+      if (y > h / 2) m.panBy([0, h / 2 - y], { animate: false });
+    } finally {
+      restoring = false;
+    }
+  }
+
+  /** Verbindung von der Meldung zum Rahmen, solange die Station darunter liegt. */
+  let stem = $derived.by(() => {
+    viewTick;
+    moveTick;
+    mapReady;
+    const m = map;
+    if (!m || !emgPos || !emgItem?.open) return null;
+    const p = m.latLngToContainerPoint([emgPos.lat, emgPos.lon]);
+    const from = emgTop + emgH;
+    const len = p.y - EMG_RING - from;
+    const half = Math.min(560, m.getSize().x - 20) / 2 - 16;
+    if (len <= 0 || Math.abs(p.x - m.getSize().x / 2) > half) return null;
+    return { x: p.x, y: from, len };
+  });
+
   /** Karte auf eine Position (Liste: Doppelklick, Detail: „Auf Karte“). */
   export function centerOn(p: Position): void {
     map?.setView([p.lat, p.lon], Math.max(map.getZoom(), 12), { animate: false });
@@ -1440,7 +1515,9 @@
       <p>{$t("aprs_keys_more")}</p>
     </div>{/if}
   {#if $aprsPickPosition}<div class="pickhint" class:err={pickError !== ""} role="status" data-testid="aprs-pick-hint">{pickError || $t("aprs_pick_hint")}</div>{/if}
-  <div class="mapbar">
+  {#if stem}<div class="emgstem" class:test={emgItem?.alert.kind === "Test"} style:left="{stem.x - 2}px" style:top="{stem.y}px" style:height="{stem.len}px"></div>{/if}
+  {#if $emergencies.length}<AprsEmergency {own} top={emgTop} onheight={(h) => (emgH = h)} {onmessage} />{/if}
+  <div class="mapbar" use:watchHeight={(h) => (barH = h)}>
     <MapViewMenu
       maps={choices}
       active={activeMap?.id ?? ""}
@@ -1860,6 +1937,40 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: 3px;
+  }
+  /* Notfall: Rahmen um Symbol und Rufzeichen; steht still, verdeckt nichts. */
+  :global(.aprs-mk .emgbox) {
+    position: absolute;
+    left: -10px;
+    top: -9px;
+    height: 34px;
+    padding: 0 8px 0 38px;
+    border: 4px solid #c23b33;
+    border-radius: 12px;
+    box-shadow:
+      0 0 0 2px #fff,
+      inset 0 0 0 2px #fff;
+    font: 600 11px var(--font-mono);
+    white-space: nowrap;
+    color: transparent;
+    pointer-events: none;
+  }
+  :global(.aprs-mk.sel:has(.emgbox) .aprs-sym) {
+    outline: none;
+  }
+  :global(.aprs-mk .emgbox.test) {
+    border-color: #a86500;
+  }
+  .emgstem {
+    position: absolute;
+    width: 4px;
+    background: #c23b33;
+    outline: 1px solid #fff;
+    pointer-events: none;
+    z-index: 1100;
+  }
+  .emgstem.test {
+    background: #a86500;
   }
   :global(.aprs-mk .lbl) {
     position: absolute;

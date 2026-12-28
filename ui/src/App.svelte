@@ -25,6 +25,7 @@
     onSettingsChanged,
     onWinlinkEvent,
     startupNotes,
+    type AprsEmergency,
     type EngineEvent,
     type MailStatus,
     type UnlistenFn,
@@ -32,7 +33,8 @@
   } from "./lib/api";
   import { mailStates, newPersonalToNotify, newWinlinkToNotify, refreshMailOverview, refreshMailOverviewFor, setMailState, setWinlinkState } from "./lib/mail";
   import { ownCallList } from "./lib/ownCalls";
-  import { AKTIONEN, anlass, ersteZeile, Melder, ton, tonVorbereiten } from "./lib/notify";
+  import { applyEmergency, emergencySound, endEmergency } from "./lib/aprsEmergency";
+  import { AKTIONEN, anlass, ersteZeile, Melder, NOTFALL_TON_MS, notfallTon, ton, tonVorbereiten } from "./lib/notify";
   import { applyAppearance } from "./lib/appearance";
   import { preventReload } from "./lib/noReload";
   import { loadVersion } from "./lib/version";
@@ -70,6 +72,10 @@
       melder.melden(anlass.daten(e.id), fill(tr("notify_title"), { call }), ersteZeile(e.text), notify, get(muted)[e.id] === true);
     } else if (e.type === "AprsMessage" && aprsNeu) {
       melder.melden(anlass.aprs(e.msg.peer), fill(tr("notify_aprs_title"), { call: e.msg.peer }), e.msg.text, notify, get(aprsMuted));
+    } else if (e.type === "AprsEmergency") {
+      notfall(e.alert);
+    } else if (e.type === "AprsEmergencyEnded") {
+      endEmergency(e.key);
     } else if (e.type === "RemoteRing") {
       // //RING will den Funker erreichen: Ton und Fensterhinweis, auch bei aktivem Fenster.
       ton();
@@ -84,6 +90,41 @@
       );
     }
   }
+
+  /**
+   * Ansicht mit Formularen, von der die Notfallwarnung weggeschaltet hat: bleibt im Hintergrund
+   * stehen, damit begonnene Eingaben nicht verloren gehen. Entwürfe in TERMINAL und MAIL liegen
+   * ohnehin außerhalb der Ansicht.
+   */
+  let behalten = $state<"stations" | "settings" | null>(null);
+  $effect(() => {
+    if ($view !== "aprs") behalten = null;
+  });
+
+  function notfall(a: AprsEmergency): void {
+    if (get(settings)?.aprs?.emergency_alert === false || !applyEmergency(a)) return;
+    const v = get(view);
+    if (v !== "aprs") {
+      behalten = v === "stations" || v === "settings" ? v : null;
+      view.set("aprs");
+    }
+    const tr = get(t);
+    AKTIONEN.flash().catch(() => {});
+    melder.melden(
+      anlass.notfall(a.key),
+      fill(tr(a.kind === "Test" ? "notify_emg_test_title" : "notify_emg_title"), { call: a.name }),
+      a.text,
+      get(settings)?.notify,
+    );
+  }
+
+  // Notfallton, bis quittiert oder „Ton aus“ gewählt ist (auch bei aktivem Fenster).
+  $effect(() => {
+    if (!$emergencySound) return;
+    notfallTon();
+    const h = setInterval(notfallTon, NOTFALL_TON_MS);
+    return () => clearInterval(h);
+  });
 
   // Mail: Ende des zuletzt gesehenen Abgleichs je Rufzeichen; nur danach abgeschlossene melden.
   const mailGesehenJe = new Map<string, number>();
@@ -215,12 +256,14 @@
       <MailView />
     {:else if $view === "aprs"}
       <AprsView />
-    {:else if $view === "stations"}
-      <StationsView />
     {:else if $view === "log"}
       <LogView />
-    {:else}
-      <SettingsView />
+    {/if}
+    {#if $view === "stations" || behalten === "stations"}
+      <div class="view-keep" style:display={$view === "stations" ? "contents" : "none"}><StationsView /></div>
+    {/if}
+    {#if $view === "settings" || behalten === "settings"}
+      <div class="view-keep" style:display={$view === "settings" ? "contents" : "none"}><SettingsView /></div>
     {/if}
   </main>
   <Statusbar />

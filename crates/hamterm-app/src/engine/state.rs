@@ -411,6 +411,7 @@ impl Engine {
                     | Event::SessionStats { .. }
                     | Event::SessionHops { .. }
                     | Event::IncomingRejected { .. }
+                    | Event::AprsEmergency { .. }
                     | Event::ShuttingDown
             ) && !self.unlogged(&e)
             {

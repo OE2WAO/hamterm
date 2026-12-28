@@ -839,6 +839,7 @@ export function aprsDefaults(): AprsSettings {
     net_filter: "",
     net_beacon: true,
     answer_queries: true,
+    emergency_alert: true,
   };
 }
 

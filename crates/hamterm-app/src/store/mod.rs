@@ -153,6 +153,12 @@ impl Store {
                 return Ok(true);
             }
         }
+        // Notfallmeldungen im Logbuch (0.10.0).
+        for (name, _) in log::LATE_COLUMNS {
+            if !Self::has_column(conn, "log", name)? {
+                return Ok(true);
+            }
+        }
         // Mail je Rufzeichen (0.8.1): Spalte `own_call` im Spiegel.
         for (table, _) in mail::CALL_TABLES {
             if !Self::has_column(conn, table, "own_call")? {
@@ -244,6 +250,12 @@ impl Store {
         for (name, def) in stations::LATE_COLUMNS {
             if !Self::has_column(&tx, "stations", name)? {
                 tx.execute_batch(&format!("ALTER TABLE stations ADD COLUMN {name} {def};"))
+                    .map_err(map_err)?;
+            }
+        }
+        for (name, def) in log::LATE_COLUMNS {
+            if !Self::has_column(&tx, "log", name)? {
+                tx.execute_batch(&format!("ALTER TABLE log ADD COLUMN {name} {def};"))
                     .map_err(map_err)?;
             }
         }

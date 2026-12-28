@@ -25,7 +25,7 @@ Nach und nach erscheinen Stationen auf der Karte. Ohne Funkgerät verwendest du 
 | [[aps_call]], [[aps_ssid]] | Unter diesem Rufzeichen sendest du. Bei APRS deutet die SSID die Art der Station an, siehe unten. |
 | [[aps_position]] | dein Standort als Dezimalgrad, Grad und Minuten oder Locator. **[[aps_pick]]** übernimmt einen Klick auf die Karte. |
 | [[aps_comment]] | kurzer Text, höchstens 43 Zeichen, ohne Umlaute. Platzhalter wie `%myname%` sind möglich. |
-| [[aps_symbol]] | Bild auf der Karte. **[[aps_sym_all]]** zeigt die ganze Auswahl. |
+| [[aps_symbol]] | Bild auf der Karte. **[[aps_sym_all]]** zeigt die ganze Auswahl. Das Zeichen `\!` ist das [Notfallsymbol](./map#emergency) und löst bei anderen Alarm aus. hamterm warnt dich davor. |
 | [[aps_passcode]] | nur für [NET](#net) |
 
 Übliche SSIDs sind: keine für die Station zu Hause, `-7` für das Handfunkgerät, `-9` für das Auto. Zwei Geräte dürfen nicht dieselbe verwenden, sonst springt deine Spur hin und her.

@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use hamterm_aprs::{EmergencyKind, Position};
 use hamterm_ax25::Callsign;
 use rusqlite::types::Value;
 use rusqlite::{params, params_from_iter, Row};
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::stations::normalize;
 use super::{map_err, Store};
+use crate::engine::AprsEmergency;
 
 /// `last_ms` = letzte bekannte Zeit der Sitzung (Grundlage für das Ende
 /// bei Programmende).
@@ -39,6 +41,13 @@ CREATE TABLE IF NOT EXISTS log_visits (
 );
 CREATE INDEX IF NOT EXISTS log_visits_call ON log_visits (call);";
 
+/// Später ergänzte Spalten (0.10.0): Text und Position eines APRS-Notfalls.
+pub(super) const LATE_COLUMNS: &[(&str, &str)] = &[
+    ("note", "TEXT NOT NULL DEFAULT ''"),
+    ("lat", "REAL"),
+    ("lon", "REAL"),
+];
+
 /// Standard für `LogFilter.limit == 0`.
 const DEFAULT_LIMIT: usize = 500;
 
@@ -52,6 +61,10 @@ pub enum EndReason {
     Rejected,
     Aborted,
     Shutdown,
+    /// Keine Verbindung: Notfallmeldung über APRS empfangen.
+    Emergency,
+    /// Keine Verbindung: Probealarm über APRS empfangen.
+    TestAlarm,
     /// Unbekannter Wert in der Datenbank (beschädigt o. Ä.): beendet, Grund
     /// unbekannt – nie „läuft“.
     Unknown,
@@ -85,6 +98,12 @@ pub struct LogEntry {
     pub tx_bytes: u64,
     /// `None` = Sitzung läuft noch.
     pub end: Option<EndReason>,
+    /// Text einer Notfallmeldung, sonst leer.
+    #[serde(default)]
+    pub note: String,
+    /// Position einer Notfallmeldung.
+    #[serde(default)]
+    pub pos: Option<Position>,
 }
 
 /// Alle Felder dürfen in JSON fehlen (Standardwerte).
@@ -117,6 +136,8 @@ impl EndReason {
             EndReason::Rejected => "Rejected",
             EndReason::Aborted => "Aborted",
             EndReason::Shutdown => "Shutdown",
+            EndReason::Emergency => "Emergency",
+            EndReason::TestAlarm => "TestAlarm",
             EndReason::Unknown => "Unknown",
         }
     }
@@ -130,6 +151,8 @@ impl EndReason {
             "Rejected" => EndReason::Rejected,
             "Aborted" => EndReason::Aborted,
             "Shutdown" => EndReason::Shutdown,
+            "Emergency" => EndReason::Emergency,
+            "TestAlarm" => EndReason::TestAlarm,
             other => {
                 tracing::warn!("Logbuch: unbekannter Beendigungsgrund {other:?}");
                 EndReason::Unknown
@@ -189,7 +212,7 @@ fn part_cond(col: &str) -> String {
 }
 
 const COLS: &str = "id, started_ms, connected_ms, ended_ms, local, remote, via, incoming, \
-                    port_id, port_name, rx_bytes, tx_bytes, end_reason";
+                    port_id, port_name, rx_bytes, tx_bytes, end_reason, note, lat, lon";
 
 fn from_row(r: &Row) -> rusqlite::Result<LogEntry> {
     let via: String = r.get(6)?;
@@ -211,6 +234,11 @@ fn from_row(r: &Row) -> rusqlite::Result<LogEntry> {
         rx_bytes: rx.max(0) as u64,
         tx_bytes: tx.max(0) as u64,
         end: end.as_deref().map(EndReason::parse),
+        note: r.get(13)?,
+        pos: match (r.get(14)?, r.get(15)?) {
+            (Some(lat), Some(lon)) => Some(Position { lat, lon }),
+            _ => None,
+        },
     })
 }
 
@@ -256,6 +284,40 @@ impl Store {
                     e.port_id,
                     e.port_name,
                     EndReason::Rejected.as_str()
+                ],
+            )
+            .map_err(map_err)?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Empfangene Notfallmeldung: abgeschlossener Eintrag ohne Verbindung.
+    /// Bei Objekten steht der Objektname als Gegenstelle, der Absender im Text.
+    pub fn log_emergency(&self, a: &AprsEmergency) -> Result<i64, String> {
+        let end = match a.kind {
+            EmergencyKind::Emergency => EndReason::Emergency,
+            EmergencyKind::Test => EndReason::TestAlarm,
+        };
+        let note = if a.name == a.from {
+            a.text.clone()
+        } else {
+            format!("{} ({})", a.text, a.from).trim().to_string()
+        };
+        self.conn
+            .execute(
+                "INSERT INTO log (started_ms, last_ms, ended_ms, end_reason, local, remote, via,
+                     incoming, port_id, port_name, note, lat, lon)
+                 VALUES (?1, ?1, ?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8, ?9, ?10)",
+                params![
+                    a.time_ms,
+                    end.as_str(),
+                    log_call(&a.local),
+                    log_call(&a.name),
+                    a.via.as_deref().map(log_call).unwrap_or_default(),
+                    a.port,
+                    a.port_name,
+                    note,
+                    a.pos.map(|p| p.lat),
+                    a.pos.map(|p| p.lon),
                 ],
             )
             .map_err(map_err)?;
@@ -592,6 +654,85 @@ mod tests {
         assert!(!l.incoming);
         assert_eq!((l.port_id, l.port_name.as_str()), (1, "HAMNET"));
         assert!(db.log_close(id + 99, 1, EndReason::Local, 0, 0).is_err());
+    }
+
+    fn emergency(kind: EmergencyKind) -> AprsEmergency {
+        AprsEmergency {
+            key: "OE0BBB-9".into(),
+            name: "OE0BBB-9".into(),
+            from: "OE0BBB-9".into(),
+            kind,
+            sign: hamterm_aprs::EmergencySign::MicE,
+            text: "Fuss gebrochen".into(),
+            pos: Some(Position {
+                lat: 47.85,
+                lon: 13.16,
+            }),
+            symbol: None,
+            port: 1,
+            port_name: "Funk".into(),
+            via: Some("OE0XBB-10".into()),
+            local: "OE2WAO".into(),
+            time_ms: 5000,
+            first: true,
+        }
+    }
+
+    #[test]
+    fn emergency_is_a_closed_entry_but_no_contact() {
+        let db = Store::open_memory().unwrap();
+        db.log_emergency(&emergency(EmergencyKind::Emergency))
+            .unwrap();
+        let mut obj = emergency(EmergencyKind::Test);
+        obj.name = "Unfall A1".into();
+        obj.pos = None;
+        obj.time_ms = 4000;
+        db.log_emergency(&obj).unwrap();
+        assert_eq!(db.close_dangling().unwrap(), 0);
+        let log = all(&db);
+        let l = &log[0];
+        assert_eq!(l.end, Some(EndReason::Emergency));
+        assert_eq!((l.started_ms, l.ended_ms), (5000, Some(5000)));
+        assert_eq!(l.connected_ms, None);
+        assert_eq!(
+            (l.local.as_str(), l.remote.as_str()),
+            ("OE2WAO", "OE0BBB-9")
+        );
+        assert_eq!(l.via, ["OE0XBB-10"]);
+        assert_eq!(l.note, "Fuss gebrochen");
+        assert_eq!(l.pos.unwrap().lat, 47.85);
+        assert!(l.incoming);
+        assert_eq!(log[1].end, Some(EndReason::TestAlarm));
+        assert_eq!(log[1].note, "Fuss gebrochen (OE0BBB-9)");
+        assert_eq!(log[1].pos, None);
+        // Zählt nicht als Verbindung (Info-Spalte, zuletzt gerufen).
+        assert_eq!(db.contact_stats("OE0BBB-9").unwrap().count, 0);
+        let out = LogFilter {
+            direction: Some(false),
+            ..LogFilter::default()
+        };
+        assert!(db.query_log(&out).unwrap().is_empty());
+    }
+
+    #[test]
+    fn older_log_table_gets_the_new_columns() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("h.db");
+        {
+            let db = Store::open(&p).unwrap();
+            session(&db, "OE2XZR", 1000, &[]);
+            db.conn
+                .execute_batch(
+                    "ALTER TABLE log DROP COLUMN note; ALTER TABLE log DROP COLUMN lat;
+                     ALTER TABLE log DROP COLUMN lon;",
+                )
+                .unwrap();
+        }
+        let db = Store::open(&p).unwrap();
+        assert_eq!(all(&db)[0].note, "");
+        db.log_emergency(&emergency(EmergencyKind::Emergency))
+            .unwrap();
+        assert_eq!(all(&db).len(), 2);
     }
 
     #[test]
