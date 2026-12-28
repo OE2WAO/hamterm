@@ -2,7 +2,7 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
-## Noch nicht veröffentlicht
+## [0.10.0] – 2026-12-28
 
 ### Neu
 - **Hinweis auf neue Versionen:** hamterm sieht höchstens einmal am Tag auf GitHub nach und zeigt eine neue Version oben neben dem Namen; „Über hamterm“ nennt die Neuerungen und öffnet die Release-Seite. Vor der ersten Abfrage fragt hamterm einmal nach. Es wird nichts von selbst heruntergeladen oder installiert, eine Version lässt sich überspringen, und ohne Internet bleibt die Prüfung still.
