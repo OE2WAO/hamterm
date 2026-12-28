@@ -69,7 +69,7 @@ Beginnt eine Zeile der Gegenstelle mit `//`, antwortet hamterm selbst:
 | `//CSTAT` | `//CS` | wer gerade mit deinem Rufzeichen verbunden ist, mit Port, Dauer und Weg |
 | `//TIME` | `//DATE` | Datum und Uhrzeit bei dir |
 | `//VERSION` | `//VER`, `//V` | Version von hamterm |
-| `//ECHO Text` | `//E` | schickt den Text unverändert zurück; mit `//E //MH` löst die Gegenstelle so `//MH` bei sich selbst aus |
+| `//ECHO Text` | `//E` | schickt den Text unverändert zurück; mit `//E //MH` löst die Gegenstelle so `//MH` bei sich selbst aus. Hast du selbst angerufen, steht vor anderem Text ein `>`, damit eine Mailbox ihn nicht als Befehl ausführt. |
 | `//RING` | | ruft dich mit Ton und Hinweis, außer bei **[[avail_dnd]]** |
 | `//QUIT` | `//BYE`, `//Q`, `//B` | sendet den Abschied und trennt |
 

@@ -13,7 +13,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Fernsteuerbefehl //CSTAT (//CS):** Die Gegenstelle bekommt eine Liste der offenen Verbindungen des Rufzeichens, mit dem sie verbunden ist, mit Port, Dauer und Weg. Automatische Mailabrufe und andere eigene Rufzeichen erscheinen nicht.
 
 ### Geändert
-- **Fernsteuerbefehl //ECHO (//E):** Der Text kommt jetzt unverändert am Zeilenanfang zurück statt mit „Echo:“ davor. So löst man einen Befehl bei sich selbst aus: `//e //mh` schickt `//mh` zurück.
+- **Fernsteuerbefehl //ECHO (//E):** Der Text kommt jetzt unverändert am Zeilenanfang zurück statt mit „Echo:“ davor. So löst man einen Befehl bei sich selbst aus: `//e //mh` schickt `//mh` zurück. Hat man selbst angerufen, steht vor Text ohne `//` ein „>“, damit eine Mailbox ihn nicht als Befehl ausführt.
 - **Neu verbinden:** „Neu verbinden“ und „Port oder Pfad ändern …“ übernehmen jetzt den ganzen Weg aus dem Kopf des Tabs, auch die von Hand verbundenen Knoten.
 - **APRS-Nachrichten:** Weblinks (http und https) in Nachrichten und Bulletins sind anklickbar.
 - **APRS-Karte:** Unplausible Temperaturen stehen neben dem Rufzeichen jetzt auf grauem statt auf farbigem Grund, in jeder Kartenansicht.

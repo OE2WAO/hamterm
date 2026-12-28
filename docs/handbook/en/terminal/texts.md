@@ -69,7 +69,7 @@ If a line from the other station starts with `//`, hamterm answers by itself:
 | `//CSTAT` | `//CS` | who is connected to your callsign right now, with port, duration and path |
 | `//TIME` | `//DATE` | date and time at your end |
 | `//VERSION` | `//VER`, `//V` | version of hamterm |
-| `//ECHO text` | `//E` | sends the text back unchanged; with `//E //MH` the other station triggers `//MH` at its own end |
+| `//ECHO text` | `//E` | sends the text back unchanged; with `//E //MH` the other station triggers `//MH` at its own end. If you placed the call, other text gets a `>` in front so that a mailbox does not run it as a command. |
 | `//RING` | | calls you with a sound and an alert, except with **[[avail_dnd]]** |
 | `//QUIT` | `//BYE`, `//Q`, `//B` | sends the farewell and disconnects |
 

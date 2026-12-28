@@ -2535,6 +2535,14 @@ async fn remote_echo_returns_line_and_triggers_command_at_sender() {
     a.send(sa, "//e //COMP 1\n");
     let t = until_text(&mut a, sa, "//COMP 1").await;
     assert!(t.lines().any(|l| l == "> //COMP 1"), "{t}");
+    // A hat angerufen: Freitext könnte dort ein Befehl für eine Mailbox sein
+    // (fremde Zeile in einer gelesenen Mail) und kommt nur mit „> “ zurück.
+    b.send(sb, "//e KILL 123\n");
+    let t = until_text(&mut b, sb, "KILL 123").await;
+    assert!(t.lines().any(|l| l == "> KILL 123"), "{t}");
+    b.send(sb, "//e //time\n");
+    let t = until_text(&mut b, sb, "//time").await;
+    assert!(t.lines().any(|l| l == "//time"), "{t}");
 }
 
 #[tokio::test]

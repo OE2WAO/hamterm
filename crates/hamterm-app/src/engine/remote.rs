@@ -128,14 +128,19 @@ pub fn parse_remote(line: &str) -> Option<RemoteCmd> {
 /// Gegenstelle auslöst. Schleifen gibt es nicht, jedes Echo nimmt ein `//E`
 /// weg. Nur Zeilen, die Kompression, Dateiübertragung oder den hamterm-Modus
 /// schalten, bekommen „> “ davor: Hier schaltet niemand mit.
-fn echo_text(args: &str) -> String {
+///
+/// Haben wir selbst angerufen (`incoming` = `false`), kann am anderen Ende
+/// eine Mailbox stehen und die Zeile aus einer fremden Mail stammen. Dort
+/// kommen nur `//`-Zeilen unverändert zurück; anderer Text wäre womöglich ein
+/// Befehl unter unserem Login.
+fn echo_text(args: &str, incoming: bool) -> String {
     let upper = args.to_ascii_uppercase();
     let switches = parse_comp_line(args.as_bytes()).is_some()
         || parse_control(args).is_some()
         || ["#BIN#", "#OK#", "#NO#", "#ABORT#", "#DIDADIT#"]
             .iter()
             .any(|m| upper.starts_with(m));
-    if switches {
+    if switches || !(incoming || args.starts_with("//")) {
         format!("> {args}")
     } else {
         args.to_string()
@@ -257,6 +262,7 @@ impl Engine {
         let port = s.port;
         let mycall = s.link.local().to_string();
         let opened = s.opened_ms;
+        let incoming = s.incoming;
         s.rc_times.retain(|t| now.saturating_sub(*t) < WINDOW_MS);
         // Rückmeldung einer Umlaufzeit-Messung: nur die zur laufenden Messung
         // passende zählt nicht (Teil der eigenen Messung); jede andere wird
@@ -409,7 +415,7 @@ impl Engine {
             RemoteCmd::Echo(t) if t.is_empty() => {
                 Reply::Text(tr(de, "Echo: (leer)", "Echo: (empty)").to_string())
             }
-            RemoteCmd::Echo(t) => Reply::Raw(echo_text(t)),
+            RemoteCmd::Echo(t) => Reply::Raw(echo_text(t, incoming)),
             RemoteCmd::Ring => {
                 if self.settings.incoming.accept == AcceptMode::None {
                     Reply::Text(format!(
@@ -727,7 +733,12 @@ mod tests {
             "/x",
             "#5 bitte",
         ] {
-            assert_eq!(echo_text(t), t);
+            assert_eq!(echo_text(t, true), t);
+        }
+        // Selbst angerufen: nur „//“-Zeilen unverändert.
+        assert_eq!(echo_text("//mh", false), "//mh");
+        for t in ["hallo", "KILL 123", "/x", "//COMP 1"] {
+            assert_eq!(echo_text(t, false), format!("> {t}"));
         }
         // Schaltet Kompression, Dateiübertragung oder hamterm-Modus: nicht am Zeilenanfang.
         for t in [
@@ -737,7 +748,7 @@ mod tests {
             "#abort#",
             "[hamterm-9.9.9-H]",
         ] {
-            assert_eq!(echo_text(t), format!("> {t}"));
+            assert_eq!(echo_text(t, true), format!("> {t}"));
         }
     }
 
