@@ -12,6 +12,8 @@ export interface EmergencyItem {
   open: boolean;
   /** Die Station sendet kein Notfallkennzeichen mehr. */
   ended: boolean;
+  /** Notruf kam (auch) in einer Nachricht: Eine Bake ohne Kennzeichen beendet ihn nicht. */
+  fromMessage: boolean;
 }
 
 export const emergencies = writable<EmergencyItem[]>([]);
@@ -41,13 +43,14 @@ export function applyEmergency(alert: AprsEmergency): boolean {
   if (old && !old.ended && old.alert.kind === "Emergency" && alert.kind === "Test") return false;
   // Aus einer angezeigten Probe wird ein Notfall: immer neu melden.
   const raised = old?.alert.kind === "Test" && alert.kind === "Emergency";
+  const fromMessage = alert.sign === "Message" || (!!old && !old.ended && old.fromMessage && !raised);
   if (!alert.first && !raised) {
     // Weitere Aussendung: nur nachführen; war sie nicht gezeigt (geschlossen), bleibt es dabei.
-    if (at >= 0) emergencies.set(list.map((i, n) => (n === at ? { ...i, alert, ended: false } : i)));
+    if (at >= 0) emergencies.set(list.map((i, n) => (n === at ? { ...i, alert, ended: false, fromMessage } : i)));
     return false;
   }
   const other = list.some((i, n) => n !== at && waiting(i));
-  const item: EmergencyItem = { alert, ackedMs: null, open: true, ended: false };
+  const item: EmergencyItem = { alert, ackedMs: null, open: true, ended: false, fromMessage };
   emergencies.set(at >= 0 ? list.map((i, n) => (n === at ? item : i)) : [...list, item]);
   emergencySilent.set(false);
   if (!other) show(at >= 0 ? at : list.length);
@@ -58,7 +61,7 @@ export function applyEmergency(alert: AprsEmergency): boolean {
 export function endEmergency(key: string): void {
   const i = get(emergencies).find((x) => x.alert.key === key);
   // Ein Notruf in einer Nachricht endet nicht mit einer gewöhnlichen Bake.
-  if (!i || i.alert.sign === "Message") return;
+  if (!i || i.fromMessage) return;
   if (i.ackedMs !== null) closeEmergency(key);
   else emergencies.update((l) => l.map((x) => (x.alert.key === key ? { ...x, ended: true } : x)));
 }

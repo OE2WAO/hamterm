@@ -77,6 +77,24 @@ describe("APRS-Notfälle", () => {
     expect(get(emergencySound)).toBe(true);
   });
 
+  it("ein Notruf aus einer Nachricht bleibt, auch wenn danach eine Notfallbake kam und endet", () => {
+    for (const first of [true, false]) {
+      emergencies.set([]);
+      applyEmergency(alarm("OE0BBB-9", { sign: "Message" }));
+      applyEmergency(alarm("OE0BBB-9", { first }));
+      endEmergency("OE0BBB-9");
+      expect(get(emergencies)[0].ended).toBe(false);
+      expect(get(emergencySound)).toBe(true);
+    }
+  });
+
+  it("nach einer Probe per Nachricht endet der Notfall einer Bake wie üblich", () => {
+    applyEmergency(alarm("OE0BBB-9", { kind: "Test", sign: "Message" }));
+    applyEmergency(alarm("OE0BBB-9"));
+    endEmergency("OE0BBB-9");
+    expect(get(emergencies)[0].ended).toBe(true);
+  });
+
   it("weitere Baken führen nach und öffnen nach dem Quittieren nichts", () => {
     applyEmergency(alarm("OE0BBB-9"));
     ackEmergency("OE0BBB-9");

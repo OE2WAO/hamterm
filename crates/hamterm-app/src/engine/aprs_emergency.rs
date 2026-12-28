@@ -71,7 +71,7 @@ struct Active {
     status_text: String,
     /// Mindestens einmal über Funk gehört.
     radio: bool,
-    /// Station, die den Notfall zuerst gemeldet hat (bei Objekten der Absender).
+    /// Station, die die laufende Stufe zuerst gemeldet hat (bei Objekten der Absender).
     from: String,
     /// Letztes Kennzeichen (Engine-Zeit).
     last: u64,
@@ -155,7 +155,8 @@ impl Engine {
             // Probe bei laufendem Notfall: Er bleibt, bis die Station ihn beendet.
             return;
         }
-        if before.is_none() {
+        // Wer den Notfall meldet, beendet ihn, nicht wer vorher eine Probe sandte.
+        if Some(em.kind) > before {
             a.from.clone_from(&pkt.src);
         }
         a.radio |= port != NET_PORT;
@@ -406,6 +407,15 @@ mod tests {
         hear(&mut t, "OE0CCC", live).await;
         hear(&mut t, "OE0CCC", gone).await;
         assert_eq!(short(&mut t.ev), "!.");
+        hear(&mut t, "OE0AAA", gone).await;
+        assert_eq!(short(&mut t.ev), "x");
+        // Probe von einer, Notfall von einer anderen Station: Die Probe gibt
+        // kein Recht, den Notfall zu beenden.
+        let probe = ";UNFALL A1*092345z4748.10N/01302.69E>!TESTALARM!";
+        hear(&mut t, "OE0CCC", probe).await;
+        hear(&mut t, "OE0AAA", live).await;
+        hear(&mut t, "OE0CCC", gone).await;
+        assert_eq!(short(&mut t.ev), "T!");
         hear(&mut t, "OE0AAA", gone).await;
         assert_eq!(short(&mut t.ev), "x");
     }

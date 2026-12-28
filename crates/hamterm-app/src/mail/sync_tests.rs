@@ -1226,11 +1226,9 @@ fn board_row(rid: &str, n: i64) -> crate::store::mail::NewMail {
 
 #[test]
 fn unreachable_host_sets_flag() {
-    // Port ohne Server: Verbindungsaufbau scheitert sofort.
-    let port = {
-        let l = TcpListener::bind("127.0.0.1:0").unwrap();
-        l.local_addr().unwrap().port()
-    };
+    // Fester Port ohne Server. Ein eben freigegebener ginge nicht: Den kann
+    // ein gleichzeitig laufender Test schon wieder belegt haben.
+    let port = 1;
     let b = bx();
     let a = MailAccount {
         pop3: Endpoint::new("127.0.0.1", port),
