@@ -118,7 +118,7 @@
   const GPIOS = [1, 2, 3, 4, 5, 6, 7, 8];
   const GPIO_STANDARD = 3;
   const CIV_STANDARD = { address: 0xa4, baud: 115200 };
-  const PROFILE: KissInit[] = ["none", "kenwood_tn", "kenwood", "custom"];
+  const PROFILE: KissInit[] = ["none", "kenwood_tn", "kenwood", "the_firmware", "custom"];
   /** Profile, bei denen hamterm das Datenband per „TN 2,x“ setzt. */
   const mitBand = (i: KissInit): boolean => i === "kenwood_tn" || i === "kenwood";
   const BAUDRATEN = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
@@ -747,7 +747,7 @@
       channel: f.channel as number,
       init: f.init,
       init_lines: eigene ? zeilen(f.initLines) : [],
-      exit_kiss: eigene ? f.exitKiss : false,
+      exit_kiss: eigene || f.init === "the_firmware" ? f.exitKiss : false,
       data_band: mitBand(f.init) ? f.dataBand : 0,
       tnc: tncAusFormular(),
     };
@@ -1624,6 +1624,10 @@
             bind:value={f.initLines}
           ></textarea><small>{$t("po_init_lines_hint")}</small></label
         >
+      {:else if f.init === "the_firmware"}
+        <p class="note full" id="p-init-tf" role="note">{$t("po_init_tf_hint")}</p>
+      {/if}
+      {#if f.init === "custom" || f.init === "the_firmware"}
         <div class="full">
           <SwitchRow
             id="p-exit-kiss"

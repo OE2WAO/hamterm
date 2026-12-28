@@ -57,7 +57,22 @@ Viele TNCs starten in einem Befehlsmodus und müssen erst in den KISS-Modus gesc
 | **[[po_init_none]]** | Der TNC startet immer im KISS-Modus. Das ist bei reinen KISS-TNCs wie NinoTNC oder Mobilinkd der Fall. hamterm sendet dann keine Befehle. |
 | **[[po_init_kenwood_tn]]** | Diese Geräte, siehe [Kenwood](./kenwood). |
 | **[[po_init_kenwood]]** | Diese Geräte, siehe [Kenwood](./kenwood). |
+| **[[po_init_the_firmware]]** | TNC2 mit dieser Firmware, siehe [unten](#tf). |
 | **[[po_init_custom]]** | Jeder andere TNC mit Befehlsmodus. |
+
+### TNC2 mit TheFirmware {#tf}
+
+Ältere TNC2 laufen oft mit **TheFirmware** von NORD><LINK. Das Profil **[[po_init_the_firmware]]** schaltet sie beim Öffnen mit dem Befehl `ESC @K` in den KISS-Modus. Danach macht hamterm AX.25 selbst, du brauchst keinen Hostmode.
+
+1. Stelle **[[po_baud]]** auf den Wert der DIP-Schalter am TNC, oft 9600. Der TNC muss mit 8 Datenbits ohne Parität arbeiten.
+2. Wähle bei **[[po_init]]** das Profil **[[po_init_the_firmware]]**.
+3. Verwendest du den TNC auch mit anderen Programmen, schalte **[[po_exit_kiss]]** ein.
+
+Wird der Port grün, aber es kommt nichts an, hat der TNC wahrscheinlich nicht umgeschaltet. Schalte ihn aus und wieder ein und danach den Port in hamterm ebenso. Seine Antwort auf den Befehl siehst du im **[[nav_monitor]]** mit **[[mon_debug]]**. Manche Versionen enthalten kein KISS, dann hilft nur ein anderes EPROM.
+
+::: info
+[[po_init_tf_hint]]
+:::
 
 ### Eigene Befehle
 

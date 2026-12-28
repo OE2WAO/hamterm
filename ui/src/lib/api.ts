@@ -518,7 +518,7 @@ export interface LinkParams {
 }
 
 /** Einschaltfolge eines seriellen KISS-TNC. */
-export type KissInit = "none" | "kenwood" | "kenwood_tn" | "custom";
+export type KissInit = "none" | "kenwood" | "kenwood_tn" | "the_firmware" | "custom";
 
 /**
  * TNC-Parameter eines KISS-Ports. `use_device`: hamterm sendet nichts, es gelten

@@ -85,6 +85,8 @@ pub enum KissInit {
     /// Kenwood TH-D74 / TH-D75: PC-Befehl `TN 2,0` (Band A) bzw. `TN 2,1`
     /// (Band B), danach die Datenrate per KISS-Befehl SetHardware.
     KenwoodTn,
+    /// TNC2 mit TheFirmware (NORD><LINK): `ESC @K`.
+    TheFirmware,
     /// Eigene Befehlszeilen aus `init_lines`.
     Custom,
 }
@@ -273,6 +275,13 @@ pub fn init_sequence(cfg: &KissSerialConfig) -> Vec<InitStep> {
             ]);
             steps
         }
+        // CTRL-X verwirft eine angefangene Zeile, dann der Befehl. Sonst nichts:
+        // Zeilen ohne ESC sendet TheFirmware aus. Steht der TNC schon im
+        // KISS-Modus, sind die Bytes wirkungslos.
+        KissInit::TheFirmware => vec![
+            InitStep::Write(b"\x18\x1b@K\r".to_vec()),
+            InitStep::Pause(ms(1000)),
+        ],
         KissInit::Custom => {
             let mut steps = Vec::new();
             if cfg.exit_kiss {
@@ -1033,6 +1042,18 @@ mod tests {
         let mut c = cfg(KissInit::None);
         c.init_lines = vec!["KISS ON".into()];
         assert!(init_sequence(&c).is_empty());
+    }
+
+    #[test]
+    fn the_firmware_sequence() {
+        let mut c = cfg(KissInit::TheFirmware);
+        // Nur ein ESC-Befehl: Eine Zeile ohne ESC würde der TNC aussenden.
+        assert_eq!(writes(&init_sequence(&c)), vec![b"\x18\x1b@K\r".to_vec()]);
+        assert!(pauses_between(&init_sequence(&c)));
+        assert!(exit_sequence(&c).is_empty());
+        c.exit_kiss = true;
+        assert_eq!(writes(&init_sequence(&c)), vec![b"\x18\x1b@K\r".to_vec()]);
+        assert_eq!(writes(&exit_sequence(&c)), vec![KISS_EXIT.to_vec()]);
     }
 
     #[test]

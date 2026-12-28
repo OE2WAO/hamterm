@@ -6,6 +6,8 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ### Neu
 - **Uhrzeiten im TERMINAL:** Jetzt zeigen auch empfangene Zeilen ihre Ankunftszeit, klein am rechten Rand; mehrere Zeilen aus derselben Sekunde nur einmal. Zeiten eigener Zeilen stehen in der Akzentfarbe, alle anderen in Grau. Das Uhrsymbol oben rechts blendet die Uhrzeiten in allen Tabs und in beiden Stilen aus und wieder ein. Beim Kopieren empfangener Zeilen kommt die Uhrzeit nicht mit.
+- **TNC2 mit TheFirmware:** Neues Profil unter OPTIONEN → PORTS → „KISS seriell“ → „Einschaltfolge“: hamterm schaltet den TNC beim Öffnen selbst in den KISS-Modus. Mit echter Hardware noch nicht erprobt, Rückmeldungen sind willkommen.
+- **Handbuch:** Neuer Abschnitt, wie die Adressen von APRS-Bulletins aufgebaut sind (`BLN1`, `BLNA`, `BLN0FRA`).
 
 ## [0.10.0] – 2026-12-28
 

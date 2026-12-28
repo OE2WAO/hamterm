@@ -95,6 +95,22 @@ Bulletins sind Rundsprüche an alle. Niemand bestätigt sie, der Absender wieder
 | Gruppe | `BLN1EQ` … | alle übrigen Gruppen, zum Beispiel Erdbeben |
 | **[[aprs_bln_old]]** | | seit einem Tag nicht wiederholt, Ankündigungen seit einer Woche |
 
+### So sind die Adressen aufgebaut {#bulletin-address}
+
+Ein Bulletin geht nicht an ein Rufzeichen, sondern an eine Adresse, die mit `BLN` beginnt. hamterm zeigt davon nur, was sie unterscheidet: links in der Zeile die Kennung, im Kopf der Karte oder als Überschrift die Gruppe.
+
+| Adresse | Aufbau | Anzeige in hamterm |
+|---|---|---|
+| `BLN1` | `BLN` + Ziffer | **[[aprs_bln_general]]**, Kennung `1` |
+| `BLNA` | `BLN` + Buchstabe | **[[aprs_bln_announce]]**, Kennung `A` |
+| `BLN0FRA` | `BLN` + Ziffer + Gruppe | Gruppe `FRA`, Kennung `0` |
+| `BLN1WX` | `BLN` + Ziffer + Gruppe | **[[aprs_bln_warning]]**, Gruppe `WX`, Kennung `1` |
+| `NWS-WARN` | US-Wetterdienst, ohne `BLN` | **[[aprs_bln_warning]]**, Gruppe `NWS`, Kennung `WARN` |
+
+Die Ziffer steht **vor** dem Gruppennamen, er hat höchstens fünf Zeichen. Nicht jeder hält sich daran: `BLN-2137` hat keine Ziffer und erscheint als Gruppe `-2137`, und `BLNFRA0` wäre die Gruppe `FRA0`, nicht `FRA`. Bei Wetterwarnungen folgt auf `WX` oft das Gebiet, dann steht links dieses: `BLN1WXHOL` erscheint als `HOL`.
+
+### So sind sie geordnet
+
 - Jeder Absender hat eine Karte, seine Zeilen stehen in der Reihenfolge ihrer Kennung.
 - Sendet er zu einer Kennung einen neuen Text, ersetzt dieser den alten. Die früheren öffnest du darunter.
 - Neues ist fett, die Zahl am Symbol zählt es. Ist eine Warnung dabei, wird die Zahl rot. **[[aprs_bln_read]]** setzt sie zurück.

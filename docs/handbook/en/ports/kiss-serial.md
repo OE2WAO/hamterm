@@ -57,7 +57,22 @@ Many TNCs start in a command mode and must first be switched to KISS mode. The *
 | **[[po_init_none]]** | The TNC always starts in KISS mode. This is the case with pure KISS TNCs such as the NinoTNC or Mobilinkd. hamterm then sends no commands. |
 | **[[po_init_kenwood_tn]]** | These radios, see [Kenwood](./kenwood). |
 | **[[po_init_kenwood]]** | These radios, see [Kenwood](./kenwood). |
+| **[[po_init_the_firmware]]** | TNC2 with this firmware, see [below](#tf). |
 | **[[po_init_custom]]** | Any other TNC with a command mode. |
+
+### TNC2 with TheFirmware {#tf}
+
+Older TNC2 units often run **TheFirmware** by NORD><LINK. The profile **[[po_init_the_firmware]]** switches them to KISS mode with the command `ESC @K` when the port opens. hamterm then handles AX.25 itself, you do not need host mode.
+
+1. Set **[[po_baud]]** to the value of the DIP switches on the TNC, often 9600. The TNC must use 8 data bits without parity.
+2. Under **[[po_init]]** choose **[[po_init_the_firmware]]**.
+3. If you also use the TNC with other programs, switch on **[[po_exit_kiss]]**.
+
+If the port turns green but nothing arrives, the TNC has probably not switched over. Turn it off and on again, then do the same with the port in hamterm. You can see its reply to the command in the **[[nav_monitor]]** with **[[mon_debug]]**. Some versions do not contain KISS, in which case only a different EPROM helps.
+
+::: info
+[[po_init_tf_hint]]
+:::
 
 ### Custom commands
 

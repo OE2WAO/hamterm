@@ -95,6 +95,22 @@ Bulletins are announcements to everyone. Nobody acknowledges them, the sender re
 | Group | `BLN1EQ` … | all other groups, for example earthquakes |
 | **[[aprs_bln_old]]** | | not repeated for a day, announcements for a week |
 
+### How the addresses are built {#bulletin-address}
+
+A bulletin is not sent to a callsign but to an address that starts with `BLN`. hamterm shows only the part that tells them apart: the identifier at the left of the line, and the group in the head of the card or as the section title.
+
+| Address | Structure | Shown in hamterm |
+|---|---|---|
+| `BLN1` | `BLN` + digit | **[[aprs_bln_general]]**, identifier `1` |
+| `BLNA` | `BLN` + letter | **[[aprs_bln_announce]]**, identifier `A` |
+| `BLN0FRA` | `BLN` + digit + group | group `FRA`, identifier `0` |
+| `BLN1WX` | `BLN` + digit + group | **[[aprs_bln_warning]]**, group `WX`, identifier `1` |
+| `NWS-WARN` | US weather service, without `BLN` | **[[aprs_bln_warning]]**, group `NWS`, identifier `WARN` |
+
+The digit comes **before** the group name, which has at most five characters. Not everyone follows this: `BLN-2137` has no digit and appears as group `-2137`, and `BLNFRA0` would be group `FRA0`, not `FRA`. In weather warnings, `WX` is often followed by the area, which is then shown at the left: `BLN1WXHOL` appears as `HOL`.
+
+### How they are sorted
+
 - Each sender has one card, with its lines in the order of their identifiers.
 - If a sender transmits a new text for an identifier, it replaces the old one. You can open the earlier ones below it.
 - New items are bold and counted at the symbol. If a warning is among them, the number turns red. **[[aprs_bln_read]]** resets it.

@@ -539,6 +539,8 @@
   "po_init_none": "Device is already in KISS mode",
   "po_init_kenwood": "Kenwood TH-D72 / TM-D710",
   "po_init_kenwood_tn": "Kenwood TH-D74 / TH-D75",
+  "po_init_the_firmware": "TNC2 with TheFirmware",
+  "po_init_tf_hint": "On opening, TheFirmware is switched to KISS mode with ESC @K. If the TNC restarts, switch the port off and on again. This profile has not yet been tested with real hardware.",
   "po_init_custom": "Custom commands",
   "po_init_lines": "Commands (one per line)",
   "po_init_lines_hint": "Each line is sent to the TNC with CR when the port opens; KISS operation starts afterwards.",

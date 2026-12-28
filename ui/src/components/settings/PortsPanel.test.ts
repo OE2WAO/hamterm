@@ -773,6 +773,26 @@ describe("PortsPanel", () => {
     unmount(c);
   });
 
+  it("KISS seriell mit TheFirmware: keine Befehlszeilen, KISS beim Schließen verlassen wählbar", async () => {
+    loadSettings(basis());
+    const c = mount(PortsPanel, { target: ziel });
+    art(ziel, "kiss_serial");
+    await warten();
+    tippen(ziel, "p-name", "TNC2");
+    tippen(ziel, "p-device", "COM7");
+    waehlen(ziel, "p-init", "the_firmware");
+    await warten();
+    expect(ziel.querySelector("#p-init-lines")).toBeNull();
+    expect(ziel.querySelector("#p-init-tf")?.textContent).toContain("TheFirmware");
+    (ziel.querySelector("#p-exit-kiss") as HTMLInputElement).click();
+    await warten();
+    absenden(ziel);
+    await warten();
+    const p = vi.mocked(saveSettings).mock.lastCall![0].ports.find((x) => x.name === "TNC2")!;
+    expect(p.kind).toMatchObject({ type: "kiss_serial", device: "COM7", init: "the_firmware", init_lines: [], exit_kiss: true });
+    unmount(c);
+  });
+
   it("Bearbeiten eines seriellen Ports füllt das Formular; Funk-Datenrate trennt offene Verbindungen", async () => {
     const s = basis();
     const port: PortSettings = {
