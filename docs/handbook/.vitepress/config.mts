@@ -76,6 +76,7 @@ function sidebar(lang: Lang) {
         page("Installation", "start/installation"),
         page(de ? "Rufzeichen einrichten" : "Set up your callsign", "start/callsign"),
         page(de ? "Erste Verbindung" : "First connection", "start/first-connection"),
+        page(de ? "Für den Notfall" : "For emergencies", "start/emergency"),
       ],
     },
     {

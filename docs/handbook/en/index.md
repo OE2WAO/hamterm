@@ -19,6 +19,9 @@ features:
   - title: Which port do I need?
     details: HAMNET, TNC, Kenwood or sound card. The overview helps you choose.
     link: /en/ports/
+  - title: For emergencies
+    details: hamterm is also specifically designed for emergency communication. How to prepare and practise.
+    link: /en/start/emergency
   - title: Something not working?
     details: Troubleshooting by symptom, and every error message with its remedy.
     link: /en/ports/troubleshooting

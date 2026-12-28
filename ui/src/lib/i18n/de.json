@@ -460,6 +460,7 @@
   "la_coord_dms": "Grad/Minuten/Sekunden",
   "la_coord_loc": "Locator",
   "ab_tag": "Kommunikationsterminal für den Amateurfunk",
+  "ab_focus": "hamterm ist speziell auch für die Notfallkommunikation entwickelt: Es soll Informationen dann verlässlich übertragen, wenn andere Wege ausfallen, und sich im Alltag so bedienen lassen, dass im Ernstfall jeder Handgriff sitzt.",
   "ab_version": "Version",
   "ab_dev": "Entwickelt von",
   "ab_dev_val": "OE2WAO Mike",

@@ -23,7 +23,7 @@
     "targets": ["nsis", "deb", "rpm"],
     "publisher": "OE2WAO Mike",
     "shortDescription": "Communication terminal for amateur radio",
-    "longDescription": "A platform for reliable digital communication in amateur radio: messages, chats, structured data and files, also over narrow-band radio links, with direct access to services such as mailboxes. Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP, serial) and sound card, APRS with map. Information before speed, in everyday use as well as in emergencies.",
+    "longDescription": "A platform for reliable digital communication in amateur radio: messages, chats, structured data and files, also over narrow-band radio links, with direct access to services such as mailboxes. Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP, serial) and sound card, APRS with map. Information before speed. Also specifically designed for emergency communication.",
     "copyright": "© 2026 OE2WAO Mike · GPL-3.0",
     "homepage": "https://github.com/OE2WAO/hamterm",
     "license": "GPL-3.0-only",

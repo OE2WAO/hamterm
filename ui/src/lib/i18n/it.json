@@ -460,6 +460,7 @@
   "la_coord_dms": "Gradi/minuti/secondi",
   "la_coord_loc": "Locator",
   "ab_tag": "Terminale di comunicazione per radioamatori",
+  "ab_focus": "hamterm è pensato in modo specifico anche per le comunicazioni di emergenza: deve trasmettere le informazioni in modo affidabile quando gli altri mezzi non funzionano, ed essere così familiare nell'uso quotidiano che in emergenza ogni gesto venga naturale.",
   "ab_version": "Versione",
   "ab_dev": "Sviluppato da",
   "ab_dev_val": "OE2WAO Mike",

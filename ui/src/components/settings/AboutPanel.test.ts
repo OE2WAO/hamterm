@@ -19,6 +19,16 @@ describe("AboutPanel", () => {
     unmount(c);
   });
 
+  it("nennt den Schwerpunkt Notfallkommunikation, der Hinweis auf den Notruf bleibt", async () => {
+    setLang("de");
+    const ziel = document.createElement("div");
+    const c = mount(AboutPanel, { target: ziel });
+    await tick();
+    expect(ziel.querySelector(".about-focus")?.textContent).toContain("Notfallkommunikation");
+    expect(ziel.textContent).toContain("kein Ersatz für Notruf");
+    unmount(c);
+  });
+
   it("verlinkt Quelltext und Fehlermeldungen auf GitHub", async () => {
     setLang("de");
     const ziel = document.createElement("div");

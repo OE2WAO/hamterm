@@ -4,11 +4,13 @@
 
 **English** · [Deutsch](#deutsch)
 
-hamterm is a platform for reliable digital communication in amateur radio: messages, chats, structured data and files, also over narrow-band radio links, with direct access to services such as mailboxes. Its focus is the reliability of the exchange of information – information before speed, in everyday use as well as in emergencies.
+hamterm is a platform for reliable digital communication in amateur radio: messages, chats, structured data and files, also over narrow-band radio links, with direct access to services such as mailboxes. Its focus is the reliability of the exchange of information: information before speed.
+
+**hamterm is also specifically designed for emergency communication: it is meant to carry information reliably when other means fail, and to be so familiar from everyday use that every step comes naturally in an emergency.**
 
 **Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed); in addition, connections over an external ARDOP or VARA modem (ardopcf, VARA HF/FM). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
 
-> **Status:** under development, but usable. Current release: **0.9.8**. The user interface is available in English, German, Italian, Spanish and French.
+> **Status:** under development, but usable. Current release: **0.9.9**. The user interface is available in English, German, Italian, Spanish and French.
 
 ## Download
 
@@ -26,6 +28,18 @@ No runtime has to be installed separately.
 **Windows:** the installer is not code-signed yet. Windows SmartScreen may show "Windows protected your PC" – choose "More info" → "Run anyway". hamterm installs for the current user, administrator rights are not needed.
 
 **Linux:** install with `sudo apt install ./hamterm_<version>_amd64.deb` (pulls in the required libraries). hamterm appears in the menu under "Hamradio".
+
+## For emergencies
+
+What helps when other means fail, and is available today:
+
+- **Works without the internet:** directly over radio or over HAMNET; mail, contacts, log and map tiles already loaded are stored locally
+- **APRS emergency alert:** opens the map at the station, with a message and a sound until you acknowledge it; every emergency is recorded in the log
+- **Practice:** `!TESTALARM!` triggers the same alert as a test alarm
+- **Interrupted links:** file transfers continue where they stopped (DIDADIT, YAPP and between hamterm stations)
+- **Sensitive data:** signed messages and, for emergencies and disasters, emergency encryption after a legal notice
+
+hamterm is no substitute for emergency calls or official alerting. How to prepare and practise is described in the [handbook](https://oe2wao.github.io/hamterm/en/start/emergency).
 
 ## Features
 
@@ -97,11 +111,13 @@ Developed by OE2WAO Mike. 73!
 
 [English](#hamterm--communication-terminal-for-amateur-radio) · **Deutsch**
 
-hamterm ist eine Plattform für verlässliche digitale Kommunikation im Amateurfunk: Nachrichten, Chats, strukturierte Daten und Dateien, auch über schmalbandige Funkwege, mit direkter Anbindung an Dienste wie Mailboxen. Im Mittelpunkt steht die Verlässlichkeit des Informationsaustauschs: Information vor Geschwindigkeit, im Alltag wie im Not- und Krisenfall.
+hamterm ist eine Plattform für verlässliche digitale Kommunikation im Amateurfunk: Nachrichten, Chats, strukturierte Daten und Dateien, auch über schmalbandige Funkwege, mit direkter Anbindung an Dienste wie Mailboxen. Im Mittelpunkt steht die Verlässlichkeit des Informationsaustauschs: Information vor Geschwindigkeit.
+
+**hamterm ist speziell auch für die Notfallkommunikation entwickelt: Es soll Informationen dann verlässlich übertragen, wenn andere Wege ausfallen, und sich im Alltag so bedienen lassen, dass im Ernstfall jeder Handgriff sitzt.**
 
 **Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC); außerdem Verbindungen über ein externes ARDOP- oder VARA-Modem (ardopcf, VARA HF/FM). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
 
-> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.9.8**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
+> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.9.9**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
 
 ## Download
 
@@ -119,6 +135,18 @@ Eine Laufzeit muss nicht nachinstalliert werden.
 **Windows:** Der Installer ist noch nicht signiert. Windows SmartScreen meldet unter Umständen „Der Computer wurde durch Windows geschützt“ – dann „Weitere Informationen“ → „Trotzdem ausführen“. hamterm wird für den angemeldeten Benutzer installiert, Administratorrechte sind nicht nötig.
 
 **Linux:** Installieren mit `sudo apt install ./hamterm_<version>_amd64.deb` (holt die nötigen Bibliotheken mit). hamterm steht danach im Menü unter „Hamradio“.
+
+## Für den Notfall
+
+Was hilft, wenn andere Wege ausfallen, und heute schon vorhanden ist:
+
+- **Betrieb ohne Internet:** direkt über Funk oder über HAMNET; Mails, Kontakte, Logbuch und schon geladene Kartenkacheln liegen lokal
+- **APRS-Notfallwarnung:** öffnet die Karte bei der Station, mit Meldung und Ton bis zum Quittieren; jeder Notfall steht im Logbuch
+- **Üben:** `!TESTALARM!` löst dieselbe Warnung als Probealarm aus
+- **Abgerissene Verbindungen:** Dateien gehen dort weiter, wo sie stehen geblieben sind (DIDADIT, YAPP und zwischen hamterm-Stationen)
+- **Sensible Daten:** signierte Nachrichten und für den Not- und Katastrophenfall die Notfall-Verschlüsselung nach Rechtshinweis
+
+hamterm ist kein Ersatz für Notruf oder behördliche Alarmierung. Wie du dich vorbereitest und übst, steht im [Handbuch](https://oe2wao.github.io/hamterm/de/start/emergency).
 
 ## Funktionen
 

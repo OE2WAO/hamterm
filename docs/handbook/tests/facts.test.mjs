@@ -32,3 +32,12 @@ for (const lang of ["de", "en"])
     assert.match(s, /\[\[ab_gpl_show\]\]/);
     assert.match(s, /Notruf|emergency call/);
   });
+
+for (const lang of ["de", "en"])
+  test(`${lang}: Seite „Für den Notfall“ verweist auf den Notruf und nennt nur Verfahren, die fortsetzen`, () => {
+    const s = read(lang, "start/emergency.md");
+    assert.match(s, /::: danger (Kein Ersatz für den Notruf|No substitute for an emergency call)/);
+    assert.match(s, /112/);
+    assert.match(s, /!TESTALARM!/);
+    assert.doesNotMatch(s, /AutoBIN/);
+  });

@@ -24,6 +24,7 @@
   <div>
     <div class="about-name">{$t("app_name")}</div>
     <div class="about-tag">{$t("ab_tag")}</div>
+    <p class="about-focus">{$t("ab_focus")}</p>
   </div>
 </div>
 

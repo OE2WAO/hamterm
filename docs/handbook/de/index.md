@@ -19,6 +19,9 @@ features:
   - title: Welcher Port passt?
     details: HAMNET, TNC, Kenwood oder Soundkarte. Die Übersicht hilft bei der Auswahl.
     link: /de/ports/
+  - title: Für den Notfall
+    details: hamterm ist speziell auch für die Notfallkommunikation entwickelt. So bereitest du dich vor und übst.
+    link: /de/start/emergency
   - title: Es klappt nicht?
     details: Fehlersuche nach Anzeichen und alle Fehlermeldungen mit Abhilfe.
     link: /de/ports/troubleshooting
