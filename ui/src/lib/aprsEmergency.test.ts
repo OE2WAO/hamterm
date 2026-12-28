@@ -51,6 +51,32 @@ describe("APRS-Notfälle", () => {
     expect(get(emergencies)[0]).toMatchObject({ ackedMs: 5000, open: false });
   });
 
+  it("ein Probealarm ersetzt keinen laufenden Notfall, nach dem Ende schon", () => {
+    applyEmergency(alarm("OE0BBB-9"));
+    const probe = alarm("OE0BBB-9", { kind: "Test", sign: "Message", text: "!TESTALARM!" });
+    expect(applyEmergency(probe)).toBe(false);
+    expect(get(emergencies)).toHaveLength(1);
+    expect(get(emergencies)[0].alert).toMatchObject({ kind: "Emergency", text: "Hilfe" });
+    endEmergency("OE0BBB-9");
+    expect(applyEmergency(probe)).toBe(true);
+    expect(get(emergencies)[0].alert.kind).toBe("Test");
+  });
+
+  it("aus einer quittierten Probe wird mit der nächsten Notfallbake ein neuer Alarm", () => {
+    applyEmergency(alarm("OE0BBB-9", { kind: "Test" }));
+    ackEmergency("OE0BBB-9");
+    expect(applyEmergency(alarm("OE0BBB-9", { first: false }))).toBe(true);
+    expect(get(emergencySound)).toBe(true);
+    expect(get(emergencies)[0]).toMatchObject({ ackedMs: null, open: true });
+  });
+
+  it("eine Bake ohne Kennzeichen beendet keinen Notruf aus einer Nachricht", () => {
+    applyEmergency(alarm("OE0BBB-9", { sign: "Message" }));
+    endEmergency("OE0BBB-9");
+    expect(get(emergencies)[0].ended).toBe(false);
+    expect(get(emergencySound)).toBe(true);
+  });
+
   it("weitere Baken führen nach und öffnen nach dem Quittieren nichts", () => {
     applyEmergency(alarm("OE0BBB-9"));
     ackEmergency("OE0BBB-9");

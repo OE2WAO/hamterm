@@ -10,6 +10,10 @@
 //! Über Funk zählt jede Meldung, über NET nur im eingestellten Umkreis.
 //! Eine Kennung in einer persönlichen Nachricht an uns gilt immer, und jede
 //! neue Nachricht meldet sich neu.
+//!
+//! Im Zweifel bleibt der Notfall stehen: Ein über Funk gehörter endet nur
+//! über Funk (NET kann verspätet oder gefälscht sein), ein Objekt nur durch
+//! die Station, die es gemeldet hat, und eine Probe ersetzt keinen Notfall.
 //! Der Wiederaufbau aus der Ablage beim Start löst nichts aus.
 
 use std::collections::HashMap;
@@ -65,6 +69,10 @@ struct Active {
     /// Zuletzt gemeldeter Text je Weg (siehe `text_key`).
     position_text: String,
     status_text: String,
+    /// Mindestens einmal über Funk gehört.
+    radio: bool,
+    /// Station, die den Notfall zuerst gemeldet hat (bei Objekten der Absender).
+    from: String,
     /// Letztes Kennzeichen (Engine-Zeit).
     last: u64,
 }
@@ -130,7 +138,7 @@ impl Engine {
             .active
             .retain(|_, a| now.saturating_sub(a.last) < FORGET_MS);
         let Some(em) = pkt.emergency else {
-            self.aprs_emergency_clear(&key, in_status);
+            self.aprs_emergency_clear(port, &pkt.src, &key, in_status);
             return;
         };
         let known = self.aprs.table.get(&key);
@@ -143,6 +151,14 @@ impl Engine {
         }
         let a = self.aprs.emergency.active.entry(key.clone()).or_default();
         let before = a.level();
+        if Some(em.kind) < before {
+            // Probe bei laufendem Notfall: Er bleibt, bis die Station ihn beendet.
+            return;
+        }
+        if before.is_none() {
+            a.from.clone_from(&pkt.src);
+        }
+        a.radio |= port != NET_PORT;
         let (slot, last_text) = if in_status {
             (&mut a.status, &mut a.status_text)
         } else {
@@ -157,10 +173,6 @@ impl Engine {
         }
         a.last = now;
         let raised = a.level() > before;
-        // Probe im Status bei laufendem Notfall in der Position: nichts Neues.
-        if !raised && Some(em.kind) < a.level() {
-            return;
-        }
         let first = raised || changed;
         let port_name = self.aprs_port_name(port);
         let alert = AprsEmergency {
@@ -220,10 +232,13 @@ impl Engine {
 
     /// Paket ohne Kennzeichen: beendet den Notfall, den die Station auf
     /// demselben Weg gemeldet hat.
-    fn aprs_emergency_clear(&mut self, key: &str, in_status: bool) {
+    fn aprs_emergency_clear(&mut self, port: u32, from: &str, key: &str, in_status: bool) {
         let Some(a) = self.aprs.emergency.active.get_mut(key) else {
             return;
         };
+        if a.from != from || (a.radio && port == NET_PORT) {
+            return;
+        }
         if in_status {
             a.status = None;
         } else {
@@ -339,6 +354,60 @@ mod tests {
         hear(&mut t, "OE0BBB-9", EMG).await;
         hear(&mut t, "OE0BBB-9", ">!TESTALARM! alter Status").await;
         assert_eq!(short(&mut t.ev), "Tt!");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_alarm_never_replaces_a_running_emergency() {
+        let mut t = tx_engine();
+        hear(&mut t, "OE0BBB-9", EMG).await;
+        hear(&mut t, "OE0BBB-9", TEST).await;
+        assert_eq!(short(&mut t.ev), "!", "Probe auf demselben Weg");
+        hear(&mut t, "OE0BBB-9", EMG).await;
+        assert_eq!(short(&mut t.ev), ".", "läuft unverändert weiter");
+        hear(&mut t, "OE0BBB-9", OK).await;
+        hear(&mut t, "OE0BBB-9", TEST).await;
+        assert_eq!(short(&mut t.ev), "xT", "nach dem Ende zählt die Probe");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn net_cannot_end_an_emergency_heard_on_radio() {
+        let mut t = tx_engine();
+        t.e.settings.aprs.net_enabled = true;
+        t.e.settings.aprs.net_radius_km = 50;
+        let _net = fake_net(&mut t.e);
+        t.e.aprs_start();
+        net_up(&mut t.e, true);
+        let line = |src: &str, info: &str| {
+            NetEvent::Line(format!("{src}>APRS,TCPIP*:{info}").into_bytes())
+        };
+        hear(&mut t, "OE0BBB-9", EMG).await;
+        feed(&mut t.e, line("OE0BBB-9", OK));
+        assert_eq!(short(&mut t.ev), "!");
+        hear(&mut t, "OE0BBB-9", OK).await;
+        assert_eq!(short(&mut t.ev), "x", "Funk beendet");
+        // Zuerst über NET, dann auch über Funk gehört: zählt als Funk.
+        feed(&mut t.e, line("OE0CCC-9", EMG));
+        hear(&mut t, "OE0CCC-9", EMG).await;
+        feed(&mut t.e, line("OE0CCC-9", OK));
+        assert_eq!(short(&mut t.ev), "!.");
+        // Nur über NET gemeldet: NET beendet.
+        feed(&mut t.e, line("OE0DDD-9", EMG));
+        feed(&mut t.e, line("OE0DDD-9", OK));
+        assert_eq!(short(&mut t.ev), "!x");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_the_reporting_station_ends_an_object() {
+        let mut t = tx_engine();
+        let gone = ";UNFALL A1_092345z4748.10N\\01302.69E!Pkw";
+        let live = ";UNFALL A1*092345z4748.10N\\01302.69E!Pkw";
+        hear(&mut t, "OE0AAA", live).await;
+        // Wiederholt eine andere Station das Objekt, gehört es ihr damit nicht.
+        hear(&mut t, "OE0CCC", live).await;
+        hear(&mut t, "OE0CCC", gone).await;
+        assert_eq!(short(&mut t.ev), "!.");
+        hear(&mut t, "OE0AAA", gone).await;
+        assert_eq!(short(&mut t.ev), "x");
     }
 
     #[tokio::test(start_paused = true)]

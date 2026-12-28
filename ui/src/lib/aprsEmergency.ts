@@ -36,7 +36,12 @@ function show(index: number): void {
 export function applyEmergency(alert: AprsEmergency): boolean {
   const list = get(emergencies);
   const at = list.findIndex((i) => i.alert.key === alert.key);
-  if (!alert.first) {
+  const old = at >= 0 ? list[at] : null;
+  // Eine Probe ersetzt keinen laufenden Notfall derselben Station.
+  if (old && !old.ended && old.alert.kind === "Emergency" && alert.kind === "Test") return false;
+  // Aus einer angezeigten Probe wird ein Notfall: immer neu melden.
+  const raised = old?.alert.kind === "Test" && alert.kind === "Emergency";
+  if (!alert.first && !raised) {
     // Weitere Aussendung: nur nachführen; war sie nicht gezeigt (geschlossen), bleibt es dabei.
     if (at >= 0) emergencies.set(list.map((i, n) => (n === at ? { ...i, alert, ended: false } : i)));
     return false;
@@ -52,7 +57,8 @@ export function applyEmergency(alert: AprsEmergency): boolean {
 /** Notfall aufgehoben: Quittierte verschwinden, andere bleiben mit Hinweis stehen. */
 export function endEmergency(key: string): void {
   const i = get(emergencies).find((x) => x.alert.key === key);
-  if (!i) return;
+  // Ein Notruf in einer Nachricht endet nicht mit einer gewöhnlichen Bake.
+  if (!i || i.alert.sign === "Message") return;
   if (i.ackedMs !== null) closeEmergency(key);
   else emergencies.update((l) => l.map((x) => (x.alert.key === key ? { ...x, ended: true } : x)));
 }
