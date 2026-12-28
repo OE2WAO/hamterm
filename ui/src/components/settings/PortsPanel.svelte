@@ -22,6 +22,7 @@
   import {
     audioDevices,
     cm108Devices,
+    deviceFingerprint,
     retryPort,
     serialPorts,
     type AudioChannel,
@@ -1102,6 +1103,46 @@
     });
   });
 
+  /** Takt, in dem das offene Formular auf an- und abgesteckte Geräte achtet. */
+  const GERAETE_TAKT_MS = 2000;
+  let kennung: string | null = null;
+  let nachlesen = false;
+  let prueft = false;
+
+  /** Schon gezeigte Gerätelisten erneuern. */
+  function geraeteErneuern(): void {
+    if (geraete !== null && !liestEin) void einlesen();
+    if (ton !== null && !liestTonEin) void tonEinlesen();
+    if (hid !== null && !liestHidEin) void hidEinlesen();
+  }
+
+  async function geraetePruefen(): Promise<void> {
+    if (prueft || document.hidden) return;
+    prueft = true;
+    try {
+      const neu = await deviceFingerprint();
+      const anders = kennung !== null && neu !== kennung;
+      kennung = neu;
+      // Nach einer Änderung einen Takt später noch einmal: Treiber und Zugriffsrechte
+      // (Linux: udev) sind oft erst kurz nach dem Anstecken so weit.
+      if (anders || nachlesen) geraeteErneuern();
+      nachlesen = anders;
+    } catch {
+      // Ohne Kennung bleibt „Neu einlesen“.
+    } finally {
+      prueft = false;
+    }
+  }
+
+  // Nur solange eine Anschlussart mit Geräteliste offen ist; beim Zurückwechseln sofort prüfen.
+  let mitGeraeten = $derived(f.kind === "kiss_serial" || f.kind === "soundcard" || f.kind === "external_modem");
+  $effect(() => {
+    if (!mitGeraeten) return;
+    untrack(() => void geraetePruefen());
+    const h = setInterval(() => void geraetePruefen(), GERAETE_TAKT_MS);
+    return () => clearInterval(h);
+  });
+
   /** Einträge einer Geräteliste; der gespeicherte Wert bleibt wählbar, auch wenn das Gerät fehlt. */
   function mitAktuellem(liste: string[] | undefined, aktuell: string): { name: string; fehlt: boolean }[] {
     const l = (liste ?? []).map((name) => ({ name, fehlt: false }));
@@ -1689,13 +1730,16 @@
         >
       {/if}
     {:else}
-      <label class="field"
-        ><span>{$t("po_sc_input")}</span><select id="p-sc-input" bind:value={f.scInput}
-          ><option value="">{ton && ton.inputs.length === 0 ? $t("po_sc_none_found") : $t("po_sc_choose")}</option
-          >{#each eingaenge as g (g.name)}<option value={g.name}>{g.fehlt ? fill($t("po_sc_missing"), { name: g.name }) : g.name}</option
-            >{/each}</select
-        ></label
-      >
+      <div class="field">
+        <span><label for="p-sc-input">{$t("po_sc_input")}</label></span>
+        <div style="display:flex;gap:6px">
+          <select id="p-sc-input" style="flex:1;min-width:0" bind:value={f.scInput}
+            ><option value="">{ton && ton.inputs.length === 0 ? $t("po_sc_none_found") : $t("po_sc_choose")}</option
+            >{#each eingaenge as g (g.name)}<option value={g.name}>{g.fehlt ? fill($t("po_sc_missing"), { name: g.name }) : g.name}</option
+              >{/each}</select
+          ><button type="button" class="btn sm" id="p-rescan-audio" disabled={liestTonEin} onclick={() => void tonEinlesen()}>{$t("po_rescan")}</button>
+        </div>
+      </div>
       <label class="field"
         ><span>{$t("po_sc_output")}</span><select id="p-sc-output" bind:value={f.scOutput}
           ><option value="">{ton && ton.outputs.length === 0 ? $t("po_sc_none_found") : $t("po_sc_choose")}</option

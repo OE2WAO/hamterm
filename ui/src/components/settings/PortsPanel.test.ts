@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, tick, unmount } from "svelte";
 import { get } from "svelte/store";
 
@@ -7,13 +7,14 @@ vi.mock("../../lib/api", () => ({
   retryPort: vi.fn(() => Promise.resolve()),
   serialPorts: vi.fn(() => Promise.resolve([{ name: "COM5", description: "TH-D75" }])),
   cm108Devices: vi.fn(() => Promise.resolve([{ id: "hid-a", name: "USB PnP Sound Device" }])),
+  deviceFingerprint: vi.fn(() => Promise.resolve("a")),
   audioDevices: vi.fn(() =>
     Promise.resolve({ inputs: ["USB Audio In", "Mikrofon"], outputs: ["USB Audio Out", "Lautsprecher"] }),
   ),
 }));
 
 import PortsPanel from "./PortsPanel.svelte";
-import { retryPort, saveSettings, serialPorts, type PortSettings, type Settings } from "../../lib/api";
+import { audioDevices, cm108Devices, deviceFingerprint, retryPort, saveSettings, serialPorts, type PortSettings, type Settings } from "../../lib/api";
 import { setLang } from "../../lib/i18n";
 import { applyEvent, loadSettings, notice, resetTerminal, settings } from "../../lib/stores";
 
@@ -580,6 +581,88 @@ describe("PortsPanel", () => {
     expect(p.enabled).toBe(true);
     expect(ziel.querySelector(".portcard[data-kind='kiss_serial'] [data-kind-tag]")?.textContent).toBe("KISS seriell");
     unmount(c);
+  });
+
+  describe("Geräte während des Bearbeitens anstecken", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      for (const f of [audioDevices, serialPorts, cm108Devices, deviceFingerprint]) vi.mocked(f).mockClear();
+      vi.mocked(deviceFingerprint).mockResolvedValue("a");
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.mocked(deviceFingerprint).mockResolvedValue("a");
+    });
+    const takt = async () => {
+      vi.advanceTimersByTime(2000);
+      await warten();
+    };
+    const eingaenge = () => [...(ziel.querySelector("#p-sc-input") as HTMLSelectElement).options].map((o) => o.value);
+    const neueKarte = () => {
+      vi.mocked(deviceFingerprint).mockResolvedValue("b");
+      vi.mocked(audioDevices).mockResolvedValueOnce({ inputs: ["Mikrofon", "Neue Karte", "USB Audio In"], outputs: ["Lautsprecher"] });
+    };
+
+    it("Soundkarte erscheint von selbst, die Auswahl bleibt; ohne Änderung wird nichts neu gelesen", async () => {
+      const c = mount(PortsPanel, { target: ziel });
+      art(ziel, "soundcard");
+      await warten();
+      waehlen(ziel, "p-sc-input", "USB Audio In");
+      await takt();
+      await takt();
+      expect(audioDevices).toHaveBeenCalledTimes(1);
+      neueKarte();
+      await takt();
+      expect(eingaenge()).toContain("Neue Karte");
+      expect(wert(ziel, "p-sc-input")).toBe("USB Audio In");
+      // Einen Takt später noch einmal (Rechte bzw. Treiber kommen oft verzögert), dann Ruhe.
+      await takt();
+      expect(audioDevices).toHaveBeenCalledTimes(3);
+      await takt();
+      expect(audioDevices).toHaveBeenCalledTimes(3);
+      unmount(c);
+    });
+
+    it("inzwischen andere Anschlussart gewählt: beim Zurückwechseln ist die Liste aktuell", async () => {
+      const c = mount(PortsPanel, { target: ziel });
+      art(ziel, "soundcard");
+      await warten();
+      art(ziel, "axudp");
+      await warten();
+      vi.mocked(deviceFingerprint).mockClear();
+      await takt();
+      expect(deviceFingerprint).not.toHaveBeenCalled();
+      neueKarte();
+      art(ziel, "soundcard");
+      await warten();
+      expect(eingaenge()).toContain("Neue Karte");
+      unmount(c);
+    });
+
+    it("KISS seriell: neue Schnittstelle erscheint von selbst; geschlossen wird nicht mehr geprüft", async () => {
+      const c = mount(PortsPanel, { target: ziel });
+      art(ziel, "kiss_serial");
+      await warten();
+      vi.mocked(deviceFingerprint).mockResolvedValue("b");
+      vi.mocked(serialPorts).mockResolvedValueOnce([{ name: "COM9", description: null }]);
+      await takt();
+      expect([...(ziel.querySelector("#p-device-list") as HTMLSelectElement).options].map((o) => o.value)).toContain("COM9");
+      expect(audioDevices).not.toHaveBeenCalled();
+      unmount(c);
+      vi.mocked(deviceFingerprint).mockClear();
+      await takt();
+      expect(deviceFingerprint).not.toHaveBeenCalled();
+    });
+
+    it("„Neu einlesen“ steht auch beim Eingang, ohne PTT", async () => {
+      const c = mount(PortsPanel, { target: ziel });
+      art(ziel, "soundcard");
+      await warten();
+      (ziel.querySelector("#p-rescan-audio") as HTMLButtonElement).click();
+      await warten();
+      expect(audioDevices).toHaveBeenCalledTimes(2);
+      unmount(c);
+    });
   });
 
   it("KISS seriell: Neu einlesen, Eingabe von Hand, eigene Befehle mit Zeilen", async () => {

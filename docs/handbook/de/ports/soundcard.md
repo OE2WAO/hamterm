@@ -23,7 +23,7 @@ Eine dieser Möglichkeiten:
 ![Formular für die Soundkarte](/shots/de/form-soundcard.png)
 
 1. Wähle **[[po_kind]]**: **[[po_kind_soundcard]]** und gib einen Namen ein.
-2. Wähle bei **[[po_sc_input]]** das Tongerät, das vom Funkgerät **empfängt**. Bei Geräten mit USB heißt es oft „USB Audio CODEC“.
+2. Wähle bei **[[po_sc_input]]** das Tongerät, das vom Funkgerät **empfängt**. Bei Geräten mit USB heißt es oft „USB Audio CODEC“. Steckst du es erst jetzt an, erscheint es nach wenigen Sekunden von selbst; sonst hilft **[[po_rescan]]**.
 3. Wähle bei **[[po_sc_output]]** das Tongerät, das zum Funkgerät **sendet**, meist mit demselben Namen.
 4. Lass **[[po_md_mode]]** auf **[[po_md_mode_afsk]]** und **[[po_md_baud]]** auf 1200. Das ist auf UKW am weitesten verbreitet.
 5. Stelle **[[po_sc_ptt]]** vorerst auf **[[po_sc_ptt_none]]**. So kannst du den Empfang einstellen, ohne dass etwas gesendet wird.

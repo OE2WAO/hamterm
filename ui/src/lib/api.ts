@@ -1138,6 +1138,9 @@ export const cm108Devices = (): Promise<HidPttDevice[]> => invoke("cm108_devices
 /** Tongeräte für die Port-Art Soundkarte (Namen der Ein- und Ausgänge). */
 export const audioDevices = (): Promise<{ inputs: string[]; outputs: string[] }> => invoke("audio_devices");
 
+/** Kennung aller angeschlossenen Geräte; ändert sich beim An- und Abstecken (öffnet kein Tongerät). */
+export const deviceFingerprint = (): Promise<string> => invoke("device_fingerprint");
+
 /** Startet den PCAP-Mitschnitt und liefert den Dateipfad. */
 export const startCapture = (): Promise<string> => invoke("start_capture");
 

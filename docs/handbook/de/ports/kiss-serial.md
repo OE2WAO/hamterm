@@ -40,7 +40,7 @@ Für Kenwood-Geräte gibt es eine [eigene Anleitung](./kenwood).
 ![Formular für KISS seriell](/shots/de/form-kiss-serial.png)
 
 1. Wähle **[[po_kind]]**: **[[po_kind_kiss_serial]]** und gib einen Namen ein.
-2. Wähle unter **[[po_device_list]]** dein Gerät. Fehlt es, stecke es neu an und klicke auf **[[po_rescan]]**.
+2. Wähle unter **[[po_device_list]]** dein Gerät. Angesteckte Geräte erscheinen nach wenigen Sekunden von selbst. Fehlt deines, stecke es neu an oder klicke auf **[[po_rescan]]**.
 3. Stelle **[[po_baud]]** auf den Wert, der am TNC eingestellt ist.
 4. Wähle die **[[po_init]]**, siehe unten.
 5. Stelle **[[po_radio_baud]]** auf die Geschwindigkeit, mit der gefunkt wird.

@@ -1026,6 +1026,15 @@ pub async fn audio_devices() -> Result<hamterm_transport::AudioDevices, String> 
         .map_err(|e| e.to_string())
 }
 
+/// Kennung aller angeschlossenen Geräte (Ton, seriell, CM108); ändert sich beim
+/// An- und Abstecken.
+#[tauri::command]
+pub async fn device_fingerprint() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(hamterm_transport::device_fingerprint)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Startet einen ausgefallenen Port (belegt, Name nicht auflösbar) neu.
 #[tauri::command]
 pub async fn retry_port(state: State<'_, AppState>, port: u32) -> Result<(), String> {

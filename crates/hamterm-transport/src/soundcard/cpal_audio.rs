@@ -828,6 +828,32 @@ pub fn list_audio_devices() -> AudioDevices {
     }
 }
 
+/// Soundkarten im System, nur zum Vergleichen. Linux: Kartenliste des Kernels,
+/// denn das Aufzählen über ALSA öffnet jedes Gerät und könnte so im Takt der
+/// Prüfung einen Port stören, der gerade startet.
+#[cfg(target_os = "linux")]
+fn audio_fingerprint() -> String {
+    std::fs::read_to_string("/proc/asound/cards").unwrap_or_default()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn audio_fingerprint() -> String {
+    let d = list_audio_devices();
+    format!("{:?}{:?}", d.inputs, d.outputs)
+}
+
+/// Kennung der angeschlossenen Ton-, seriellen und CM108-Geräte: ändert sich,
+/// sobald eines dazukommt oder verschwindet. Billig genug für einen Takt von
+/// Sekunden und öffnet kein Tongerät.
+pub fn device_fingerprint() -> String {
+    format!(
+        "{}{:?}{:?}",
+        audio_fingerprint(),
+        crate::list_serial_ports(),
+        super::list_cm108_devices()
+    )
+}
+
 /// Startet einen Soundkanal mit echtem Tongerät und PTT: ein Handle je
 /// Modem, in der Reihenfolge von `cfg.modems`.
 pub async fn spawn_soundcard(cfg: SoundcardConfig) -> Vec<PortHandle> {
@@ -907,6 +933,11 @@ mod tests {
             e.to_string().starts_with("Eingang: Gerät ist belegt"),
             "{e}"
         );
+    }
+
+    #[test]
+    fn device_fingerprint_is_stable_without_changes() {
+        assert_eq!(device_fingerprint(), device_fingerprint());
     }
 
     #[test]

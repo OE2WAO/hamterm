@@ -192,6 +192,8 @@ describe("APRS und Kartenkacheln", () => {
     expect(invoke).toHaveBeenLastCalledWith("aprs_msg_action", { id: 4, action: "kick" });
     await api.aprsMarkRead("OE2WAO-9", "DL1ABC");
     expect(invoke).toHaveBeenLastCalledWith("aprs_mark_read", { ownCall: "OE2WAO-9", peer: "DL1ABC" });
+    await api.deviceFingerprint();
+    expect(invoke).toHaveBeenLastCalledWith("device_fingerprint");
     await api.aprsBulletinsRead(12);
     expect(invoke).toHaveBeenLastCalledWith("aprs_bulletins_read", { upToId: 12 });
     await api.aprsDeletePeer("OE2WAO-9", "DL1ABC");

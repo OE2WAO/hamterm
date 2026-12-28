@@ -313,6 +313,7 @@ fn main() {
             commands::trace_stop,
             commands::serial_ports,
             commands::audio_devices,
+            commands::device_fingerprint,
             commands::cm108_devices,
             commands::start_capture,
             commands::stop_capture,

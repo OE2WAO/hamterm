@@ -23,7 +23,7 @@ One of these options:
 ![Form for the sound card](/shots/en/form-soundcard.png)
 
 1. Choose **[[po_kind]]**: **[[po_kind_soundcard]]** and enter a name.
-2. Under **[[po_sc_input]]**, choose the audio device that **receives** from the radio. For radios with USB it is often called "USB Audio CODEC".
+2. Under **[[po_sc_input]]**, choose the audio device that **receives** from the radio. For radios with USB it is often called "USB Audio CODEC". If you plug it in only now, it appears by itself after a few seconds; otherwise use **[[po_rescan]]**.
 3. Under **[[po_sc_output]]**, choose the audio device that **sends** to the radio, usually with the same name.
 4. Leave **[[po_md_mode]]** at **[[po_md_mode_afsk]]** and **[[po_md_baud]]** at 1200. This is the most common setting on VHF/UHF.
 5. For now, set **[[po_sc_ptt]]** to **[[po_sc_ptt_none]]**. This lets you adjust reception without transmitting anything.

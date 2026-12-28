@@ -40,7 +40,7 @@ There is a [separate guide](./kenwood) for Kenwood radios.
 ![Form for serial KISS](/shots/en/form-kiss-serial.png)
 
 1. Choose **[[po_kind]]**: **[[po_kind_kiss_serial]]** and enter a name.
-2. Choose your device under **[[po_device_list]]**. If it is missing, replug it and click **[[po_rescan]]**.
+2. Choose your device under **[[po_device_list]]**. Devices you plug in appear by themselves after a few seconds. If yours is missing, replug it or click **[[po_rescan]]**.
 3. Set **[[po_baud]]** to the value configured on the TNC.
 4. Choose the **[[po_init]]**, see below.
 5. Set **[[po_radio_baud]]** to the speed used on the air.
