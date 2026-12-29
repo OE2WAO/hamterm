@@ -32,6 +32,8 @@ Active connections are at the top, followed by the most recent ones.
 
 A line with a red background and **[[log_end_Emergency]]** is not a connection but an [emergency](../aprs/map#emergency) received over APRS. A **[[log_end_TestAlarm]]** is orange. Text and position are shown below the callsign. A click shows the place on the map.
 
+**[[log_end_Bulletin]]** is the first transmission of [your own bulletin](../aprs/messages#bulletin-send), with address and text.
+
 ## Searching and filtering
 
 When you open the log, you see the last 30 days. At the top you change the period, the direction and your own callsign.

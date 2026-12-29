@@ -2,6 +2,7 @@
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
   import { aprsUnread } from "../lib/aprs";
+  import { heldBulletins } from "../lib/aprsOwnBulletins";
   import { mailOverviewStore, mailStates } from "../lib/mail";
   import { ownCallList } from "../lib/ownCalls";
   import { settings, terminalUnread, view, type View } from "../lib/stores";
@@ -41,7 +42,7 @@
       </button>
     {:else}
       {@const id = n.id}
-      {@const zaehler = id === "mail" ? mailUngelesen : id === "terminal" ? $terminalUnread : id === "aprs" ? $aprsUnread : 0}
+      {@const zaehler = id === "mail" ? mailUngelesen : id === "terminal" ? $terminalUnread : id === "aprs" ? $aprsUnread + $heldBulletins.length : 0}
       {@const art = id === "mail" ? "mail" : id === "aprs" ? "aprs" : "term"}
       <button
         type="button"

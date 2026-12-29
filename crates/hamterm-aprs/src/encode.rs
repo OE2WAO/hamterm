@@ -4,11 +4,11 @@
 
 use crate::types::{Position, Symbol};
 
-const MAX_MESSAGE_LEN: usize = 67;
+pub(crate) const MAX_MESSAGE_LEN: usize = 67;
 
 /// Nur druckbares ASCII: deutsche Umlaute und ß umgeschrieben (ü → ue),
 /// alles andere außerhalb von ASCII wird zu `?`.
-fn ascii(text: &str) -> String {
+pub(crate) fn ascii(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {

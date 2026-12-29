@@ -25,6 +25,7 @@ import { t } from "./i18n";
 import { SoftwareScan } from "./stationSoftware";
 import { applyTraceEvent } from "./trace";
 import { beacon } from "./beacon";
+import { ownBulletins } from "./aprsOwnBulletins";
 import { applyMessage, applyStations, aprsBeacon, aprsOwnCall, loadAprs, loadAprsMessages, removeConversation } from "./aprs";
 import { forgetReading, readingData } from "./readQueue";
 import { forgetHistory, moveHistory } from "./history";
@@ -1461,6 +1462,12 @@ export function applyEvent(e: EngineEvent): void {
     case "AprsEmergency":
       // Neuer Notfall steht im Logbuch.
       if (e.alert.first) logTick.update((n) => n + 1);
+      break;
+    case "AprsBulletins":
+      ownBulletins.set(e.list);
+      break;
+    case "AprsBulletinSent":
+      logTick.update((n) => n + 1);
       break;
     case "AprsPeerDeleted":
       removeConversation(e.own_call, e.peer);

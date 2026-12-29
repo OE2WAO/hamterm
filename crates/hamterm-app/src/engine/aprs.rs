@@ -29,6 +29,7 @@ use hamterm_ax25::{Address, Callsign, Control, Digi, Frame};
 use hamterm_transport::PortId;
 
 use super::aprs_beacon::AprsBeaconRun;
+use super::aprs_bulletin::AprsBulletinRun;
 use super::aprs_emergency::AprsEmergencyRun;
 use super::aprs_msg::AprsMsgState;
 use super::aprs_net::AprsNetRun;
@@ -73,6 +74,8 @@ pub(super) struct AprsState {
     pub(super) beacon: AprsBeaconRun,
     /// Nachrichten: Warteschlange und Gesprächszustand.
     pub(super) msgs: AprsMsgState,
+    /// Eigene Bulletins.
+    pub(super) bulletins: AprsBulletinRun,
     /// NET (APRS-IS): Client und Zustand.
     pub(super) net: AprsNetRun,
     /// Antworten auf Anfragen: Bremse und geplante Antworten.
@@ -593,6 +596,7 @@ impl Engine {
             self.aprs.purge_at,
             self.aprs_beacon_deadline(),
             self.aprs_msgs_deadline(),
+            self.aprs_bulletins_deadline(),
             self.aprs_net_deadline(),
             self.aprs_queries_deadline(),
         ]
@@ -604,6 +608,7 @@ impl Engine {
     pub(super) fn aprs_tick(&mut self, now: u64) {
         self.aprs_beacon_tick(now);
         self.aprs_msgs_tick(now);
+        self.aprs_bulletins_tick(now);
         self.aprs_net_tick(now);
         self.aprs_queries_tick(now);
         if self.aprs.flush_at.is_some_and(|d| d <= now) {
@@ -625,6 +630,7 @@ impl Engine {
         self.aprs_store_result(res);
         let removed = self.aprs.table.purge(before);
         self.aprs_changed(removed);
+        self.aprs_bulletins_purge();
     }
 
     /// Programmstart: bei eingeschaltetem APRS die Tabelle aus der Ablage
@@ -635,6 +641,7 @@ impl Engine {
             self.aprs_enable();
         }
         self.aprs_msgs_reload();
+        self.aprs_bulletins_reload();
         self.aprs_beacon_update();
         self.aprs_net_update(false);
     }
@@ -657,6 +664,7 @@ impl Engine {
             _ => {}
         }
         self.aprs_msgs_reload();
+        self.aprs_bulletins_reload();
         self.aprs_beacon_settings(old);
         self.aprs_net_update(false);
     }
@@ -736,6 +744,7 @@ pub(super) mod testkit {
     use super::super::state::Port;
     use super::*;
     use crate::aprs_is::{NetCmd, NetConfig, NetEvent, NetHandle};
+    use crate::engine::OwnBulletin;
     use crate::settings::{PortKind, PortSettings, Settings};
     use crate::store::aprs::{AprsFrameRow, AprsMsgRow, AprsRoute};
 
@@ -752,6 +761,8 @@ pub(super) mod testkit {
         pub fail_msgs: Arc<Mutex<bool>>,
         /// Umschalter: (eigenes Rufzeichen, Gegenstation, Weg).
         pub routes: Arc<Mutex<Vec<(String, String, AprsRoute)>>>,
+        /// Eigene Bulletins.
+        pub own: Arc<Mutex<Vec<OwnBulletin>>>,
     }
 
     impl AprsStore for Fake {
@@ -854,6 +865,27 @@ pub(super) mod testkit {
                 .lock()
                 .unwrap()
                 .retain(|r| !(r.0 == own_call && r.1 == peer));
+            Ok(())
+        }
+        fn own_bulletins(&self, own_call: &str) -> Result<Vec<OwnBulletin>, String> {
+            let v = self.own.lock().unwrap();
+            Ok(v.iter()
+                .filter(|b| b.own_call == own_call)
+                .cloned()
+                .collect())
+        }
+        fn own_bulletin_save(&self, b: &OwnBulletin) -> Result<i64, String> {
+            let mut v = self.own.lock().unwrap();
+            if let Some(x) = v.iter_mut().find(|x| x.id == b.id) {
+                *x = b.clone();
+                return Ok(b.id);
+            }
+            let id = v.iter().map(|x| x.id).max().unwrap_or(0) + 1;
+            v.push(OwnBulletin { id, ..b.clone() });
+            Ok(id)
+        }
+        fn own_bulletin_delete(&self, id: i64) -> Result<(), String> {
+            self.own.lock().unwrap().retain(|b| b.id != id);
             Ok(())
         }
         fn routes(&self, own_call: &str) -> Result<Vec<(String, AprsRoute)>, String> {

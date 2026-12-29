@@ -1,5 +1,6 @@
 //! APRS-Kern von hamterm: reine Datentypen und Verfahren, ohne I/O.
 
+pub mod bulletin;
 pub mod dupe;
 pub mod emergency;
 pub mod encode;

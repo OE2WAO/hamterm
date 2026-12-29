@@ -151,7 +151,14 @@
   /** Notfallmeldung über APRS: keine Verbindung, eigene Farbe. */
   const notfall = (e: LogEntry): boolean => e.end === "Emergency" || e.end === "TestAlarm";
 
+  /** Eigenes APRS-Bulletin: ebenfalls keine Verbindung. */
+  const ohneVerbindung = (e: LogEntry): boolean => notfall(e) || e.end === "Bulletin";
+
   function oeffnen(e: LogEntry): void {
+    if (e.end === "Bulletin") {
+      view.set("aprs");
+      return;
+    }
     if (notfall(e)) {
       if (!e.pos) return;
       mapView.center = e.pos;
@@ -220,11 +227,11 @@
                     ev.stopPropagation();
                     oeffnen(e);
                   }}>{kette(e)}</button
-                >{#if notfall(e)}<div class="emgnote">{#if e.note}<b>{e.note}</b>{/if}{#if e.pos}<span>{fmtCoord(e.pos, $units.coord)}</span>{/if}</div>{/if}</td
+                >{#if ohneVerbindung(e)}<div class="emgnote">{#if e.note}<b>{e.note}</b>{/if}{#if e.pos}<span>{fmtCoord(e.pos, $units.coord)}</span>{/if}</div>{/if}</td
               >
               <td>{e.incoming ? $t("dir_in") : $t("dir_out")}</td>
               <td>{e.port_name}</td>
-              <td class="m">{#if !notfall(e)}{formatBytes(e.rx_bytes)} / {formatBytes(e.tx_bytes)}{/if}</td>
+              <td class="m">{#if !ohneVerbindung(e)}{formatBytes(e.rx_bytes)} / {formatBytes(e.tx_bytes)}{/if}</td>
               <td
                 ><span class="endst {endKlasse(e.end)}"
                   >{e.end === null ? $t("log_running") : $t(`log_end_${e.end}`)}</span

@@ -75,6 +75,17 @@ describe("LogView", () => {
     vi.useRealTimers();
   });
 
+  it("eigenes Bulletin: Text statt Datenmenge, nicht als Notfall hinterlegt; Klick öffnet APRS", async () => {
+    vi.mocked(queryLog).mockResolvedValue([eintrag(1, { connected_ms: null, rx_bytes: 0, tx_bytes: 0, remote: "BLN0FRA", note: "BLN0FRA: Runde", end: "Bulletin" })]);
+    await oeffnen();
+    const zeile = ziel.querySelector<HTMLTableRowElement>("tbody tr")!;
+    expect(zeile.textContent).toContain("BLN0FRA: Runde");
+    expect(zeile.className).not.toContain("emg");
+    expect([zeile.cells[6]!.textContent, zeile.cells[7]!.textContent]).toEqual(["", "Bulletin gesendet"]);
+    zeile.click();
+    expect(get(view)).toBe("aprs");
+  });
+
   it("Notfallmeldung: hinterlegt, mit Text und Position; Klick zeigt sie auf der Karte", async () => {
     const extra = { connected_ms: null, rx_bytes: 0, tx_bytes: 0, incoming: true, note: "Fuss gebrochen", pos: { lat: 47.85, lon: 13.16 } };
     vi.mocked(queryLog).mockResolvedValue([

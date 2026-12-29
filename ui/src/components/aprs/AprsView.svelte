@@ -24,6 +24,7 @@
     type SortKey,
     type WayFilter,
   } from "../../lib/aprs";
+  import { heldBulletins } from "../../lib/aprsOwnBulletins";
   import { aprsBulletinsAll, bulletinSections, bulletinUnread } from "../../lib/aprsBulletins";
   import Icon from "../Icon.svelte";
   import { fill, t } from "../../lib/i18n";
@@ -81,7 +82,7 @@
   let tabs = $derived([
     { id: "stations", icon: "pin", n: 0, warn: false },
     { id: "messages", icon: "bubble", n: $aprsUnread, warn: false },
-    { id: "bulletins", icon: "megaphone", n: blnUnread.n, warn: blnUnread.warning },
+    { id: "bulletins", icon: "megaphone", n: blnUnread.n + $heldBulletins.length, warn: blnUnread.warning },
   ] as const);
 
   // NET-Zustand für Fußleiste und Gespräche.

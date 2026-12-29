@@ -7,6 +7,7 @@ use rusqlite::{params, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
 use super::{map_err, Store};
+use crate::engine::{BulletinSpec, BulletinState, OwnBulletin};
 
 pub(super) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS aprs_frames (
     id INTEGER PRIMARY KEY,
@@ -32,10 +33,28 @@ CREATE TABLE IF NOT EXISTS aprs_messages (
     bulletin INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS aprs_messages_peer ON aprs_messages (own_call, peer);
-CREATE TABLE IF NOT EXISTS aprs_peers (own_call TEXT NOT NULL, peer TEXT NOT NULL, route TEXT NOT NULL DEFAULT 'auto', PRIMARY KEY (own_call, peer));";
+CREATE TABLE IF NOT EXISTS aprs_peers (own_call TEXT NOT NULL, peer TEXT NOT NULL, route TEXT NOT NULL DEFAULT 'auto', PRIMARY KEY (own_call, peer));
+CREATE TABLE IF NOT EXISTS aprs_own_bulletins (
+    id INTEGER PRIMARY KEY,
+    own_call TEXT NOT NULL,
+    spec TEXT NOT NULL,
+    state TEXT NOT NULL,
+    created_ms INTEGER NOT NULL,
+    until_ms INTEGER NOT NULL,
+    next_ms INTEGER NOT NULL,
+    last_ms INTEGER,
+    sent_rf INTEGER NOT NULL DEFAULT 0,
+    sent_net INTEGER NOT NULL DEFAULT 0
+);";
 
-/// Tabellen, die eine Datenbank der Version 6 haben muss.
-pub(super) const TABLES: &[&str] = &["aprs_frames", "aprs_messages", "aprs_peers"];
+/// Tabellen, die eine Datenbank der Version 6 haben muss
+/// (`aprs_own_bulletins` seit 0.10.1, ohne Schema-Anhebung ergänzt).
+pub(super) const TABLES: &[&str] = &[
+    "aprs_frames",
+    "aprs_messages",
+    "aprs_peers",
+    "aprs_own_bulletins",
+];
 
 /// Weg der Nachrichten eines Gesprächs (Umschalter je Gespräch).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -401,6 +420,87 @@ impl Store {
         tx.commit().map_err(map_err)
     }
 
+    /// Eigene Bulletins des Rufzeichens. Unlesbare Zeilen (beschädigt oder aus
+    /// einer neueren Version) entfallen: gesendet wird nur Eindeutiges.
+    pub fn aprs_own_bulletins(&self, own_call: &str) -> Result<Vec<OwnBulletin>, String> {
+        let mut st = self
+            .conn
+            .prepare(
+                "SELECT id, own_call, spec, state, created_ms, until_ms, next_ms, last_ms, \
+                 sent_rf, sent_net FROM aprs_own_bulletins WHERE own_call = ?1 ORDER BY id",
+            )
+            .map_err(map_err)?;
+        let rows = st
+            .query_map([own_call], |r| {
+                let spec: Option<BulletinSpec> = serde_json::from_str(&r.get::<_, String>(2)?).ok();
+                let lines = spec
+                    .as_ref()
+                    .and_then(|s| hamterm_aprs::bulletin::compose(&s.content).ok());
+                let (Some(spec), Some(lines)) = (spec, lines) else {
+                    return Ok(None);
+                };
+                Ok(Some(OwnBulletin {
+                    id: r.get(0)?,
+                    own_call: r.get(1)?,
+                    spec,
+                    lines,
+                    state: match r.get::<_, String>(3)?.as_str() {
+                        "running" => BulletinState::Running,
+                        "held" => BulletinState::Held,
+                        _ => BulletinState::Done,
+                    },
+                    created_ms: r.get(4)?,
+                    until_ms: r.get(5)?,
+                    next_ms: r.get(6)?,
+                    last_ms: r.get(7)?,
+                    sent_rf: r.get(8)?,
+                    sent_net: r.get(9)?,
+                    waiting: false,
+                    line: 0,
+                }))
+            })
+            .map_err(map_err)?;
+        let all: Vec<Option<OwnBulletin>> = rows.collect::<Result<_, _>>().map_err(map_err)?;
+        Ok(all.into_iter().flatten().collect())
+    }
+
+    /// Eigenes Bulletin anlegen (`id` 0) bzw. ersetzen; liefert die Kennung.
+    pub fn aprs_own_bulletin_save(&self, b: &OwnBulletin) -> Result<i64, String> {
+        let state = match b.state {
+            BulletinState::Running => "running",
+            BulletinState::Held => "held",
+            BulletinState::Done => "done",
+        };
+        let spec = serde_json::to_string(&b.spec).map_err(|e| e.to_string())?;
+        self.conn
+            .execute(
+                "INSERT OR REPLACE INTO aprs_own_bulletins (id, own_call, spec, state, \
+                 created_ms, until_ms, next_ms, last_ms, sent_rf, sent_net) \
+                 VALUES (nullif(?1, 0), ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![
+                    b.id,
+                    b.own_call,
+                    spec,
+                    state,
+                    b.created_ms,
+                    b.until_ms,
+                    b.next_ms,
+                    b.last_ms,
+                    b.sent_rf,
+                    b.sent_net
+                ],
+            )
+            .map_err(map_err)?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn aprs_own_bulletin_delete(&self, id: i64) -> Result<(), String> {
+        self.conn
+            .execute("DELETE FROM aprs_own_bulletins WHERE id = ?1", [id])
+            .map_err(map_err)?;
+        Ok(())
+    }
+
     /// Umschalter der Gespräche des Rufzeichens, die nicht auf Automatik stehen.
     pub fn aprs_routes(&self, own_call: &str) -> Result<Vec<(String, AprsRoute)>, String> {
         let mut st = self
@@ -454,6 +554,55 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn own_bulletins_roundtrip_and_skip_unreadable() {
+        use crate::engine::{BulletinRepeat, BulletinWay};
+        use hamterm_aprs::bulletin::{compose, BulletinKind, BulletinText};
+        let s = Store::open_memory().unwrap();
+        let content = BulletinText {
+            kind: BulletinKind::Group,
+            group: "FRA".into(),
+            first: '0',
+            text: "Übung\nzwei".into(),
+            exercise: true,
+        };
+        let mut b = OwnBulletin {
+            id: 0,
+            own_call: "OE2WAO".into(),
+            lines: compose(&content).unwrap(),
+            spec: BulletinSpec {
+                content,
+                repeat: BulletinRepeat::Hourly,
+                way: BulletinWay::Both,
+            },
+            state: BulletinState::Running,
+            created_ms: 1,
+            until_ms: 2,
+            next_ms: 3,
+            last_ms: Some(4),
+            sent_rf: true,
+            sent_net: false,
+            waiting: false,
+            line: 0,
+        };
+        b.id = s.aprs_own_bulletin_save(&b).unwrap();
+        assert_eq!(s.aprs_own_bulletins("OE2WAO").unwrap(), [b.clone()]);
+        assert!(s.aprs_own_bulletins("OE2WAO-9").unwrap().is_empty());
+        b.state = BulletinState::Done;
+        assert_eq!(s.aprs_own_bulletin_save(&b).unwrap(), b.id);
+        assert_eq!(s.aprs_own_bulletins("OE2WAO").unwrap(), [b.clone()]);
+        s.conn
+            .execute("UPDATE aprs_own_bulletins SET spec = '{}'", [])
+            .unwrap();
+        assert!(s.aprs_own_bulletins("OE2WAO").unwrap().is_empty());
+        s.aprs_own_bulletin_delete(b.id).unwrap();
+        let n: i64 = s
+            .conn
+            .query_row("SELECT count(*) FROM aprs_own_bulletins", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
+    }
 
     fn msg(own: &str, peer: &str, out: bool, text: &str, created: i64) -> AprsMsgRow {
         AprsMsgRow {

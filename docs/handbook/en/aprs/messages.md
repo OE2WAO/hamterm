@@ -83,7 +83,7 @@ Web links in messages and bulletins can be clicked if they start with `http://` 
 
 ## Bulletins {#bulletins}
 
-Bulletins are announcements to everyone. Nobody acknowledges them, the sender repeats them. In hamterm you can read them but not send your own.
+Bulletins are announcements to everyone. Nobody acknowledges them, the sender repeats them. How to send one yourself is described [below](#bulletin-send).
 
 ![Bulletins, warnings first](/shots/en/aprs-bulletins.png)
 
@@ -116,6 +116,33 @@ The digit comes **before** the group name, which has at most five characters. No
 - New items are bold and counted at the symbol. If a warning is among them, the number turns red. **[[aprs_bln_read]]** resets it.
 - By default you see senders within 200 km and everything that came over radio. **[[aprs_bln_all]]** shows the rest as well.
 - Warnings without a known position always appear, so you do not miss any. Other bulletins without a position need **[[aprs_bln_all]]**.
+
+### Sending a bulletin yourself {#bulletin-send}
+
+**[[aprs_own_new]]** opens the form.
+
+![New bulletin with preview](/shots/en/aprs-bulletin-send.png)
+
+1. Choose the type: **[[aprs_own_kind_general]]** for urgent items, **[[aprs_own_kind_announce]]** for upcoming events, **[[aprs_own_kind_group]]** for an agreed group name, for example your local club. hamterm suggests the next free identifier.
+2. Write the text. A bulletin holds 67 characters, hamterm splits longer text into several. A line break starts a new one as well.
+3. Check address and text under **[[aprs_own_preview]]**. Exactly this is sent, including transcribed umlauts.
+4. Choose how often it is repeated and the route: **[[aprs_route_rf]]**, **[[aprs_route_net]]** or **[[aprs_own_way_both]]**.
+5. **[[aprs_own_send]]** transmits it at once. Several lines follow each other five seconds apart.
+
+Tick the box for an exercise. `UEBUNG:` (German for exercise) is then placed before every line, because each one can arrive on its own. For readers who do not know German, add “EXERCISE” to the text.
+
+**[[aprs_own_title]]** then shows when the next transmission is due and how long it will continue:
+
+- **[[aprs_own_edit]]** sends a new text with the same identifier. It replaces the old one for everyone else.
+- **[[aprs_own_now]]** transmits once more immediately.
+- **[[aprs_own_end]]** stops. What others have already received stays with them. If something is over, change the text first.
+- If no route is ready, hamterm waits and transmits as soon as it can. **[[aprs_own_failed]]** means nothing went out.
+
+After a restart, hamterm asks before it continues, because the content may be outdated. The number at **[[nav_aprs]]** points this out. The first transmission is recorded in the [log](../contacts/log).
+
+::: warning No substitute for an emergency call
+Nobody acknowledges a bulletin, so you do not know whether anyone has read it. In danger, call the emergency services, and contact stations directly.
+:::
 
 ::: warning No substitute for official warnings
 Whether a warning arrives, is correct and still applies depends on the sender and on reception. Bulletins do not raise an alarm.

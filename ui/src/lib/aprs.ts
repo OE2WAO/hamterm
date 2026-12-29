@@ -21,6 +21,7 @@ import {
   type AprsSymbol,
   type Settings,
 } from "./api";
+import { loadOwnBulletins } from "./aprsOwnBulletins";
 
 export type Position = AprsPosition;
 export type SortKey = "dist" | "time" | "call";
@@ -181,6 +182,7 @@ export async function loadAprs(): Promise<void> {
     /* ohne Stand bleibt die Liste leer; Ereignisse füllen sie */
   }
   await loadAprsBeacon();
+  await loadOwnBulletins();
   // Umschalter: nach dem Einspielen gelten die der Sicherung.
   await loadAprsRoutes();
 }

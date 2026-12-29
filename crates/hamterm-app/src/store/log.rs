@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::stations::normalize;
 use super::{map_err, Store};
-use crate::engine::AprsEmergency;
+use crate::engine::{AprsEmergency, BulletinSent};
 
 /// `last_ms` = letzte bekannte Zeit der Sitzung (Grundlage für das Ende
 /// bei Programmende).
@@ -65,6 +65,8 @@ pub enum EndReason {
     Emergency,
     /// Keine Verbindung: Probealarm über APRS empfangen.
     TestAlarm,
+    /// Keine Verbindung: eigenes APRS-Bulletin gesendet.
+    Bulletin,
     /// Unbekannter Wert in der Datenbank (beschädigt o. Ä.): beendet, Grund
     /// unbekannt – nie „läuft“.
     Unknown,
@@ -98,7 +100,7 @@ pub struct LogEntry {
     pub tx_bytes: u64,
     /// `None` = Sitzung läuft noch.
     pub end: Option<EndReason>,
-    /// Text einer Notfallmeldung, sonst leer.
+    /// Text einer Notfallmeldung bzw. eines Bulletins, sonst leer.
     #[serde(default)]
     pub note: String,
     /// Position einer Notfallmeldung.
@@ -138,6 +140,7 @@ impl EndReason {
             EndReason::Shutdown => "Shutdown",
             EndReason::Emergency => "Emergency",
             EndReason::TestAlarm => "TestAlarm",
+            EndReason::Bulletin => "Bulletin",
             EndReason::Unknown => "Unknown",
         }
     }
@@ -153,6 +156,7 @@ impl EndReason {
             "Shutdown" => EndReason::Shutdown,
             "Emergency" => EndReason::Emergency,
             "TestAlarm" => EndReason::TestAlarm,
+            "Bulletin" => EndReason::Bulletin,
             other => {
                 tracing::warn!("Logbuch: unbekannter Beendigungsgrund {other:?}");
                 EndReason::Unknown
@@ -318,6 +322,27 @@ impl Store {
                     note,
                     a.pos.map(|p| p.lat),
                     a.pos.map(|p| p.lon),
+                ],
+            )
+            .map_err(map_err)?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Eigenes APRS-Bulletin: abgeschlossener Eintrag ohne Verbindung.
+    pub fn log_bulletin(&self, b: &BulletinSent) -> Result<i64, String> {
+        self.conn
+            .execute(
+                "INSERT INTO log (started_ms, last_ms, ended_ms, end_reason, local, remote, via,
+                     incoming, port_id, port_name, note)
+                 VALUES (?1, ?1, ?1, ?2, ?3, ?4, '', 0, ?5, ?6, ?7)",
+                params![
+                    b.time_ms,
+                    EndReason::Bulletin.as_str(),
+                    log_call(&b.local),
+                    b.addr,
+                    b.port,
+                    b.port_name,
+                    b.text,
                 ],
             )
             .map_err(map_err)?;
@@ -712,6 +737,28 @@ mod tests {
             ..LogFilter::default()
         };
         assert!(db.query_log(&out).unwrap().is_empty());
+    }
+
+    #[test]
+    fn own_bulletin_is_a_closed_outgoing_entry() {
+        let db = Store::open_memory().unwrap();
+        db.log_bulletin(&BulletinSent {
+            local: "OE2WAO".into(),
+            addr: "BLN0FRA".into(),
+            text: "BLN0FRA: Runde".into(),
+            port: 1,
+            port_name: "Funk + NET".into(),
+            time_ms: 5000,
+        })
+        .unwrap();
+        assert_eq!(db.close_dangling().unwrap(), 0);
+        let l = &all(&db)[0];
+        assert_eq!(l.end, Some(EndReason::Bulletin));
+        assert_eq!(
+            (l.remote.as_str(), l.note.as_str()),
+            ("BLN0FRA", "BLN0FRA: Runde")
+        );
+        assert!(!l.incoming && l.connected_ms.is_none());
     }
 
     #[test]

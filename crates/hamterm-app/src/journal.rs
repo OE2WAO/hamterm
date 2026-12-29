@@ -278,6 +278,10 @@ impl Journal {
                 self.errors
                     .report("Notfall", self.store.log_emergency(alert));
             }
+            Event::AprsBulletinSent { sent } => {
+                self.errors
+                    .report("Bulletin", self.store.log_bulletin(sent));
+            }
             Event::ShuttingDown => self.shutting_down = true,
             _ => {}
         }

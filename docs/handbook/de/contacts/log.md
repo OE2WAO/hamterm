@@ -32,6 +32,8 @@ Laufende Verbindungen stehen oben, darunter die neuesten zuerst.
 
 Keine Verbindung, sondern ein über APRS empfangener [Notfall](../aprs/map#emergency) ist eine rot hinterlegte Zeile mit **[[log_end_Emergency]]**. Ein **[[log_end_TestAlarm]]** ist orange. Darunter stehen Text und Position. Ein Klick zeigt den Ort auf der Karte.
 
+**[[log_end_Bulletin]]** ist die erste Aussendung eines [eigenen Bulletins](../aprs/messages#bulletin-send), mit Adresse und Text.
+
 ## Suchen und filtern
 
 Beim Öffnen siehst du die letzten 30 Tage. Oben änderst du Zeitraum, Richtung und eigenes Rufzeichen.

@@ -83,7 +83,7 @@ Weblinks in Nachrichten und Bulletins sind anklickbar, wenn sie mit `http://` od
 
 ## Bulletins {#bulletins}
 
-Bulletins sind Rundsprüche an alle. Niemand bestätigt sie, der Absender wiederholt sie. In hamterm kannst du sie lesen, aber keine eigenen senden.
+Bulletins sind Rundsprüche an alle. Niemand bestätigt sie, der Absender wiederholt sie. Wie du selbst eines sendest, steht [weiter unten](#bulletin-send).
 
 ![Bulletins, Warnungen zuerst](/shots/de/aprs-bulletins.png)
 
@@ -116,6 +116,33 @@ Die Ziffer steht **vor** dem Gruppennamen, er hat höchstens fünf Zeichen. Nich
 - Neues ist fett, die Zahl am Symbol zählt es. Ist eine Warnung dabei, wird die Zahl rot. **[[aprs_bln_read]]** setzt sie zurück.
 - Voreingestellt siehst du Absender im Umkreis von 200 km und alles, was über Funk kam. **[[aprs_bln_all]]** zeigt auch den Rest.
 - Warnungen ohne bekannte Position erscheinen immer, damit dir keine entgeht. Bei anderen Bulletins ohne Position brauchst du **[[aprs_bln_all]]**.
+
+### Selbst ein Bulletin senden {#bulletin-send}
+
+**[[aprs_own_new]]** öffnet das Formular.
+
+![Neues Bulletin mit Vorschau](/shots/de/aprs-bulletin-send.png)
+
+1. Wähle die Art: **[[aprs_own_kind_general]]** für Eiliges, **[[aprs_own_kind_announce]]** für Kommendes, **[[aprs_own_kind_group]]** für einen vereinbarten Gruppennamen, zum Beispiel deinen Ortsverband. hamterm schlägt die nächste freie Kennung vor.
+2. Schreib den Text. Ein Bulletin fasst 67 Zeichen, längeren Text teilt hamterm auf mehrere auf. Ein Zeilenumbruch beginnt ebenfalls ein neues.
+3. Prüfe unter **[[aprs_own_preview]]** Adresse und Text. Genau das wird gesendet, auch die umgeschriebenen Umlaute.
+4. Wähle, wie oft wiederholt wird, und den Weg: **[[aprs_route_rf]]**, **[[aprs_route_net]]** oder **[[aprs_own_way_both]]**.
+5. **[[aprs_own_send]]** schickt es sofort hinaus. Mehrere Zeilen folgen im Abstand von fünf Sekunden.
+
+Bei einer Übung setze das Häkchen. Dann steht `UEBUNG:` vor jeder Zeile, denn jede kann einzeln ankommen.
+
+Unter **[[aprs_own_title]]** siehst du danach, wann die nächste Sendung kommt und wie lange noch gesendet wird:
+
+- **[[aprs_own_edit]]** sendet einen neuen Text mit derselben Kennung. Er ersetzt bei den anderen den alten.
+- **[[aprs_own_now]]** schiebt sofort eine Sendung ein.
+- **[[aprs_own_end]]** stoppt. Was schon empfangen wurde, bleibt bei den anderen stehen. Hat sich etwas erledigt, ändere vorher den Text.
+- Ist kein Weg bereit, wartet hamterm und sendet, sobald es geht. Steht dort **[[aprs_own_failed]]**, ging nichts hinaus.
+
+Nach einem Neustart fragt hamterm, bevor es weiter sendet, denn der Inhalt kann überholt sein. Die Zahl an **[[nav_aprs]]** weist darauf hin. Die erste Aussendung steht im [Logbuch](../contacts/log).
+
+::: warning Kein Ersatz für einen Notruf
+Niemand bestätigt ein Bulletin. Du weißt also nicht, ob es jemand gelesen hat. Bei Gefahr rufe den Notruf, und sprich Stationen direkt an.
+:::
 
 ::: warning Kein Ersatz für amtliche Warnungen
 Ob eine Warnung ankommt, stimmt und noch gilt, hängt vom Absender und vom Empfang ab. Bulletins lösen keinen Alarm aus.

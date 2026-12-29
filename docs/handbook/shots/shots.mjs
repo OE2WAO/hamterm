@@ -1,6 +1,6 @@
 // Liste der Bilder: `setup` bringt die Oberfläche in den gezeigten Zustand, `clip` (Element) oder `region` (Bereich) schneidet zu.
 
-import { aprsBulletins, aprsData, contactsData, mailData, mapSettings } from "./examples.mjs";
+import { aprsBulletins, aprsData, contactsData, mailData, mapSettings, ownBulletin } from "./examples.mjs";
 
 /** Beispieldaten für Mail in Antworten und Einstellungen eintragen. */
 function withMail(data, lang) {
@@ -423,11 +423,33 @@ export const SHOTS = [
     adjust(data, lang) {
       withAprs(data, lang);
       data.aprs_messages.push(...aprsBulletins(lang));
+      data.aprs_bulletins = [ownBulletin(lang).row];
     },
     async setup(page) {
       await portsUp(page);
       await openView(page, APRS);
       await page.locator('[data-testid="aprs-tab-bulletins"]').click();
+      await page.waitForLoadState("networkidle");
+    },
+  },
+  {
+    name: "aprs-bulletin-send",
+    height: 900,
+    dock: false,
+    adjust(data, lang) {
+      withAprs(data, lang);
+      data.aprs_bulletin_preview = ownBulletin(lang).lines;
+    },
+    async setup(page, lang) {
+      await portsUp(page);
+      await openView(page, APRS);
+      await page.locator('[data-testid="aprs-tab-bulletins"]').click();
+      await page.locator('[data-testid="aprs-bln-new"]').click();
+      await page.locator('[data-kind="group"]').click();
+      await page.locator("#bln-group").fill("CLUB");
+      await page.locator("#bln-text").fill(ownBulletin(lang).text);
+      await page.locator("#bln-exercise").check();
+      await page.locator('[data-way="both"]').click();
       await page.waitForLoadState("networkidle");
     },
   },

@@ -170,6 +170,8 @@ impl Store {
                 "aprs_messages",
                 "aprs_peers",
                 "aprs_frames",
+                // Laufende Aussendungen gehören nicht in eine Sicherung.
+                "aprs_own_bulletins",
             ]
             .into_iter()
             .chain(super::mail::TABLES.iter().copied());

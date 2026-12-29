@@ -1,15 +1,18 @@
 <script lang="ts">
   // Reiter Bulletins: Abschnitte nach Dringlichkeit, eine Karte je Absender, Zeilen nach Kennung.
-  // Nur lesen; geordnet in lib/aprsBulletins.ts.
+  // Geordnet in lib/aprsBulletins.ts. Eigene stehen darüber, das Formular ersetzt die Liste.
   import { aprsBulletinsRead, aprsDeletePeer, openUrl, type AprsMsgRow } from "../../lib/api";
   import { aprsMessages, aprsOwnCall, aprsStations, removeConversation } from "../../lib/aprs";
   import { aprsBulletinsAll, BULLETIN_NEAR_KM, markBulletinsReadLocal, type BulletinCard, type BulletinSection } from "../../lib/aprsBulletins";
+  import { bulletinDraft, newDraft, ownBulletins } from "../../lib/aprsOwnBulletins";
+  import AprsBulletinForm from "./AprsBulletinForm.svelte";
+  import AprsOwnBulletins from "./AprsOwnBulletins.svelte";
   import { dateStyle, fmtDate, fmtTime } from "../../lib/datetime";
   import { errText } from "../../lib/engineText";
   import { fill, lang, t } from "../../lib/i18n";
   import { linkify } from "../../lib/linkify";
   import { baseCall } from "../../lib/ownCalls";
-  import { agoText } from "../../lib/portStatus";
+  import { agoText, framePorts } from "../../lib/portStatus";
   import { clock, settings } from "../../lib/stores";
   import { fmtDist, units } from "../../lib/units";
 
@@ -36,6 +39,9 @@
     const d = fmtDate(ms, stil);
     return d === fmtDate($clock, stil) ? fmtTime(ms, stil) : `${d} ${fmtTime(ms, stil)}`;
   };
+
+  let rfUsable = $derived(framePorts($settings?.aprs?.tx_ports ?? [], $settings?.ports ?? []).length > 0);
+  let netUsable = $derived(!!$settings?.aprs?.net_enabled);
 
   let error = $state("");
   let confirmDelete = $state(false);
@@ -96,6 +102,9 @@
   </div>
 {/snippet}
 
+{#if $bulletinDraft}
+  <AprsBulletinForm draft={$bulletinDraft} {rfUsable} {netUsable} />
+{:else}
 <div class="bln" data-slot="aprs-bulletins">
   <div class="controls">
     <span class="seg" role="group" aria-label={$t("aprs_tab_bulletins")}>
@@ -111,8 +120,12 @@
     </span>
     <button type="button" class="link" data-testid="aprs-bln-read" disabled={!mine.some((r) => !r.read)} onclick={readAll}>{$t("aprs_bln_read")}</button>
   </div>
+  <div class="controls">
+    <button type="button" class="new" data-testid="aprs-bln-new" onclick={() => bulletinDraft.set(newDraft($ownBulletins, rfUsable || !netUsable ? "rf" : "net"))}>+ {$t("aprs_own_new")}</button>
+  </div>
   {#if error}<div class="err" role="alert">{error}</div>{/if}
   <div class="scroll">
+    <AprsOwnBulletins />
     {#each sections as s (s.id)}
       {@const open = isOpen(s)}
       <section class={s.kind} data-testid="aprs-bln-section" data-id={s.id}>
@@ -159,6 +172,7 @@
     {/if}
   </div>
 </div>
+{/if}
 
 <style>
   .bln {
@@ -176,6 +190,16 @@
     padding: 8px 10px;
     border-bottom: 1px solid var(--line-soft);
     flex: none;
+  }
+  .new {
+    width: 100%;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
   }
   .seg {
     display: flex;

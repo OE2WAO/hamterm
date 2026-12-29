@@ -227,6 +227,10 @@ export type EngineEvent =
   | { type: "AprsEmergency"; alert: AprsEmergency }
   /** Die Station sendet kein Notfallkennzeichen mehr. */
   | { type: "AprsEmergencyEnded"; key: string }
+  /** Eigene Bulletins (bei jeder Änderung alle). */
+  | { type: "AprsBulletins"; list: OwnBulletin[] }
+  /** Eigenes Bulletin zum ersten Mal gesendet; steht im Logbuch. */
+  | { type: "AprsBulletinSent" }
   /** APRS-Gespräch gelöscht. */
   | { type: "AprsPeerDeleted"; own_call: string; peer: string }
   | { type: "Error"; message: string }
@@ -993,7 +997,7 @@ export interface StationInfo {
   compass: string | null;
 }
 
-export type EndReason = "Local" | "Remote" | "Timeout" | "Refused" | "Rejected" | "Aborted" | "Shutdown" | "Emergency" | "TestAlarm" | "Unknown";
+export type EndReason = "Local" | "Remote" | "Timeout" | "Refused" | "Rejected" | "Aborted" | "Shutdown" | "Emergency" | "TestAlarm" | "Bulletin" | "Unknown";
 
 export interface LogEntry {
   id: number;
@@ -1013,7 +1017,7 @@ export interface LogEntry {
   tx_bytes: number;
   /** `null` = Sitzung läuft noch. */
   end: EndReason | null;
-  /** Text einer APRS-Notfallmeldung (`end` Emergency/TestAlarm), sonst leer. */
+  /** Text einer APRS-Notfallmeldung oder eines eigenen Bulletins (`end`), sonst leer. */
   note?: string;
   /** Position einer Notfallmeldung. */
   pos?: AprsPosition | null;
@@ -2088,6 +2092,47 @@ export const aprsTrackFrames = (key: string): Promise<AprsTrackFrame[]> => invok
 /** Nachrichten des eigenen APRS-Rufzeichens mit allen SSIDs. */
 export const aprsMessages = (): Promise<AprsMsgRow[]> => invoke("aprs_messages");
 export const aprsSend = (to: string, text: string): Promise<AprsMsgRow> => invoke("aprs_send", { to, text });
+export type OwnBulletinKind = "general" | "announce" | "group";
+export type BulletinRepeat = "once" | "min20" | "hourly";
+export type BulletinWay = "rf" | "net" | "both";
+export interface BulletinContent {
+  kind: OwnBulletinKind;
+  group: string;
+  /** Kennung der ersten Zeile, weitere zählen hoch. */
+  first: string;
+  text: string;
+  exercise: boolean;
+}
+export interface BulletinSpec {
+  content: BulletinContent;
+  repeat: BulletinRepeat;
+  way: BulletinWay;
+}
+export interface BulletinOutLine {
+  addr: string;
+  text: string;
+}
+/** Ein eigenes Bulletin; `held`: nach Neustart angehalten, bis der Nutzer zustimmt. */
+export interface OwnBulletin {
+  id: number;
+  own_call: string;
+  spec: BulletinSpec;
+  lines: BulletinOutLine[];
+  state: "running" | "held" | "done";
+  created_ms: number;
+  until_ms: number;
+  next_ms: number;
+  last_ms: number | null;
+  sent_rf: boolean;
+  sent_net: boolean;
+  waiting: boolean;
+}
+/** Zeilen, wie sie hinausgehen; Ablehnung: `empty`, `group`, `id` oder `too_long`. */
+export const aprsBulletinPreview = (content: BulletinContent): Promise<BulletinOutLine[]> => invoke("aprs_bulletin_preview", { content });
+export const aprsOwnBulletins = (): Promise<OwnBulletin[]> => invoke("aprs_bulletins");
+/** `replace`: neuer Text für dieses laufende Bulletin. */
+export const aprsBulletinSend = (spec: BulletinSpec, replace: number | null): Promise<void> => invoke("aprs_bulletin_send", { spec, replace });
+export const aprsBulletinAction = (id: number, action: "now" | "resume" | "end"): Promise<void> => invoke("aprs_bulletin_action", { id, action });
 export const aprsMsgAction = (id: number, action: AprsMsgAction): Promise<void> =>
   invoke("aprs_msg_action", { id, action });
 /** `ownCall`: `own_call` der Zeilen des Gesprächs. */

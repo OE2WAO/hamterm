@@ -28,6 +28,7 @@ use crate::vault::SecretKind;
 
 mod aprs;
 mod aprs_beacon;
+mod aprs_bulletin;
 mod aprs_emergency;
 mod aprs_msg;
 mod aprs_net;
@@ -49,6 +50,10 @@ mod xfer;
 
 pub use aprs::{decode_aprs_row, APRS_DEST};
 pub use aprs_beacon::AprsBeaconStatus;
+pub use aprs_bulletin::{
+    BulletinAction, BulletinRepeat, BulletinSent, BulletinSpec, BulletinState, BulletinWay,
+    OwnBulletin,
+};
 pub use aprs_emergency::AprsEmergency;
 pub use aprs_msg::AprsMsgAction;
 pub use aprs_net::{AprsNetState, AprsNetStatus};
@@ -157,6 +162,17 @@ pub enum Command {
     AprsMsgAction {
         id: i64,
         action: AprsMsgAction,
+    },
+    /// Eigene Bulletins; Antwort `CommandReply::AprsBulletins`.
+    AprsBulletins,
+    /// Bulletin senden; `replace`: neuer Text für dieses laufende.
+    AprsBulletinSend {
+        spec: BulletinSpec,
+        replace: Option<i64>,
+    },
+    AprsBulletinAction {
+        id: i64,
+        action: BulletinAction,
     },
     /// Gespräch löschen: offene Nachrichten an `peer` verlassen die
     /// Warteschlange, dann wird der Verlauf in der Ablage gelöscht; danach
@@ -531,6 +547,14 @@ pub enum Event {
     AprsMessage {
         msg: crate::store::aprs::AprsMsgRow,
     },
+    /// Eigene Bulletins (bei jeder Änderung alle).
+    AprsBulletins {
+        list: Vec<OwnBulletin>,
+    },
+    /// Ein eigenes Bulletin ging zum ersten Mal hinaus (Logbuch).
+    AprsBulletinSent {
+        sent: BulletinSent,
+    },
     /// Notfallkennzeichen empfangen (`first`: neu, sonst weitere Aussendung).
     AprsEmergency {
         alert: AprsEmergency,
@@ -692,6 +716,8 @@ pub enum CommandReply {
     AprsTrackFrames(Vec<(i64, String)>),
     /// Die angelegte Nachricht (Antwort auf `AprsSend`).
     AprsMsg(crate::store::aprs::AprsMsgRow),
+    /// Eigene Bulletins (Antwort auf `AprsBulletins`).
+    AprsBulletins(Vec<OwnBulletin>),
     /// Zustand der NET-Verbindung (Antwort auf `AprsNetStatus`).
     AprsNet(AprsNetStatus),
     /// Zustand der Bake (Antwort auf `AprsBeaconStatus`).

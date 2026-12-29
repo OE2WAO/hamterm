@@ -206,6 +206,9 @@ impl Runner {
             }
             Command::AprsSend { to, text } => e.aprs_send(&to, &text),
             Command::AprsMsgAction { id, action } => e.aprs_msg_action(id, action),
+            Command::AprsBulletins => Ok(CommandReply::AprsBulletins(e.aprs_bulletins_own())),
+            Command::AprsBulletinSend { spec, replace } => e.aprs_bulletin_send(spec, replace),
+            Command::AprsBulletinAction { id, action } => e.aprs_bulletin_action(id, action),
             Command::AprsDeletePeer { own_call, peer } => e.aprs_delete_peer(&own_call, &peer),
             Command::AprsRoutes => e.aprs_routes(),
             Command::AprsSetRoute { peer, route } => e.aprs_set_route(&peer, route),

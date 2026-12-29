@@ -107,6 +107,7 @@ export function aprsData(lang) {
         msg(3, true, de ? "Gut, ich warte beim Klubheim" : "Good, I am waiting at the club house", 2, { state: "waiting", tries: 2, done_ms: null }),
       ],
       aprs_bulletins_read: null,
+      aprs_bulletins: [],
       aprs_beacon_status: { state: "running", from: "OE0AAA", every_min: 30, last_ms: NOW - 6 * MIN, next_ms: NOW + 24 * MIN, ports: [2] },
       aprs_net_status: { state: "connected", addr: "aprs.example:14580", verified: true, retry_ms: null, missing: [], since_ms: NOW - 60 * MIN },
       aprs_passcode_check: true,
@@ -178,6 +179,19 @@ export function contactsData(lang) {
       entry("OE0BBB", at(20, 19, 5), null, "Refused"),
       entry("OE0XBB-8", at(18, 21, 22), 6, "Local", { port_id: 1, port_name: "HAMNET", rx_bytes: 11_870, tx_bytes: 96 }),
     ],
+  };
+}
+
+/** Formular „Neues Bulletin“: Eingabe, Antwort der Vorschau und ein schon laufendes eigenes. */
+export function ownBulletin(lang) {
+  const de = lang === "de";
+  const text = de ? ["Übungsrunde heute ab 19 Uhr auf 145,500 MHz.", "Treffpunkt ist das Klubheim."] : ["Practice net today from 7 pm on 145.500 MHz.", "Meet at the club house."];
+  const lines = ["BLN0CLUB", "BLN1CLUB"].map((addr, i) => ({ addr, text: `UEBUNG: ${text[i].replace("Ü", "Ue")}` }));
+  const spec = { content: { kind: "group", group: "CLUB", first: "0", text: text.join("\n"), exercise: true }, repeat: "min20", way: "both" };
+  return {
+    text: text.join("\n"),
+    lines,
+    row: { id: 1, own_call: "OE0AAA", spec, lines, state: "running", created_ms: NOW - 20 * MIN, until_ms: NOW + 220 * MIN, next_ms: NOW + 12 * MIN, last_ms: NOW - 8 * MIN, sent_rf: true, sent_net: true, waiting: false },
   };
 }
 

@@ -14,7 +14,7 @@ use chrono::NaiveDateTime;
 use hamterm_app::aprs_settings::own_aprs_call;
 use hamterm_app::backup::{self, BackupInfo, InspectError, Part, SafetyEntry, Target};
 use hamterm_app::diagnostics::{LogControl, TARGET_APP};
-use hamterm_app::engine::AprsMsgAction;
+use hamterm_app::engine::{AprsMsgAction, BulletinAction, BulletinSpec, OwnBulletin};
 use hamterm_app::groupkey::{self, GroupKey};
 use hamterm_app::hmode::sec::{check_code, fingerprint_text};
 use hamterm_app::incoming::{station_values, Directory, Unavailable};
@@ -3024,6 +3024,46 @@ pub async fn aprs_delete_peer(
 ) -> Result<(), String> {
     ensure_own_aprs_call(&state, &own_call)?;
     run_command(&state.engine, Command::AprsDeletePeer { own_call, peer })
+        .await
+        .map(|_| ())
+}
+
+/// Vorschau: was von einem eigenen Bulletin hinausgeht bzw. was fehlt.
+#[tauri::command]
+pub fn aprs_bulletin_preview(
+    content: hamterm_aprs::bulletin::BulletinText,
+) -> Result<Vec<hamterm_aprs::bulletin::BulletinLine>, hamterm_aprs::bulletin::BulletinProblem> {
+    hamterm_aprs::bulletin::compose(&content)
+}
+
+/// Eigene Bulletins (danach laufend über `Event::AprsBulletins`).
+#[tauri::command]
+pub async fn aprs_bulletins(state: State<'_, AppState>) -> Result<Vec<OwnBulletin>, String> {
+    match run_command(&state.engine, Command::AprsBulletins).await? {
+        CommandReply::AprsBulletins(v) => Ok(v),
+        other => Err(format!("Unerwartete Antwort: {other:?}")),
+    }
+}
+
+/// Bulletin senden; `replace`: neuer Text für dieses laufende.
+#[tauri::command]
+pub async fn aprs_bulletin_send(
+    state: State<'_, AppState>,
+    spec: BulletinSpec,
+    replace: Option<i64>,
+) -> Result<(), String> {
+    run_command(&state.engine, Command::AprsBulletinSend { spec, replace })
+        .await
+        .map(|_| ())
+}
+
+#[tauri::command]
+pub async fn aprs_bulletin_action(
+    state: State<'_, AppState>,
+    id: i64,
+    action: BulletinAction,
+) -> Result<(), String> {
+    run_command(&state.engine, Command::AprsBulletinAction { id, action })
         .await
         .map(|_| ())
 }
