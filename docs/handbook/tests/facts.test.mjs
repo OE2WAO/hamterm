@@ -43,12 +43,11 @@ for (const lang of ["de", "en"])
   });
 
 for (const lang of ["de", "en"])
-  test(`${lang}: Seite zur Code-Signatur erfüllt die Vorgaben von SignPath`, () => {
+  test(`${lang}: Seite zur Code-Signatur verspricht keine Signatur, nennt Prüfsumme und Datenschutz`, () => {
     const s = read(lang, "help/code-signing.md");
-    assert.match(s, /https:\/\/about\.signpath\.io\//);
-    assert.match(s, /https:\/\/signpath\.org\//);
-    assert.match(s, /https:\/\/github\.com\/OE2WAO\)/);
+    assert.doesNotMatch(s + read(lang, "start/installation.md"), /signpath/i);
+    assert.match(s, /Get-FileHash/);
+    assert.match(s, /\{#verify\}/);
     assert.match(s, /\{#privacy\}/);
     assert.match(s, /installation#uninstall/);
-    if (lang === "en") assert.match(s, /Free code signing provided by \[SignPath\.io\]\(.*?\), certificate by \[SignPath Foundation\]/);
   });

@@ -1,29 +1,24 @@
 # Code-Signatur und Datenschutz
 
-Hier steht, wer die Windows-Dateien von hamterm signieren darf, wie sie entstehen und welche Verbindungen hamterm aufbaut. Auf Englisch heißt diese Seite [Code signing policy](/en/help/code-signing).
-
-::: info Aktueller Stand
-Der Windows-Installer ist **noch nicht signiert**. Die Regeln auf dieser Seite gelten ab dem ersten signierten Release. Was Windows bis dahin anzeigt, steht unter [Installation](../start/installation#windows).
-:::
+Hier steht, woran du eine echte Windows-Datei von hamterm erkennst und welche Verbindungen hamterm aufbaut.
 
 ## Signatur
 
-Signierte Releases verwenden diesen Dienst: Kostenlose Code-Signatur durch [SignPath.io](https://about.signpath.io/), Zertifikat von der [SignPath Foundation](https://signpath.org/).
+Der Windows-Installer ist **nicht signiert**. Windows zeigt deshalb keinen Herausgeber an und warnt unter Umständen beim Start. Was du dann tust, steht unter [Installation](../start/installation#windows).
 
-Windows zeigt dann **SignPath Foundation** als Herausgeber an.
+## Echtheit prüfen {#verify}
 
-- Signiert werden nur das Programm und der Installer von hamterm, beide gebaut aus dem [öffentlichen Quelltext](https://github.com/OE2WAO/hamterm).
-- Gebaut wird auf den Servern von GitHub, nicht auf einem privaten Rechner.
-- Jede Signatur wird von Hand freigegeben.
+Lade hamterm nur von der [Release-Seite auf GitHub](https://github.com/OE2WAO/hamterm/releases). Dort steht unter „Assets“ bei jeder Datei eine Prüfsumme, die mit `sha256:` beginnt.
 
-## Zuständigkeiten
+Öffne im Download-Ordner die PowerShell und gib ein, mit dem Namen deiner Datei:
 
-| Aufgabe | Wer |
-|---|---|
-| Entwicklung und Prüfung | [OE2WAO](https://github.com/OE2WAO) |
-| Freigabe der Signatur | [OE2WAO](https://github.com/OE2WAO) |
+```powershell
+Get-FileHash .\hamterm_x64-setup.exe
+```
 
-Beiträge anderer werden vor der Übernahme geprüft.
+Stimmt der angezeigte Wert mit dem auf GitHub überein, ist die Datei unverändert. Groß- und Kleinschreibung spielen keine Rolle.
+
+Den Windows-Installer baut [OE2WAO](https://github.com/OE2WAO) aus dem [öffentlichen Quelltext](https://github.com/OE2WAO/hamterm), die Linux-Pakete baut GitHub. Beiträge anderer werden vor der Übernahme geprüft.
 
 ## Datenschutz {#privacy}
 
@@ -52,4 +47,4 @@ Wie du hamterm deinstallierst und seine Daten löschst, steht unter [Installatio
 
 ## Verdacht melden
 
-Du glaubst, eine signierte Datei stammt nicht aus diesem Projekt oder verhält sich verdächtig? Dann [melde es bitte vertraulich](https://github.com/OE2WAO/hamterm/security).
+Du glaubst, eine Datei stammt nicht aus diesem Projekt oder verhält sich verdächtig? Dann [melde es bitte vertraulich](https://github.com/OE2WAO/hamterm/security).

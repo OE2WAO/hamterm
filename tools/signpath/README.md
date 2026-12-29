@@ -2,6 +2,8 @@
 
 Der CI-Auftrag `release-windows` (`.github/workflows/ci.yml`) baut den Windows-Installer und lässt ihn von [SignPath](https://signpath.org) signieren. Ohne die Angaben unten baut er unsigniert.
 
+**Derzeit nicht in Betrieb:** hamterm hat kein Zertifikat, Releases sind unsigniert. Vor dem Einschalten die Handbuchseite `help/code-signing` (DE/EN) wieder um die von SignPath verlangten Angaben ergänzen, Vorlage im Commit `acedfea`.
+
 ## Einrichten
 
 In SignPath, Projekt `hamterm`:

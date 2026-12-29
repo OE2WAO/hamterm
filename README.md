@@ -10,7 +10,7 @@ hamterm is a platform for reliable digital communication in amateur radio: messa
 
 **Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed); in addition, connections over an external ARDOP or VARA modem (ardopcf, VARA HF/FM). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
 
-> **Status:** under development, but usable. Current release: **0.10.0**. The user interface is available in English, German, Italian, Spanish and French.
+> **Status:** under development, but usable. Current release: **0.10.1**. The user interface is available in English, German, Italian, Spanish and French.
 
 ## Download
 
@@ -25,7 +25,7 @@ Installers are on the [Releases](../../releases) page:
 
 No runtime has to be installed separately.
 
-**Windows:** the installer is not code-signed yet. Windows SmartScreen may show "Windows protected your PC" – choose "More info" → "Run anyway". hamterm installs for the current user, administrator rights are not needed. See the [code signing policy](https://oe2wao.github.io/hamterm/en/help/code-signing.html), which also covers privacy.
+**Windows:** the installer is not code-signed. Windows SmartScreen may show "Windows protected your PC" – choose "More info" → "Run anyway". hamterm installs for the current user, administrator rights are not needed. See [Code signing and privacy](https://oe2wao.github.io/hamterm/en/help/code-signing.html) for how to check your download.
 
 **Linux:** install with `sudo apt install ./hamterm_<version>_amd64.deb` (pulls in the required libraries). hamterm appears in the menu under "Hamradio".
 
@@ -117,7 +117,7 @@ hamterm ist eine Plattform für verlässliche digitale Kommunikation im Amateurf
 
 **Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC); außerdem Verbindungen über ein externes ARDOP- oder VARA-Modem (ardopcf, VARA HF/FM). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
 
-> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.10.0**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
+> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.10.1**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
 
 ## Download
 
@@ -132,7 +132,7 @@ Installationsdateien gibt es unter [Releases](../../releases):
 
 Eine Laufzeit muss nicht nachinstalliert werden.
 
-**Windows:** Der Installer ist noch nicht signiert. Windows SmartScreen meldet unter Umständen „Der Computer wurde durch Windows geschützt“ – dann „Weitere Informationen“ → „Trotzdem ausführen“. hamterm wird für den angemeldeten Benutzer installiert, Administratorrechte sind nicht nötig. Siehe [Code-Signatur und Datenschutz](https://oe2wao.github.io/hamterm/de/help/code-signing.html).
+**Windows:** Der Installer ist nicht signiert. Windows SmartScreen meldet unter Umständen „Der Computer wurde durch Windows geschützt“ – dann „Weitere Informationen“ → „Trotzdem ausführen“. hamterm wird für den angemeldeten Benutzer installiert, Administratorrechte sind nicht nötig. Wie du den Download prüfst, steht unter [Code-Signatur und Datenschutz](https://oe2wao.github.io/hamterm/de/help/code-signing.html).
 
 **Linux:** Installieren mit `sudo apt install ./hamterm_<version>_amd64.deb` (holt die nötigen Bibliotheken mit). hamterm steht danach im Menü unter „Hamradio“.
 

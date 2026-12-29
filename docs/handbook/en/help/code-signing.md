@@ -1,29 +1,24 @@
-# Code signing policy
+# Code signing and privacy
 
-This page describes who may sign the Windows files of hamterm, how they are built and which connections hamterm makes.
-
-::: info Current status
-The Windows installer is **not signed yet**. The rules on this page apply from the first signed release. What Windows shows until then is described under [Installation](../start/installation#windows).
-:::
+This page explains how to recognize a genuine Windows file of hamterm and which connections hamterm makes.
 
 ## Signature
 
-Signed releases use this service: Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+The Windows installer is **not signed**. Windows therefore shows no publisher and may warn you when you start it. What to do then is described under [Installation](../start/installation#windows).
 
-Windows then shows **SignPath Foundation** as the publisher.
+## Checking a download {#verify}
 
-- Only the program and the installer of hamterm are signed, both built from the [public source code](https://github.com/OE2WAO/hamterm).
-- They are built on GitHub's servers, not on a private computer.
-- Every signature is approved by hand.
+Download hamterm only from the [release page on GitHub](https://github.com/OE2WAO/hamterm/releases). Under "Assets", every file has a checksum that starts with `sha256:`.
 
-## Roles
+Open PowerShell in the download folder and enter the following, using the name of your file:
 
-| Role | Who |
-|---|---|
-| Authors and reviewers | [OE2WAO](https://github.com/OE2WAO) |
-| Approvers | [OE2WAO](https://github.com/OE2WAO) |
+```powershell
+Get-FileHash .\hamterm_x64-setup.exe
+```
 
-Contributions from others are reviewed before they are accepted.
+If the value shown matches the one on GitHub, the file is unchanged. Upper and lower case do not matter.
+
+[OE2WAO](https://github.com/OE2WAO) builds the Windows installer from the [public source code](https://github.com/OE2WAO/hamterm), GitHub builds the Linux packages. Contributions from others are reviewed before they are accepted.
 
 ## Privacy {#privacy}
 
@@ -52,4 +47,4 @@ How to uninstall hamterm and delete its data is described under [Installation](.
 
 ## Reporting a problem
 
-If you think a signed file did not come from this project or behaves suspiciously, please [report it confidentially](https://github.com/OE2WAO/hamterm/security).
+If you think a file did not come from this project or behaves suspiciously, please [report it confidentially](https://github.com/OE2WAO/hamterm/security).

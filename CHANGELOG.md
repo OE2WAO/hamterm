@@ -2,14 +2,14 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
-## Noch nicht veröffentlicht
+## [0.10.1] – 2026-12-29
 
 ### Neu
 - **Uhrzeiten im TERMINAL:** Jetzt zeigen auch empfangene Zeilen ihre Ankunftszeit, klein am rechten Rand; mehrere Zeilen aus derselben Sekunde nur einmal. Zeiten eigener Zeilen stehen in der Akzentfarbe, alle anderen in Grau. Das Uhrsymbol oben rechts blendet die Uhrzeiten in allen Tabs und in beiden Stilen aus und wieder ein. Beim Kopieren empfangener Zeilen kommt die Uhrzeit nicht mit.
 - **APRS-Bulletins senden:** „Neues Bulletin erstellen“ im Bereich BULLETINS sendet Rundsprüche an alle, als `BLN0–9`, als Ankündigung `BLNA–Z` oder an eine Gruppe. hamterm schlägt die nächste freie Kennung vor, teilt längeren Text auf mehrere Bulletins auf und zeigt vorher genau, was hinausgeht. Gesendet wird einmal, alle 20 Minuten für 4 Stunden oder stündlich für 4 Tage, über Funk, NET oder beides; ein Häkchen kennzeichnet jede Zeile als Übung.
 - **Eigene Bulletins im Blick:** „Deine Bulletins“ stehen immer oben, mit nächster Sendung und Restzeit, und lassen sich ändern, sofort senden und beenden. Ist gerade kein Weg bereit, wartet hamterm und zeigt das an. Nach einem Neustart sendet es erst weiter, wenn du zustimmst. Die erste Aussendung steht im LOGBUCH.
 - **TNC2 mit TheFirmware:** Neues Profil unter OPTIONEN → PORTS → „KISS seriell“ → „Einschaltfolge“: hamterm schaltet den TNC beim Öffnen selbst in den KISS-Modus. Mit echter Hardware noch nicht erprobt, Rückmeldungen sind willkommen.
-- **Handbuch:** Neuer Abschnitt, wie die Adressen von APRS-Bulletins aufgebaut sind (`BLN1`, `BLNA`, `BLN0FRA`).
+- **Handbuch:** Neue Abschnitte, wie die Adressen von APRS-Bulletins aufgebaut sind (`BLN1`, `BLNA`, `BLN0FRA`), wie du die Echtheit einer heruntergeladenen Datei prüfst, wie du hamterm samt Daten entfernst und welche Verbindungen hamterm aufbaut.
 
 ### Geändert
 - **APRS-Anfrage `?APRSP`:** hamterm sendet als Antwort weiterhin die Position als Bake und zusätzlich eine kurze Nachricht mit den Koordinaten an die fragende Station. Bisher erschien die Antwort dort nur auf der Karte.
