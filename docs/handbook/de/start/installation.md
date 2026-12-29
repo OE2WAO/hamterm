@@ -20,7 +20,7 @@ Die letzten drei gibt es nicht bei jedem Release.
 ## Windows
 
 1. Öffne die heruntergeladene Datei.
-2. Meldet Windows „Der Computer wurde durch Windows geschützt“, klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Die Meldung erscheint, weil der Installer noch nicht signiert ist.
+2. Meldet Windows „Der Computer wurde durch Windows geschützt“, klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Die Meldung erscheint, weil der Installer [noch nicht signiert](../help/code-signing) ist.
 3. Folge dem Installer. Administratorrechte sind nicht nötig.
 
 ## Debian, Ubuntu, Mint und Raspberry Pi
@@ -51,6 +51,21 @@ hamterm kann dich auf neue Versionen hinweisen. Beim ersten Start fragt es, ob e
 - **[[upd_auto]]** schaltet die tägliche Prüfung ein oder aus.
 
 hamterm lädt und installiert nichts von selbst. Ohne Internet oder nur im HAMNET bleibt die tägliche Prüfung still. GitHub sieht bei der Abfrage deine IP-Adresse, aber weder dein Rufzeichen noch andere Angaben.
+
+## Entfernen {#uninstall}
+
+- **Windows:** Öffne in den Windows-Einstellungen **Apps › Installierte Apps**, suche hamterm und wähle **Deinstallieren**.
+- **Debian, Ubuntu, Mint und Raspberry Pi:** `sudo apt remove hamterm`
+- **Fedora:** `sudo dnf remove hamterm`
+
+Einstellungen, Kontakte, Logbuch und Mails bleiben dabei erhalten. Willst du auch sie löschen, entferne danach diese Ordner:
+
+| System | Ordner |
+|---|---|
+| Windows | `%APPDATA%\oe2wao\hamterm` und `%LOCALAPPDATA%\oe2wao\hamterm` |
+| Linux | `~/.config/hamterm`, `~/.local/share/hamterm` und `~/.cache/hamterm` |
+
+Gespeicherte Passwörter stehen im Schlüsselspeicher des Betriebssystems und lassen sich dort löschen, unter Windows in der **Anmeldeinformationsverwaltung**.
 
 ## Sprache wählen
 

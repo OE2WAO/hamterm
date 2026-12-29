@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath, Artifact Configuration „installer“: der Installer mit dem schon signierten Programm. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="hamterm_${version}_x64-setup.exe" product-name="hamterm" product-version="${version}">
+      <authenticode-sign description="hamterm" description-url="https://github.com/OE2WAO/hamterm" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

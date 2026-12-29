@@ -25,7 +25,7 @@ Installers are on the [Releases](../../releases) page:
 
 No runtime has to be installed separately.
 
-**Windows:** the installer is not code-signed yet. Windows SmartScreen may show "Windows protected your PC" – choose "More info" → "Run anyway". hamterm installs for the current user, administrator rights are not needed.
+**Windows:** the installer is not code-signed yet. Windows SmartScreen may show "Windows protected your PC" – choose "More info" → "Run anyway". hamterm installs for the current user, administrator rights are not needed. See the [code signing policy](https://oe2wao.github.io/hamterm/en/help/code-signing.html), which also covers privacy.
 
 **Linux:** install with `sudo apt install ./hamterm_<version>_amd64.deb` (pulls in the required libraries). hamterm appears in the menu under "Hamradio".
 
@@ -132,7 +132,7 @@ Installationsdateien gibt es unter [Releases](../../releases):
 
 Eine Laufzeit muss nicht nachinstalliert werden.
 
-**Windows:** Der Installer ist noch nicht signiert. Windows SmartScreen meldet unter Umständen „Der Computer wurde durch Windows geschützt“ – dann „Weitere Informationen“ → „Trotzdem ausführen“. hamterm wird für den angemeldeten Benutzer installiert, Administratorrechte sind nicht nötig.
+**Windows:** Der Installer ist noch nicht signiert. Windows SmartScreen meldet unter Umständen „Der Computer wurde durch Windows geschützt“ – dann „Weitere Informationen“ → „Trotzdem ausführen“. hamterm wird für den angemeldeten Benutzer installiert, Administratorrechte sind nicht nötig. Siehe [Code-Signatur und Datenschutz](https://oe2wao.github.io/hamterm/de/help/code-signing.html).
 
 **Linux:** Installieren mit `sudo apt install ./hamterm_<version>_amd64.deb` (holt die nötigen Bibliotheken mit). hamterm steht danach im Menü unter „Hamradio“.
 

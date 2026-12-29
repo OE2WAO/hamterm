@@ -67,7 +67,7 @@ function sidebar(lang: Lang) {
     },
   ];
   const help = [
-    { text: de ? "Hilfe" : "Help", items: [page(de ? "Häufige Fragen" : "Frequently asked questions", "help/"), page(de ? "Fachbegriffe" : "Glossary", "help/glossary"), page(label(lang, "ab_legal"), "help/license")] },
+    { text: de ? "Hilfe" : "Help", items: [page(de ? "Häufige Fragen" : "Frequently asked questions", "help/"), page(de ? "Fachbegriffe" : "Glossary", "help/glossary"), page(label(lang, "ab_legal"), "help/license"), page(de ? "Code-Signatur und Datenschutz" : "Code signing policy", "help/code-signing")] },
   ];
   return [
     {
@@ -124,7 +124,7 @@ function theme(lang: Lang) {
     notFound: de
       ? { title: "Seite nicht gefunden", quote: "Diese Seite gibt es im Handbuch nicht.", linkText: "Zur Startseite" }
       : { title: "Page not found", quote: "This page does not exist in the handbook.", linkText: "To the start page" },
-    footer: { message: "GPL-3.0 · OE2WAO Mike" },
+    footer: { message: `GPL-3.0 · OE2WAO Mike · <a href="/hamterm/${lang}/help/code-signing.html">${de ? "Code-Signatur und Datenschutz" : "Code signing policy"}</a>` },
   };
 }
 

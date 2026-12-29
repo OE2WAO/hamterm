@@ -20,7 +20,7 @@ The last three are not part of every release.
 ## Windows
 
 1. Open the downloaded file.
-2. If Windows reports "Windows protected your PC", click **More info** and then **Run anyway**. The message appears because the installer is not signed yet.
+2. If Windows reports "Windows protected your PC", click **More info** and then **Run anyway**. The message appears because the installer is [not signed yet](../help/code-signing).
 3. Follow the installer. Administrator rights are not needed.
 
 ## Debian, Ubuntu, Mint and Raspberry Pi
@@ -51,6 +51,21 @@ hamterm can tell you about new versions. On first start it asks whether it may c
 - **[[upd_auto]]** turns the daily check on or off.
 
 hamterm never downloads or installs anything by itself. Without internet, or with HAMNET only, the daily check stays silent. GitHub sees your IP address when hamterm asks, but neither your callsign nor any other details.
+
+## Removing {#uninstall}
+
+- **Windows:** open **Apps › Installed apps** in the Windows settings, find hamterm and choose **Uninstall**.
+- **Debian, Ubuntu, Mint and Raspberry Pi:** `sudo apt remove hamterm`
+- **Fedora:** `sudo dnf remove hamterm`
+
+Settings, contacts, log and mail are kept. If you want to delete them as well, remove these folders afterwards:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\oe2wao\hamterm` and `%LOCALAPPDATA%\oe2wao\hamterm` |
+| Linux | `~/.config/hamterm`, `~/.local/share/hamterm` and `~/.cache/hamterm` |
+
+Saved passwords are in the operating system's keyring and can be deleted there, on Windows in the **Credential Manager**.
 
 ## Choosing the language
 

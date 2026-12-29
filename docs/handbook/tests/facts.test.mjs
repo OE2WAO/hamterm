@@ -41,3 +41,14 @@ for (const lang of ["de", "en"])
     assert.match(s, /!TESTALARM!/);
     assert.doesNotMatch(s, /AutoBIN/);
   });
+
+for (const lang of ["de", "en"])
+  test(`${lang}: Seite zur Code-Signatur erfüllt die Vorgaben von SignPath`, () => {
+    const s = read(lang, "help/code-signing.md");
+    assert.match(s, /https:\/\/about\.signpath\.io\//);
+    assert.match(s, /https:\/\/signpath\.org\//);
+    assert.match(s, /https:\/\/github\.com\/OE2WAO\)/);
+    assert.match(s, /\{#privacy\}/);
+    assert.match(s, /installation#uninstall/);
+    if (lang === "en") assert.match(s, /Free code signing provided by \[SignPath\.io\]\(.*?\), certificate by \[SignPath Foundation\]/);
+  });

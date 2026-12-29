@@ -13,7 +13,11 @@ name: CI
 #   an. Den Windows-Installer baut der Nutzer lokal und hängt ihn danach an
 #   (`gh release upload`). Windows auf GitHub nur mit Repository-Variable
 #   `BUILD_WINDOWS` = `true` (Settings → Secrets and variables → Actions →
-#   Variables) vor dem Tag, danach wieder entfernen.
+#   Variables) vor dem Tag, danach wieder entfernen. Von Hand mit dem Häkchen
+#   „windows“ (Artefakt `windows`).
+# - Signatur des Windows-Installers über SignPath: nur mit der Repository-Variable
+#   `SIGNPATH_ORGANIZATION_ID` und dem Secret `SIGNPATH_API_TOKEN`, siehe
+#   `tools/signpath/README.md`. Ohne sie bleibt der Installer unsigniert.
 # Reine Doku-Änderungen auf `main` lösen keinen Lauf aus.
 on:
   push:
@@ -32,6 +36,10 @@ on:
         default: false
       i386:
         description: "Zusätzlich Paket i386 (32-bit-PC, ab Debian 12) bauen"
+        type: boolean
+        default: false
+      windows:
+        description: "Zusätzlich Windows-Installer bauen"
         type: boolean
         default: false
 
@@ -224,15 +232,28 @@ jobs:
           path: target/release/bundle/deb/*.deb
           if-no-files-found: error
 
-  # Nur für Releases und nur auf Anforderung (Variable `BUILD_WINDOWS`; sonst
-  # wird der Installer lokal gebaut): komplette Prüfung unter Windows und
-  # Installer in einem Lauf (spart die doppelte Einrichtung).
+  # Bei Tags nur mit der Variable `BUILD_WINDOWS` (sonst wird der Installer lokal
+  # gebaut), beim Handlauf mit Häkchen „windows“: komplette Prüfung unter Windows
+  # und Installer in einem Lauf (spart die doppelte Einrichtung).
+  #
+  # Mit SignPath wird zweimal signiert, erst hamterm.exe, dann der Installer, weil
+  # SignPath nicht in einen NSIS-Installer hineinsignieren kann. Beide Anträge
+  # muss ein Mensch freigeben; so lange wartet der Lauf. Tags verwenden die
+  # Richtlinie `release-signing`, Handläufe `test-signing` (Testzertifikat).
   release-windows:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.BUILD_WINDOWS == 'true'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.windows)
+      || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.BUILD_WINDOWS == 'true')
     needs: [linux]
     runs-on: windows-latest
     permissions:
       contents: read
+      actions: read
+    env:
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+      SIGN_POLICY: ${{ github.event_name == 'push' && 'release-signing' || 'test-signing' }}
+    outputs:
+      signed: ${{ steps.check.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
@@ -247,8 +268,77 @@ jobs:
         run: npm ci
       - name: Rust testen
         run: cargo test --workspace
-      - name: Installer bauen
-        run: npm --prefix ui run tauri -- build
+      - name: Programm bauen
+        run: npm --prefix ui run tauri -- build --no-bundle
+      - name: Version für SignPath
+        id: version
+        shell: bash
+        run: echo "version=$(node -p "require('./src-tauri/tauri.conf.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Programm für die Signatur ablegen
+        if: env.SIGN == 'true'
+        id: raw-app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app
+          path: target/release/hamterm.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Programm signieren (wartet auf Freigabe)
+        if: env.SIGN == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: hamterm
+          signing-policy-slug: ${{ env.SIGN_POLICY }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.raw-app.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: target/release
+      # Ohne `--no-binary-patching` schreibt Tauri beim Verpacken in hamterm.exe
+      # und macht die Signatur ungültig.
+      - name: Installer packen
+        run: npm --prefix ui run tauri -- bundle --bundles nsis --no-binary-patching
+      - name: Installer für die Signatur ablegen
+        if: env.SIGN == 'true'
+        id: raw-installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installer
+          path: target/release/bundle/nsis/hamterm_*_x64-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Installer signieren (wartet auf Freigabe)
+        if: env.SIGN == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: hamterm
+          signing-policy-slug: ${{ env.SIGN_POLICY }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.raw-installer.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: target/release/bundle/nsis
+      # Das Testzertifikat ist nicht vertrauenswürdig („UnknownError“), die Signatur
+      # muss aber da und unversehrt sein. Bei Releases zählt nur „Valid“.
+      - name: Signaturen prüfen
+        if: env.SIGN == 'true'
+        id: check
+        shell: pwsh
+        run: |
+          $files = @('target/release/hamterm.exe') + @(Get-ChildItem target/release/bundle/nsis/hamterm_*_x64-setup.exe | ForEach-Object FullName)
+          $ok = if ($env:SIGN_POLICY -eq 'release-signing') { @('Valid') } else { @('Valid', 'UnknownError', 'NotTrusted') }
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f
+            "$f`: $($s.Status), $($s.SignerCertificate.Subject)"
+            if (-not $s.SignerCertificate -or $s.Status -notin $ok) { throw "Signatur fehlt oder ungültig: $f" }
+          }
+          "signed=true" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
@@ -275,10 +365,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
+          # Nicht die Zwischenstände `unsigned-*`: Der unsignierte Installer heißt
+          # wie der signierte.
+          pattern: "{linux-*,windows}"
           merge-multiple: true
       - name: Release anlegen und Dateien anhängen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIGNED: ${{ needs.release-windows.outputs.signed }}
         run: |
           set -euo pipefail
           # Artefakte behalten ihre Ordner (z. B. armv7-…/release/bundle/deb):
@@ -296,5 +390,9 @@ jobs:
           else
             echo "::warning::Kein Abschnitt [${GITHUB_REF_NAME#v}] in CHANGELOG.md"
             notes=(--generate-notes)
+          fi
+          # SignPath verlangt den Hinweis auf der Download-Seite.
+          if [ "$SIGNED" = true ] && [ -s notes.md ]; then
+            printf '\n[Code signing policy](https://oe2wao.github.io/hamterm/en/help/code-signing.html)\n' >> notes.md
           fi
           gh release create "$GITHUB_REF_NAME" upload/* --repo "$GITHUB_REPOSITORY" --title "hamterm ${GITHUB_REF_NAME#v}" "${notes[@]}"
