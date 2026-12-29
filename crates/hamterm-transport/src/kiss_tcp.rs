@@ -6,7 +6,7 @@
 //! Während der Port getrennt ist, werden gesendete Frames verworfen; der
 //! AX.25-Kern wiederholt ohnehin.
 
-use crate::axudp::{should_report, PortEvent, PortHandle, PortId};
+use crate::axudp::{should_report, LiveParams, PortEvent, PortHandle, PortId};
 use crate::kiss::{kiss_encode, kiss_param_frames, KissDecoder, KissItem, TncParams};
 use std::future::Future;
 use std::io;
@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::sync::{mpsc, Mutex};
+use tokio::sync::{mpsc, watch, Mutex};
 use tokio::task::JoinHandle;
 
 /// Erster Abstand bis zum Neuverbinden.
@@ -103,8 +103,13 @@ where
     let (tx, tx_rx) = mpsc::channel::<Vec<u8>>(64);
     let (ev_tx, rx) = mpsc::channel::<PortEvent>(64);
     let id = cfg.id;
-    let task = tokio::spawn(run(cfg, timing, tx_rx, ev_tx, connect));
-    (PortHandle { id, tx, rx }, task)
+    let (live, live_rx) = watch::channel(LiveParams {
+        tnc: cfg.tnc,
+        tx_level: 0,
+    });
+    let task = tokio::spawn(run(cfg, timing, tx_rx, ev_tx, live_rx, connect));
+    let live = Some(live);
+    (PortHandle { id, tx, rx, live }, task)
 }
 
 /// Wartet auf `fut` und verwirft dabei gesendete Frames (Port getrennt).
@@ -140,14 +145,31 @@ async fn writer(
     out: Arc<Mutex<mpsc::Receiver<Vec<u8>>>>,
     mut w: BoxWrite,
     channel: u8,
+    mut live: watch::Receiver<LiveParams>,
 ) -> WriterEnd {
     let mut out = out.lock().await;
-    while let Some(frame) = out.recv().await {
-        if let Err(e) = w.write_all(&kiss_encode(channel, &frame)).await {
+    loop {
+        let bytes = tokio::select! {
+            // Geänderte Parameter vor dem nächsten Frame.
+            biased;
+            Ok(()) = live.changed() => {
+                let tnc = live.borrow_and_update().tnc;
+                tnc.map(|p| param_bytes(channel, &p)).unwrap_or_default()
+            }
+            f = out.recv() => match f {
+                Some(frame) => kiss_encode(channel, &frame),
+                None => return WriterEnd::Closed,
+            },
+        };
+        if let Err(e) = w.write_all(&bytes).await {
             return WriterEnd::Io(e.to_string());
         }
     }
-    WriterEnd::Closed
+}
+
+/// Alle Parameter als eine Folge von KISS-Befehlen.
+fn param_bytes(channel: u8, p: &TncParams) -> Vec<u8> {
+    kiss_param_frames(channel, p).concat()
 }
 
 /// Ergebnis einer bestehenden Verbindung.
@@ -163,6 +185,7 @@ async fn run<C>(
     timing: KissTcpTiming,
     out: mpsc::Receiver<Vec<u8>>,
     ev: mpsc::Sender<PortEvent>,
+    mut live: watch::Receiver<LiveParams>,
     mut connect: C,
 ) where
     C: FnMut() -> ConnectFuture + Send + 'static,
@@ -177,11 +200,9 @@ async fn run<C>(
         };
         let reason = match result {
             Ok(Ok((r, mut w))) => {
-                if let Some(p) = cfg.tnc {
-                    let mut params = Vec::new();
-                    for f in kiss_param_frames(cfg.channel, &p) {
-                        params.extend(f);
-                    }
+                let tnc = live.borrow_and_update().tnc;
+                if let Some(p) = tnc {
+                    let params = param_bytes(cfg.channel, &p);
                     let sent = dropping_frames(&out, &ev, w.write_all(&params)).await;
                     match sent {
                         None => return,
@@ -211,7 +232,7 @@ async fn run<C>(
                     _ => return,
                 }
                 delay = timing.reconnect_min;
-                match session(&cfg, r, w, &out, &ev).await {
+                match session(&cfg, r, w, &out, &ev, live.clone()).await {
                     Session::End => return,
                     Session::Lost(r) => r,
                 }
@@ -244,9 +265,10 @@ async fn session(
     w: BoxWrite,
     out: &Arc<Mutex<mpsc::Receiver<Vec<u8>>>>,
     ev: &mpsc::Sender<PortEvent>,
+    live: watch::Receiver<LiveParams>,
 ) -> Session {
     // Getrennte Tasks: ein ungelesener Ereignis-Puffer darf das Senden nie blockieren.
-    let mut write_task = tokio::spawn(writer(Arc::clone(out), w, cfg.channel));
+    let mut write_task = tokio::spawn(writer(Arc::clone(out), w, cfg.channel, live));
     let mut decoder = KissDecoder::new(cfg.channel);
     let mut buf = vec![0u8; 4096];
     let mut dropped: u32 = 0;
@@ -471,6 +493,46 @@ mod tests {
             drop(tnc);
             assert!(matches!(next(&mut h).await, PortEvent::Down { .. }));
         }
+    }
+
+    #[tokio::test]
+    async fn changed_tnc_params_sent_without_reconnect() {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut h = spawn_kiss_tcp_with(cfg(l.local_addr().unwrap().port()), fast()).await;
+        let mut tnc = accept(&l).await;
+        assert_eq!(next(&mut h).await, PortEvent::Up);
+        let set = |h: &PortHandle, p: TncParams| {
+            h.live.as_ref().unwrap().send_replace(LiveParams {
+                tnc: Some(p),
+                tx_level: 0,
+            });
+        };
+        let p = TncParams {
+            persist: 192,
+            slottime_ms: 20,
+            ..Default::default()
+        };
+        set(&h, p);
+        h.tx.send(b"frame".to_vec()).await.unwrap();
+        // Erst die Parameter, dann der Frame, auf derselben Verbindung.
+        let mut want = param_bytes(0, &p);
+        want.extend(kiss_encode(0, b"frame"));
+        let mut got = vec![0u8; want.len()];
+        timeout(Duration::from_secs(5), tnc.read_exact(&mut got))
+            .await
+            .expect("keine Parameter")
+            .unwrap();
+        assert_eq!(got, want);
+        // Neuverbinden: der geänderte Stand kommt wieder.
+        drop(tnc);
+        assert!(matches!(next(&mut h).await, PortEvent::Down { .. }));
+        let mut tnc = accept(&l).await;
+        let mut got = vec![0u8; param_bytes(0, &p).len()];
+        timeout(Duration::from_secs(5), tnc.read_exact(&mut got))
+            .await
+            .expect("keine Parameter")
+            .unwrap();
+        assert_eq!(got, param_bytes(0, &p));
     }
 
     #[tokio::test]

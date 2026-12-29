@@ -71,6 +71,20 @@ Expand the section at the end of the form. These values control how connections 
 
 **[[po_defaults]]** restores the default values.
 
+### Changing values during a connection {#live}
+
+You do not have to disconnect to try out values: [[po_live_hint]]
+
+| What you change | When it applies |
+|---|---|
+| Values in the table above | at once, also to connections in progress |
+| Persistence, slot time, [[po_tnc_txdelay]], [[po_tnc_txtail]], [[po_sc_tx_level]] | from the next transmission |
+| Device, PTT, address, modem including FX.25 | the port restarts and open connections end. hamterm warns you first |
+
+There is one exception with KISS: if you switch **[[po_tnc_device]]** back on, the port restarts, because values that were sent cannot be taken back. Depending on the TNC, you then have to restart it yourself so that its own values apply again.
+
+With an external modem this only applies to [[po_paclen]]; the other settings restart the port.
+
 ### Channel access: persistence and slot time {#access}
 
 These two values exist for KISS and sound card ports. With KISS they are locked at first: [[po_access_device]]

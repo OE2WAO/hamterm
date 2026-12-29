@@ -357,8 +357,11 @@ describe("TerminalPane: Wiederholen und Stil", () => {
     applyEvent({ type: "SessionData", id: s.id, text: "Servus\n🙂\nSchön 🙂\n" } as never);
     const { target, app } = einhaengen(s);
     await warten();
-    expect([...target.querySelectorAll(".e-cmd .emo")].map((x) => x.textContent)).toEqual(["👍"]);
-    expect([...target.querySelectorAll(".e-out .emo")].map((x) => x.textContent)).toEqual(["🙂"]);
+    const texte = (wahl: string): (string | null)[] => [...target.querySelectorAll(wahl)].map((x) => x.textContent);
+    expect(texte(".e-cmd .emo")).toEqual(["👍", "👍"]);
+    expect(texte(".e-cmd .emo.solo")).toEqual(["👍"]);
+    expect(texte(".e-out .emo")).toEqual(["🙂", "🙂"]);
+    expect(texte(".e-out .emo.solo")).toEqual(["🙂"]);
     expect(target.querySelector(".e-out")!.textContent).toBe("Servus\n🙂\nSchön 🙂\n");
     unmount(app);
   });

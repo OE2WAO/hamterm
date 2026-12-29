@@ -2,6 +2,15 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
+## Noch nicht veröffentlicht
+
+### Geändert
+- **Emojis im Terminal besser erkennbar:** Ein Emoji mitten im Text erscheint jetzt so groß wie bisher ein einzelnes, und ein Emoji allein in seiner Zeile noch etwas größer.
+- **Port-Parameter bei laufender Verbindung ändern:** PACLEN, MAXFRAME, N2, T1 und T3 gelten nach dem Speichern sofort auch für offene Verbindungen; schon eingereihte Daten gehen noch in der bisherigen Paketlänge hinaus. Persistenz, Slot-Zeit, TX-Delay, TX-Tail und Sendepegel gelten ab der nächsten Aussendung. Bisher startete der Port dabei neu und trennte alles, bei der Soundkarte samt allen weiteren Modems. Neu gestartet wird nur noch, wenn du Gerät, PTT, Adresse oder Modem änderst oder bei KISS zu den Werten des Geräts zurückkehrst; hamterm warnt dann vor dem Trennen.
+
+### Behoben
+- **Karte unter Windows:** Eine veraltete Kachel wurde manchmal nicht erneuert, wenn sie im selben Moment gelesen wurde. hamterm versucht es jetzt gleich noch einmal.
+
 ## [0.10.2] – 2026-12-29
 
 ### Neu

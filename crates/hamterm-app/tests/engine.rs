@@ -936,6 +936,32 @@ async fn apply_settings_restarts_changed_port_and_drops_its_sessions() {
     assert!(err.contains("schon eine Verbindung"), "{err}");
 }
 
+/// AX.25-Parameter ändern, während die Verbindung steht: Sie bleibt, und
+/// neue Daten gehen gleich mit der neuen Paketlänge hinaus.
+#[tokio::test]
+async fn link_parameters_apply_to_running_session() {
+    let mut a = Eng::start(settings("OE2WAO", 1, 27878, 27879));
+    let mut b = Eng::start(settings("OE5DXL", 0, 27879, 27878));
+    a.wait_up().await;
+    b.wait_up().await;
+    let sa = a.connect("OE5DXL");
+    a.wait_state(sa, LinkState::Connected).await;
+    let mut s = settings("OE2WAO", 1, 27878, 27879);
+    s.ports[0].link.paclen = 20;
+    s.ports[0].link.maxframe = 2;
+    s.ports[0].name = "umbenannt".into();
+    assert_eq!(a.cmd(Command::ApplySettings(s)), CommandReply::None);
+    let ev = a
+        .until("neue Werte in der Statistik", |e| {
+            matches!(e, Event::SessionStats { id, stats, .. }
+                if *id == sa && stats.paclen == 20 && stats.maxframe == 2)
+        })
+        .await;
+    assert!(!ev
+        .iter()
+        .any(|e| matches!(e, Event::Port { .. } | Event::SessionState { .. })));
+}
+
 /// Zwei Ports (1 und 2), beide ohne Gegenstelle (Verbindungen bleiben im Aufbau).
 async fn two_ports(auto_ssid: bool, base: u16) -> Eng {
     let mut s = settings("OE2WAO", 0, base, base + 1);

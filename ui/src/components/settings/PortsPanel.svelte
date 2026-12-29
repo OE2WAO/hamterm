@@ -759,10 +759,11 @@
     };
   }
 
-  /** Gesendete TNC-Parameter wie `TncSettings::params()` der Engine (`null`: die des Geräts). */
-  function tncSchluessel(t: TncSettings | undefined): unknown {
-    if (!t || t.use_device) return null;
-    return [t.txdelay_ms, t.persist, t.slottime_ms, t.txtail_ms, t.full_duplex];
+  /** KISS-Port gibt eigene TNC-Parameter auf: Gesendete Werte nimmt nur ein Neustart zurück. */
+  function zurueckAnsGeraet(alt: PortSettings, neu: PortSettings): boolean {
+    const eigene = (p: PortSettings): boolean =>
+      (p.kind.type === "kiss_tcp" || p.kind.type === "kiss_serial") && p.kind.tnc?.use_device === false;
+    return eigene(alt) && !eigene(neu);
   }
 
   /** Modem in fester Reihenfolge (alte Form `"afsk1200"` gleich der Vorgabe). */
@@ -772,15 +773,16 @@
   }
 
   /**
-   * Was beim Ändern den Port neu startet (wie `port_config()` der Engine): die Anbindung,
-   * bei AXUDP auch der Name, bei seriell auch die Funk-Datenrate (Kenwood-Befehl `HB` bzw. SetHardware).
+   * Was beim Ändern den Port neu startet (wie `same_port_transport()` der Engine): Gerät, PTT, Modem und
+   * Adresse, bei seriell auch die Funk-Datenrate (Kenwood-Befehl `HB` bzw. SetHardware). TNC-Parameter,
+   * Sendepegel und Link-Parameter übernimmt der laufende Port (siehe aber `zurueckAnsGeraet`).
    * Bei Soundkarte und weiterem Modem startet die Engine den ganzen Kanal neu (siehe `channelPorts`).
    * Feste Reihenfolge, damit der Vergleich nicht von der Schlüsselfolge des JSON abhängt.
    */
   function neustartSchluessel(p: PortSettings): string {
     const k = p.kind;
-    if (k.type === "axudp") return JSON.stringify([k.type, p.name, k.remote_host, k.remote_port, k.local_port, k.keepalive !== false]);
-    if (k.type === "kiss_tcp") return JSON.stringify([k.type, k.host.trim(), k.port, k.channel, tncSchluessel(k.tnc)]);
+    if (k.type === "axudp") return JSON.stringify([k.type, k.remote_host, k.remote_port, k.local_port, k.keepalive !== false]);
+    if (k.type === "kiss_tcp") return JSON.stringify([k.type, k.host.trim(), k.port, k.channel]);
     if (k.type === "soundcard")
       return JSON.stringify([
         k.type,
@@ -788,13 +790,11 @@
         k.output_device.trim(),
         k.channel,
         modemSchluessel(k.modem),
-        k.tx_level,
         k.ptt,
         k.ptt_device.trim(),
         k.civ_address,
         k.civ_baud,
         k.ptt_gpio ?? GPIO_STANDARD,
-        k.tnc ? [k.tnc.txdelay_ms, k.tnc.persist, k.tnc.slottime_ms, k.tnc.txtail_ms, k.tnc.full_duplex] : null,
       ]);
     // Wie die Engine: die ganze Modem-Konfiguration samt Name.
     if (k.type === "external_modem")
@@ -816,7 +816,7 @@
         k.args,
       ]);
     if (k.type === "soundcard_modem")
-      return JSON.stringify([k.type, k.base, modemSchluessel(k.modem), k.tx_level, k.txdelay_ms, k.txtail_ms]);
+      return JSON.stringify([k.type, k.base, modemSchluessel(k.modem)]);
     return JSON.stringify([
       k.type,
       k.device.trim(),
@@ -827,7 +827,6 @@
       k.exit_kiss,
       k.data_band ?? 0,
       p.link.radio_baud,
-      tncSchluessel(k.tnc),
     ]);
   }
 
@@ -868,11 +867,11 @@
       tx_charset: f.charset,
     };
     // Änderungen an der Anbindung starten den Port neu und trennen offene Verbindungen;
-    // Link-Parameter und Zeichensatz gelten dagegen sofort ohne Neustart. Ein neues
+    // alles andere gilt sofort ohne Neustart, auch für offene Verbindungen. Ein neues
     // weiteres Modem startet den Kanal seines Grundports neu.
     const alt = alterEintrag;
     const schluessel = neustartSchluessel(eintrag);
-    const neustart = alt ? neustartSchluessel(alt) !== schluessel : eintrag.kind.type === "soundcard_modem";
+    const neustart = alt ? neustartSchluessel(alt) !== schluessel || zurueckAnsGeraet(alt, eintrag) : eintrag.kind.type === "soundcard_modem";
     const n = neustart ? offeneBei(alt, eintrag) : 0;
     if (n > 0 && warnFuer !== schluessel) {
       warnFuer = schluessel;
@@ -1882,6 +1881,7 @@
       {:else if f.kind === "soundcard_modem"}
         <small class="note full" id="p-access-hint">{$t("po_access_base")}</small>
       {/if}
+      <small class="note full" id="p-live-hint">{$t("po_live_hint")}</small>
     </div>
     <div class="actions" style="margin-top:12px">
       <button type="button" class="btn sm" onclick={standardwerte}>{$t("po_defaults")}</button>

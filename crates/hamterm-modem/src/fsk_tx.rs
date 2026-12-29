@@ -46,6 +46,8 @@ pub struct FskModulator {
     baud: u32,
     scrambler: Option<u32>,
     fx25: u8,
+    /// Größte Spitze des ungewichteten geformten Signals.
+    peak: f64,
     /// Faktor, damit die Spitze des geformten Signals genau den Sendepegel erreicht.
     gain: f64,
 }
@@ -70,6 +72,7 @@ impl FskModulator {
             baud: baud.max(1),
             fx25: 0,
             scrambler: scrambler.then_some(0),
+            peak,
             gain: level / peak,
         }
     }
@@ -118,6 +121,10 @@ impl Modulator for FskModulator {
 
     fn set_fx25(&mut self, check: u8) {
         self.fx25 = check;
+    }
+
+    fn set_level(&mut self, level: f32) {
+        self.gain = f64::from(level.clamp(0.0, 1.0)) / self.peak;
     }
 }
 

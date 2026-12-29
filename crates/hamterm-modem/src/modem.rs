@@ -47,6 +47,8 @@ pub trait Modulator: Send {
     fn modulate(&mut self, frames: &[Vec<u8>], txdelay_ms: u16, txtail_ms: u16) -> Vec<f32>;
     /// Prüfbyte je Rahmen beim Senden (FX.25): 16, 32, 64 oder 0 (aus).
     fn set_fx25(&mut self, check: u8);
+    /// Spitzenpegel (0.0–1.0) ab dem nächsten Sendedurchgang.
+    fn set_level(&mut self, level: f32);
 }
 
 /// Verfahren eines Modems.

@@ -71,6 +71,20 @@ Klappe den Abschnitt am Ende des Formulars auf. Diese Werte steuern, wie Verbind
 
 **[[po_defaults]]** stellt die Vorgaben wieder her.
 
+### Ändern bei laufender Verbindung {#live}
+
+Du musst eine Verbindung nicht trennen, um Werte auszuprobieren: [[po_live_hint]]
+
+| Was du änderst | Ab wann es gilt |
+|---|---|
+| Werte in der Tabelle oben | sofort, auch für laufende Verbindungen |
+| Persistenz, Slot-Zeit, [[po_tnc_txdelay]], [[po_tnc_txtail]], [[po_sc_tx_level]] | ab der nächsten Aussendung |
+| Gerät, PTT, Adresse, Modem samt FX.25 | der Port startet neu, offene Verbindungen enden. hamterm warnt vorher |
+
+Eine Ausnahme gibt es bei KISS: Schaltest du **[[po_tnc_device]]** wieder ein, startet der Port neu, denn gesendete Werte lassen sich nicht zurücknehmen. Je nach TNC musst du ihn danach selbst neu starten, damit wieder seine eigenen Werte gelten.
+
+Beim externen Modem gilt das nur für [[po_paclen]]; die übrigen Einstellungen starten den Port neu.
+
 ### Kanalzugriff: Persistenz und Slot-Zeit {#access}
 
 Diese beiden Werte gibt es bei KISS und Soundkarte. Bei KISS sind sie anfangs gesperrt: [[po_access_device]]

@@ -1524,6 +1524,86 @@ mod tests {
         assert_eq!(i_frames(&out).len(), 1);
     }
 
+    /// Länge der I-Frames in Sendereihenfolge.
+    fn i_lens(out: &[LinkOutput]) -> Vec<usize> {
+        i_frames(out).iter().map(|f| f.info.len()).collect()
+    }
+
+    #[test]
+    fn set_params_paclen_only_for_new_data() {
+        let mut l = link_with_connected(LinkParams {
+            paclen: 100,
+            maxframe: 1,
+            ..Default::default()
+        });
+        let (_, out) = l.send(&[0u8; 200], 0);
+        assert_eq!(i_lens(&out), [100]);
+        let p = LinkParams {
+            paclen: 40,
+            ..l.params().clone()
+        };
+        assert!(l.set_params(p, 0).is_empty());
+        l.send(&[1u8; 80], 0);
+        // Eingereihtes in alter Länge, danach die neue.
+        let mut lens = Vec::new();
+        for nr in 1..=3 {
+            lens.extend(i_lens(&l.receive(&rr_from_peer(nr), 10)));
+        }
+        assert_eq!(lens, [100, 40, 40]);
+    }
+
+    #[test]
+    fn set_params_window_grows_at_once_and_shrinks_safely() {
+        let with = |l: &Link, maxframe| LinkParams {
+            maxframe,
+            ..l.params().clone()
+        };
+        let mut l = link_with_connected(LinkParams {
+            paclen: 1,
+            maxframe: 2,
+            ..Default::default()
+        });
+        let (_, out) = l.send(&[0u8; 12], 0);
+        assert_eq!(ns_list(&out), [0, 1]);
+        // Größer: Wartendes geht sofort hinaus.
+        let p = with(&l, 5);
+        assert_eq!(ns_list(&l.set_params(p, 0)), [2, 3, 4]);
+        // Kleiner: Die fünf unbestätigten bleiben gültig, Neues erst wieder
+        // unter dem Fenster von 1.
+        let p = with(&l, 1);
+        assert!(l.set_params(p, 0).is_empty());
+        assert!(i_frames(&l.receive(&rr_from_peer(3), 10)).is_empty());
+        assert_eq!(ns_list(&l.receive(&rr_from_peer(5), 20)), [5]);
+        assert_eq!(l.state(), LinkState::Connected);
+    }
+
+    #[test]
+    fn set_params_timers_and_n2() {
+        let mut l = connected_link();
+        // Leerlauf: T3 zählt ab der letzten Aktivität weiter, neue Frist.
+        let t3 = l.next_deadline().unwrap();
+        let mut p = l.params().clone();
+        p.t3_ms -= 120_000;
+        l.set_params(p, 5_000);
+        assert_eq!(l.next_deadline(), Some(t3 - 120_000));
+        // Laufendes T1 endet spätestens nach dem neuen Höchstwert.
+        l.send(b"x", 10_000);
+        let mut p = l.params().clone();
+        p.t1_min_ms = 1_000;
+        p.t1_max_ms = 1_500;
+        p.n2 = 1;
+        l.set_params(p, 10_100);
+        assert!(l.next_deadline().unwrap() <= 11_500);
+        // N2 = 1: nach der ersten Abfrage ohne Antwort ist Schluss.
+        let mut now = 10_100;
+        for _ in 0..4 {
+            let Some(t) = l.next_deadline() else { break };
+            now = t;
+            l.tick(now);
+        }
+        assert_eq!(l.state(), LinkState::Disconnected, "bis {now} ms");
+    }
+
     #[test]
     fn stats_count_payload_bytes_once() {
         let mut l = connected_link(); // paclen 256

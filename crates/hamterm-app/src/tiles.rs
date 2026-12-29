@@ -47,6 +47,9 @@ const BODY_MAX: u64 = 4 * 1024 * 1024;
 const ZOOM_LIMIT: u8 = 22;
 /// Zugriffszeit nur auffrischen, wenn sie älter ist (spart Schreibzugriffe).
 const TOUCH_AFTER: Duration = Duration::from_secs(3600);
+/// Weitere Versuche, eine Kachel zu ersetzen, und Pause dazwischen.
+const REPLACE_TRIES: u32 = 5;
+const REPLACE_WAIT: Duration = Duration::from_millis(20);
 /// Höchstzahl wartender Hintergrund-Erneuerungen.
 const QUEUE_MAX: usize = 1000;
 /// Gleichzeitige Abrufe beim Neuladen.
@@ -793,6 +796,18 @@ impl Tiles {
             let now = self.clock.now();
             tmp.as_file()
                 .set_times(FileTimes::new().set_modified(now).set_accessed(now))?;
+            // Windows: Das Ersetzen scheitert, solange jemand die alte Kachel
+            // gerade liest (Karte, Virenscanner); kurz darauf klappt es.
+            for _ in 0..REPLACE_TRIES {
+                match tmp.persist(path) {
+                    Ok(_) => return Ok(()),
+                    Err(e) if e.error.kind() == std::io::ErrorKind::PermissionDenied => {
+                        tmp = e.file;
+                        std::thread::sleep(REPLACE_WAIT);
+                    }
+                    Err(e) => return Err(e.error),
+                }
+            }
             tmp.persist(path).map_err(|e| e.error)?;
             Ok(())
         })();

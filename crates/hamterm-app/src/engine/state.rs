@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use hamterm_ax25::callsign::MAX_DIGIS;
 use hamterm_ax25::{Callsign, Frame, Link, LinkOutput, LinkState, LinkStats};
-use hamterm_transport::{ExtModemCmd, PortId};
-use tokio::sync::{broadcast, mpsc};
+use hamterm_transport::{ExtModemCmd, LiveParams, PortId};
+use tokio::sync::{broadcast, mpsc, watch};
 use tokio::time::Instant;
 
 use super::comp;
@@ -65,6 +65,8 @@ pub(super) enum PortTx {
 pub(super) struct Port {
     pub cfg: PortSettings,
     pub tx: PortTx,
+    /// Werte, die der Port im Betrieb übernimmt.
+    pub live: Option<watch::Sender<LiveParams>>,
     /// Zählt Neustarts des Ports; Meldungen alter Instanzen werden verworfen.
     pub generation: u64,
     pub forwarder: tokio::task::JoinHandle<()>,

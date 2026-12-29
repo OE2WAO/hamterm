@@ -38,6 +38,17 @@ impl SessionLink {
         }
     }
 
+    /// Neue Parameter bei laufender Verbindung ([`Link::set_params`]).
+    pub(super) fn set_params(&mut self, params: LinkParams, now_ms: u64) -> Vec<LinkOutput> {
+        match self {
+            SessionLink::Ax25(l) => l.set_params(params, now_ms),
+            SessionLink::Modem(m) => {
+                m.set_params(params);
+                Vec::new()
+            }
+        }
+    }
+
     pub(super) fn stats(&self) -> LinkStats {
         match self {
             SessionLink::Ax25(l) => l.stats(),

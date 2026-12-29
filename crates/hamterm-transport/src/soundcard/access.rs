@@ -24,6 +24,11 @@ impl ChannelAccess {
         Self { params }
     }
 
+    /// Neue Werte ab der nächsten Entscheidung.
+    pub fn set(&mut self, params: TncParams) {
+        self.params = params;
+    }
+
     /// Wird aufgerufen, wenn Frames warten. `random` ist gleichverteilt 0–255.
     pub fn decide(&mut self, dcd: bool, random: u8) -> AccessDecision {
         if self.params.full_duplex {

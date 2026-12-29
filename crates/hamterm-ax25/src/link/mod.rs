@@ -320,14 +320,47 @@ impl Link {
         self.state
     }
 
-    /// Höchstlänge des Info-Felds je I-Frame (aus den Parametern beim Anlegen).
+    /// Höchstlänge des Info-Felds je I-Frame (siehe [`Self::set_params`]).
     pub fn paclen(&self) -> usize {
         self.params.paclen
     }
 
-    /// Parameter beim Anlegen.
+    /// Geltende Parameter.
     pub fn params(&self) -> &LinkParams {
         &self.params
+    }
+
+    /// Neue Parameter bei laufender Verbindung; sie bleibt bestehen.
+    ///
+    /// - `paclen` gilt für ab jetzt übergebene Daten; schon Eingereihtes geht
+    ///   in der alten Länge hinaus.
+    /// - `maxframe`: War das Fenster voll offen, öffnet es bis zum neuen Wert
+    ///   (und sendet Wartendes gleich); nach einem Verlust wächst es wie sonst.
+    ///   Schon gesendete Frames über einem kleineren Fenster bleiben gültig.
+    /// - `n2` zählt ab dem nächsten Ablauf von T1.
+    /// - T1: Ein laufender Zeitgeber endet spätestens nach dem neuen
+    ///   `t1_max_ms`, sonst gelten die Werte ab dem nächsten Start; die
+    ///   gemessene Laufzeit bleibt.
+    /// - T3 zählt weiter ab der letzten Aktivität, mit der neuen Frist.
+    pub fn set_params(&mut self, params: LinkParams, now_ms: u64) -> Vec<LinkOutput> {
+        let mut out = Vec::new();
+        if params == self.params {
+            return out;
+        }
+        let open = self.window() == self.max_window() && !self.cwnd_loss;
+        let old_t3 = self.params.t3_ms;
+        self.params = params;
+        let max = self.max_window();
+        self.cwnd = if open { max } else { self.cwnd.min(max) };
+        if let Some(t) = self.t1 {
+            self.t1 = Some(t.min(self.t1_started.saturating_add(self.params.t1_max_ms)));
+        }
+        if let Some(t) = self.t3 {
+            let since = t.saturating_sub(old_t3);
+            self.t3 = Some(since.saturating_add(self.params.t3_ms));
+        }
+        self.push_iframes(now_ms, &mut out);
+        out
     }
 
     /// Zähler plus Momentaufnahme der Zeitgeber und des Sendefensters.

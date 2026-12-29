@@ -20,7 +20,7 @@ Im **[[nav_terminal]]** sprichst du mit anderen Stationen, Mailboxen und Knoten.
 - `Strg` + `Z` sendet die Eingabe mit der Endmarke ^Z. Damit schließt du in vielen Mailboxen eine Mail ab.
 - `Strg` + `X` sendet mit dem Abbruchzeichen ^X. Ist Text markiert, schneidet die Taste ihn wie gewohnt aus.
 
-**Emojis** fügst du mit dem Knopf 🙂 ein. Ob sie als Emoji oder als Textform wie `:-)` hinausgehen, hängt von der Verbindung ab. Die Auswahl zeigt es an.
+**Emojis** fügst du mit dem Knopf 🙂 ein. Ob sie als Emoji oder als Textform wie `:-)` hinausgehen, hängt von der Verbindung ab. Die Auswahl zeigt es an. Im Verlauf erscheinen sie größer als der Text, allein in einer Zeile noch größer.
 
 ### Ist es angekommen?
 

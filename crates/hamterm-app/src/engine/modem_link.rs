@@ -88,6 +88,11 @@ impl ModemLink {
         &self.params
     }
 
+    /// Gilt für ab jetzt übergebene Daten.
+    pub(super) fn set_params(&mut self, params: LinkParams) {
+        self.params = params;
+    }
+
     /// Gezählt werden nur die Nutzdaten.
     pub(super) fn stats(&self) -> LinkStats {
         self.stats

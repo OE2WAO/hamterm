@@ -8,9 +8,9 @@ use hamterm_ax25::{Callsign, LinkParams};
 use hamterm_modem::{ModemMode, ModemParams};
 use hamterm_transport::{
     AudioChannel, AxudpConfig, ExtModemConfig, ExtModemType, KissInit, KissSerialConfig,
-    KissTcpConfig, ModemPortConfig, PortId, PttConfig, PttKind, SoundcardConfig, TncParams,
-    ARDOP_ATTEMPTS_MAX, ARDOP_ATTEMPTS_MIN, ARDOP_BANDWIDTHS, ARDOP_DEFAULT_PORT, CM108_GPIO_MAX,
-    TNC_TIME_MAX_MS, VARA_HF_BANDWIDTHS,
+    KissTcpConfig, LiveParams, ModemPortConfig, PortId, PttConfig, PttKind, SoundcardConfig,
+    TncParams, ARDOP_ATTEMPTS_MAX, ARDOP_ATTEMPTS_MIN, ARDOP_BANDWIDTHS, ARDOP_DEFAULT_PORT,
+    CM108_GPIO_MAX, TNC_TIME_MAX_MS, VARA_HF_BANDWIDTHS,
 };
 use serde::{Deserialize, Serialize};
 
@@ -880,8 +880,39 @@ impl PortSettings {
         matches!(self.kind, PortKind::ExternalModem { .. })
     }
 
-    /// Gleiche Konfiguration des Port-Tasks (sonst ist ein Neustart nötig).
-    /// Der Name gehört bei AXUDP dazu (wie bisher), bei KISS nicht.
+    /// Werte, die der laufende Port ohne Neustart übernimmt; `None`: hat
+    /// keine (AXUDP, externes Modem).
+    pub fn live_params(&self) -> Option<LiveParams> {
+        match &self.kind {
+            PortKind::KissTcp { tnc, .. } | PortKind::KissSerial { tnc, .. } => Some(LiveParams {
+                tnc: tnc.params(),
+                tx_level: 0,
+            }),
+            PortKind::Soundcard { tnc, tx_level, .. } => Some(LiveParams {
+                tnc: Some(tnc.values()),
+                tx_level: *tx_level,
+            }),
+            PortKind::SoundcardModem {
+                tx_level,
+                txdelay_ms,
+                txtail_ms,
+                ..
+            } => Some(LiveParams {
+                tnc: Some(TncParams {
+                    txdelay_ms: *txdelay_ms,
+                    txtail_ms: *txtail_ms,
+                    ..TncParams::default()
+                }),
+                tx_level: *tx_level,
+            }),
+            PortKind::Axudp { .. } | PortKind::ExternalModem { .. } => None,
+        }
+    }
+
+    /// Gleiche Konfiguration des Port-Tasks (sonst ist ein Neustart nötig),
+    /// abgesehen von [`Self::live_params`] und dem Namen. Gibt ein KISS-Port
+    /// eigene TNC-Parameter auf („Parameter des Geräts verwenden“), ist ein
+    /// Neustart nötig: Gesendete Werte lassen sich nicht zurücknehmen.
     ///
     /// Nur für Ports, deren Konfiguration aus dem Port allein folgt: Bei
     /// Soundkarte und weiterem Modem (ganzer Kanal) sowie beim externen Modem
@@ -895,8 +926,32 @@ impl PortSettings {
         {
             return false;
         }
-        self.port_config() == other.port_config()
+        let gives_up = |t: &Option<LiveParams>| t.is_some_and(|l| l.tnc.is_none());
+        if gives_up(&other.live_params()) && !gives_up(&self.live_params()) {
+            return false;
+        }
+        let fixed = |p: &PortSettings| {
+            let mut c = p.port_config()?;
+            match &mut c {
+                PortConfig::Axudp(a) => a.name.clear(),
+                PortConfig::KissTcp(k) => k.tnc = None,
+                PortConfig::KissSerial(k) => k.tnc = None,
+                _ => {}
+            }
+            Some(c)
+        };
+        fixed(self) == fixed(other)
     }
+}
+
+/// Teil der Kanal-Konfiguration, der nur mit einem Neustart wechselt (ohne
+/// [`PortSettings::live_params`] aller Mitglieder).
+fn channel_fixed(mut c: SoundcardConfig) -> SoundcardConfig {
+    c.tnc = TncParams::default();
+    for m in &mut c.modems {
+        (m.tx_level, m.txdelay_ms, m.txtail_ms) = (0, 0, 0);
+    }
+    c
 }
 
 /// Soundkanäle der Portliste: je eingeschaltetem Soundkarten-Port ein Kanal,
@@ -1050,7 +1105,7 @@ impl Settings {
     /// `new` gleich? Sonst muss die Engine ihn neu starten. Bei Ports eines
     /// Soundkanals (Grundport und weitere Modems) zählt der ganze Kanal:
     /// gleicher Grundport und gleiche Kanal-Konfiguration einschließlich
-    /// aller Mitglieder. Ändert sich ein Mitglied, wird es ein- oder
+    /// aller Mitglieder, abgesehen von [`PortSettings::live_params`]. Ändert sich ein Mitglied, wird es ein- oder
     /// ausgeschaltet, kommt eines dazu oder fällt weg, startet der ganze Kanal
     /// neu. Läuft der Kanal auf beiden Seiten nicht (Grundport aus), gilt er
     /// als gleich. Fehlt der Port auf einer Seite: nicht gleich. Externes
@@ -1068,7 +1123,10 @@ impl Settings {
         }
         match (a.sound_base(), b.sound_base()) {
             (None, None) => a.same_transport(b),
-            (Some(x), Some(y)) => x == y && self.sound_channel(x) == new.sound_channel(y),
+            (Some(x), Some(y)) => {
+                let fixed = |s: &Settings, base| s.sound_channel(base).map(channel_fixed);
+                x == y && fixed(self, x) == fixed(new, y)
+            }
             _ => false,
         }
     }
@@ -4712,11 +4770,31 @@ modem = "afsk1200"
         b.ports[2].link.paclen = 100;
         b.ports[2].name = "anders".into();
         assert!(a.same_port_transport(&b, PortId(11)));
-        // Sendepegel des weiteren Modems: der ganze Kanal startet neu.
+        // Sendepegel, TXDelay und Kanalzugriff: kein Neustart.
         let mut b = a.clone();
-        if let PortKind::SoundcardModem { tx_level, .. } = &mut b.ports[2].kind {
-            *tx_level = 90;
+        if let PortKind::SoundcardModem {
+            tx_level,
+            txdelay_ms,
+            ..
+        } = &mut b.ports[2].kind
+        {
+            (*tx_level, *txdelay_ms) = (90, 210);
         }
+        if let PortKind::Soundcard { tnc, .. } = &mut b.ports[1].kind {
+            (tnc.persist, tnc.slottime_ms) = (192, 20);
+        }
+        assert!(a.same_port_transport(&b, PortId(11)));
+        assert!(a.same_port_transport(&b, PortId(12)));
+        assert!(a.same_port_transport(&b, hub));
+        // Anderes Modem: der ganze Kanal startet neu.
+        let mut b = a.clone();
+        set_modem(
+            &mut b.ports[2],
+            ModemSettings {
+                fx25: 32,
+                ..fsk9600()
+            },
+        );
         assert!(!a.same_port_transport(&b, PortId(11)));
         assert!(!a.same_port_transport(&b, PortId(12)));
         assert!(a.same_port_transport(&b, hub));
@@ -4746,6 +4824,29 @@ modem = "afsk1200"
         let mut b = a.clone();
         b.ports[0].link.paclen = 100;
         assert!(a.same_port_transport(&b, hub));
+    }
+
+    #[test]
+    fn kiss_tnc_params_change_live_but_giving_them_up_restarts() {
+        let with = |use_device, persist| {
+            let mut s = sample();
+            let mut p = kiss_serial(9, "COM7");
+            if let PortKind::KissSerial { tnc, .. } = &mut p.kind {
+                (tnc.use_device, tnc.persist) = (use_device, persist);
+            }
+            s.ports.push(p);
+            s
+        };
+        let same = |a: &Settings, b: &Settings| a.same_port_transport(b, PortId(9));
+        assert!(same(&with(false, 63), &with(false, 192)));
+        assert!(same(&with(true, 63), &with(false, 192)));
+        assert!(same(&with(true, 63), &with(true, 192)));
+        assert!(!same(&with(false, 63), &with(true, 63)));
+        let mut b = with(false, 63);
+        if let Some(PortKind::KissSerial { device, .. }) = b.ports.last_mut().map(|p| &mut p.kind) {
+            *device = "COM8".into();
+        }
+        assert!(!same(&with(false, 63), &b));
     }
 
     #[test]

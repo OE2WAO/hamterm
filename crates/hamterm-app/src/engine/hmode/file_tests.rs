@@ -903,6 +903,41 @@ fn part_state(d: &Duo, name: &str) -> (u64, bool) {
     (have, read_meta(&part).is_some())
 }
 
+/// Paketlänge und Fenster mitten in der Übertragung ändern: Die Datei kommt
+/// trotzdem unversehrt an, der Modus bleibt.
+#[tokio::test(start_paused = true)]
+async fn link_params_changed_during_file() {
+    let mut d = duo();
+    let bytes = data(20 * 1024);
+    let p = src(&d, "mitten.bin", &bytes);
+    send(&mut d, Side::A, &p).unwrap();
+    run_to_half(&mut d, bytes.len() as u64).await;
+    let from = d.log.len();
+    for (paclen, maxframe) in [(60, 1), (200, 7)] {
+        let now = d.a.now_ms();
+        let s = d.a.sessions.get_mut(&d.sa).unwrap();
+        let params = hamterm_ax25::LinkParams {
+            paclen,
+            maxframe,
+            ..s.link.params().clone()
+        };
+        let out = s.link.set_params(params, now);
+        d.a.handle_outputs(d.sa, out);
+        d.run_for(1_000).await;
+    }
+    d.run_for(120_000).await;
+    let short = d.iframes_from(Side::A, from);
+    assert!(short.iter().any(|i| i.len() == 60), "neue Länge genutzt");
+    let tb = last(&d.events(Side::B), TransferDirection::Rx);
+    assert_eq!(
+        (tb.state, tb.crc_ok),
+        (TransferState::Done, Some(true)),
+        "{tb:?}"
+    );
+    assert_eq!(std::fs::read(dl_b(&d).join("mitten.bin")).unwrap(), bytes);
+    assert!(active(&d, Side::A) && active(&d, Side::B));
+}
+
 #[tokio::test(start_paused = true)]
 async fn resume_after_mode_end() {
     let mut d = duo();

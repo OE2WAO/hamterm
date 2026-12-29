@@ -65,7 +65,7 @@ In practice this means:
 
 - Every modem has its own **[[po_sc_tx_level]]** and its own TX delay and TX tail. [[po_md_tnc_hint]]
 - If you switch off the base port, the additional modem is off as well. hamterm then shows "[[port_base_off]]".
-- Changing one of the ports restarts all modems on this sound card.
+- If you change the device, PTT or mode of one of the ports, all modems on this sound card restart. Levels and times apply [without a restart](./parameters#live).
 - The base port can only be deleted once no additional modem depends on it.
 
 At the same slider position, FSK sounds quieter than AFSK. Set the level separately for each modem.

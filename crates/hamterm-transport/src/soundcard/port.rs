@@ -42,13 +42,13 @@ use std::time::{Duration, Instant};
 use hamterm_modem::{
     fx25, new_modem, Demodulator, Fx25Stats, ModemMode, ModemParams, Modulator, RxFrame,
 };
-use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::{TryRecvError, TrySendError};
+use tokio::sync::{mpsc, watch};
 
 use super::access::{AccessDecision, ChannelAccess};
 use super::audio::{AudioIo, AudioOpener, PttOpener};
 use super::ptt::{Ptt, PttConfig};
-use crate::axudp::{PortError, PortEvent, PortHandle, PortId, RAW_CAP};
+use crate::axudp::{LiveParams, PortError, PortEvent, PortHandle, PortId, RAW_CAP};
 use crate::kiss::TncParams;
 
 /// Welcher Kanal des Tongeräts genutzt wird.
@@ -73,6 +73,13 @@ pub struct ModemPortConfig {
     pub txtail_ms: u16,
     /// Fehlerkorrektur beim Senden (FX.25): 16, 32 oder 64 Prüfbyte, 0 = aus.
     pub fx25: u8,
+}
+
+impl ModemPortConfig {
+    /// Sendepegel als Spitzenwert 0.0–1.0.
+    fn level(&self) -> f32 {
+        f32::from(self.tx_level.min(100)) / 100.0
+    }
 }
 
 /// Ein Soundkanal: Tongerät, Kanal, PTT und Kanalzugriff, gemeinsam für
@@ -171,9 +178,25 @@ fn spawn_thread(
     for m in std::mem::take(&mut cfg.modems) {
         let (tx, out) = mpsc::channel::<Vec<u8>>(64);
         let (ev, rx) = mpsc::channel::<PortEvent>(64);
-        handles.push(PortHandle { id: m.id, tx, rx });
+        // Persistenz, Slottime und Vollduplex gelten je Kanal: Maßgeblich
+        // sind die Werte am Grundport (erstes Modem).
+        let (live, live_rx) = watch::channel(LiveParams {
+            tnc: Some(TncParams {
+                txdelay_ms: m.txdelay_ms,
+                txtail_ms: m.txtail_ms,
+                ..cfg.tnc
+            }),
+            tx_level: m.tx_level,
+        });
+        handles.push(PortHandle {
+            id: m.id,
+            tx,
+            rx,
+            live: Some(live),
+        });
         slots.push(Slot {
             cfg: m,
+            live: live_rx,
             out,
             out_closed: false,
             ev,
@@ -296,6 +319,8 @@ fn write_lost(e: io::Error) -> Flow {
 /// Ein Modem des Kanals mit seinem Port nach außen.
 struct Slot {
     cfg: ModemPortConfig,
+    /// Im Betrieb geänderte Werte (siehe [`Port::take_live`]).
+    live: watch::Receiver<LiveParams>,
     out: mpsc::Receiver<Vec<u8>>,
     /// Alle Sender dieses Modem-Ports geschlossen.
     out_closed: bool,
@@ -447,12 +472,12 @@ impl Port {
                 }
             }
         }
+        self.take_live();
         let modems = self
             .slots
             .iter()
             .map(|s| {
-                let level = f32::from(s.cfg.tx_level.min(100)) / 100.0;
-                let (mut modulator, demod) = new_modem(s.cfg.modem, rate, level);
+                let (mut modulator, demod) = new_modem(s.cfg.modem, rate, s.cfg.level());
                 modulator.set_fx25(s.cfg.fx25);
                 ModemDev { modulator, demod }
             })
@@ -514,6 +539,15 @@ impl Port {
         let mut settle_until: Option<Instant> = None;
         loop {
             self.take_waiting()?;
+            // Nach dem Abholen der Frames: Was nach einer Änderung eingereiht
+            // wurde, geht sicher mit den neuen Werten hinaus.
+            if self.take_live() {
+                access.set(self.cfg.tnc);
+                retry_at = None;
+                for (m, s) in d.modems.iter_mut().zip(&self.slots) {
+                    m.modulator.set_level(s.cfg.level());
+                }
+            }
             if self.all_gone() {
                 return Err(Flow::End);
             }
@@ -607,6 +641,28 @@ impl Port {
                 AccessDecision::WaitFor(t) => retry_at = Some(now + t),
             }
         }
+    }
+
+    /// Übernimmt im Betrieb geänderte Werte in die Konfiguration; `true`,
+    /// wenn es welche gab.
+    fn take_live(&mut self) -> bool {
+        let mut any = false;
+        for (i, s) in self.slots.iter_mut().enumerate() {
+            if !s.live.has_changed().unwrap_or(false) {
+                continue;
+            }
+            any = true;
+            let new = *s.live.borrow_and_update();
+            s.cfg.tx_level = new.tx_level;
+            if let Some(t) = new.tnc {
+                s.cfg.txdelay_ms = t.txdelay_ms;
+                s.cfg.txtail_ms = t.txtail_ms;
+                if i == 0 {
+                    self.cfg.tnc = t;
+                }
+            }
+        }
+        any
     }
 
     /// Das nächste Modem mit Wartendem, reihum ab `next_tx`.
@@ -2061,6 +2117,51 @@ mod tests {
             |s| n_at(s, 0, is_up) >= 1 && n_at(s, 1, is_up) >= 1,
         )
         .await;
+    }
+
+    /// Kanalzugriff, TXDelay und Pegel im Betrieb ändern: gilt ab der
+    /// nächsten Aussendung, das Gerät bleibt offen.
+    #[tokio::test]
+    async fn live_params_apply_without_reopen() {
+        let (a, b) = sim_air(RATE);
+        let mut ca = cfg(1);
+        // Sendet damit so gut wie nie.
+        ca.tnc.persist = 0;
+        ca.tnc.slottime_ms = 2550;
+        ca.modems[0].tx_level = 80;
+        let (mut a, mut b) = (station(ca, a), station(cfg(2), b));
+        up(&mut a).await;
+        up(&mut b).await;
+        let f = frame(60, 0x16);
+        a.h.tx.send(f.clone()).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        a.h.live.as_ref().unwrap().send_replace(LiveParams {
+            tnc: Some(TncParams {
+                txdelay_ms: 300,
+                persist: 255,
+                slottime_ms: 10,
+                txtail_ms: 10,
+                full_duplex: false,
+            }),
+            tx_level: 20,
+        });
+        a.h.tx.send(f.clone()).await.unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if let Some(PortEvent::FrameMeasured {
+                level_dbfs,
+                txdelay_ms: Some(ms),
+                ..
+            }) = timeout(left, b.h.rx.recv()).await.expect("kein Rahmen")
+            {
+                assert!((260..=325).contains(&ms), "{ms} ms");
+                // 20 % sind -14 dBFS (80 % wären -2).
+                assert!((-17.0..=-11.0).contains(&level_dbfs), "{level_dbfs} dBFS");
+                break;
+            }
+        }
+        assert_eq!(a.audio.lock().unwrap().opened, 1);
     }
 
     #[tokio::test]

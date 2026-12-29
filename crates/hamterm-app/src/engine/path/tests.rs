@@ -50,6 +50,7 @@ fn engine() -> T {
                 tx_charset: Default::default(),
             },
             tx: crate::engine::state::PortTx::Frames(wtx),
+            live: None,
             generation: 1,
             forwarder: tokio::spawn(async {}),
             up: true,

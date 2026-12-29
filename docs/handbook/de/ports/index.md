@@ -65,7 +65,7 @@ Ein Klick auf den Port in der Titelleiste öffnet ein Menü mit Adresse, Rufzeic
 - **[[po_active]]**: [[po_active_title]] Die Einstellungen bleiben erhalten.
 - **[[po_delete]]** fragt mit **[[po_delete_confirm]]** nach und entfernt den Port beim zweiten Klick.
 
-Viele Änderungen starten den Port neu und trennen dabei offene Verbindungen. Beim Speichern und Löschen warnt hamterm in der Regel vorher:
+Änderungen an Gerät, PTT, Adresse oder Modem starten den Port neu und trennen dabei offene Verbindungen. Alles andere gilt [im laufenden Betrieb](./parameters#live). Beim Speichern und Löschen warnt hamterm in der Regel vorher:
 
 > [[po_warn_one]]
 

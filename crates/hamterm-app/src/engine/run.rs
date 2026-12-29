@@ -15,9 +15,10 @@ use std::time::Duration;
 
 use hamterm_transport::{
     spawn_axudp, spawn_ext_modem, spawn_kiss_serial, spawn_kiss_tcp, spawn_soundcard,
-    ExtModemConfig, ExtModemHandle, PortError, PortEvent, PortHandle, PortId, SoundcardConfig,
+    ExtModemConfig, ExtModemHandle, LiveParams, PortError, PortEvent, PortHandle, PortId,
+    SoundcardConfig,
 };
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, watch};
 
 use super::aprs_net::NetMsg;
 use super::state::{Engine, Port, PortTx, NO_PORT};
@@ -321,7 +322,7 @@ impl Runner {
                 return;
             };
             let h = (self.ext_open)(c).await;
-            self.insert_port_tx(cfg, PortTx::ExtModem(h.tx), h.rx);
+            self.insert_port_tx(cfg, PortTx::ExtModem(h.tx), h.rx, None);
             return;
         }
         let h = match cfg.port_config() {
@@ -376,11 +377,17 @@ impl Runner {
 
     /// Trägt einen geöffneten Port ein und leitet seine Ereignisse weiter.
     fn insert_port(&mut self, cfg: PortSettings, h: PortHandle) {
-        self.insert_port_tx(cfg, PortTx::Frames(h.tx), h.rx);
+        self.insert_port_tx(cfg, PortTx::Frames(h.tx), h.rx, h.live);
     }
 
     /// Wie [`Self::insert_port`] mit beliebigem Sendeweg.
-    fn insert_port_tx(&mut self, cfg: PortSettings, tx: PortTx, mut rx: mpsc::Receiver<PortEvent>) {
+    fn insert_port_tx(
+        &mut self,
+        cfg: PortSettings,
+        tx: PortTx,
+        mut rx: mpsc::Receiver<PortEvent>,
+        live: Option<watch::Sender<LiveParams>>,
+    ) {
         self.generation += 1;
         let generation = self.generation;
         let id = cfg.id;
@@ -407,6 +414,7 @@ impl Runner {
             Port {
                 cfg,
                 tx,
+                live,
                 generation,
                 forwarder,
                 up: false,
@@ -548,9 +556,8 @@ impl Runner {
         self.engine.disconnect_unassigned();
 
         // Schließen, was wegfällt, ausgeschaltet ist, ausgefallen ist oder
-        // einen anderen Transport braucht. Nur Link-Parameter/Zeichensatz
-        // (bei KISS auch der Name) geändert: läuft weiter, gilt ab sofort
-        // (Link-Parameter für neue Verbindungen). Ein ausgefallener Port wird
+        // einen anderen Transport braucht (Gerät, PTT, Modem, Adresse).
+        // Alles andere gilt im laufenden Betrieb (`apply_live`). Ein ausgefallener Port wird
         // auch unverändert neu gestartet (erneuter Versuch durch Speichern).
         // Bei seriellen Ports gehört die Funk-Datenrate zur Port-Konfiguration
         // (`HB` der Kenwood-Folge). Bei Soundkanälen zählt der ganze Kanal
@@ -576,12 +583,45 @@ impl Runner {
             }
         }
         for p in &s.ports {
-            if let Some(port) = self.engine.ports.get_mut(&p.id) {
-                port.cfg = p.clone();
-            }
+            self.apply_live(p);
         }
         // Öffnen, was fehlt (Soundkanäle als Ganzes), „aus“ melden.
         self.open_missing().await;
+    }
+
+    /// Übernimmt geänderte Einstellungen eines weiterlaufenden Ports ohne
+    /// Neustart: Persistenz, Slot-Zeit, TXDelay, Sendepegel usw. ab der
+    /// nächsten Aussendung, die Link-Parameter auch für bestehende
+    /// Verbindungen (siehe [`hamterm_ax25::Link::set_params`]).
+    fn apply_live(&mut self, new: &PortSettings) {
+        let id = new.id;
+        let Some(port) = self.engine.ports.get_mut(&id) else {
+            return;
+        };
+        let old = std::mem::replace(&mut port.cfg, new.clone());
+        if let (Some(tx), Some(v)) = (&port.live, new.live_params()) {
+            // Nur bei einer Änderung melden: KISS sendet sonst bei jedem
+            // Speichern alle Parameter erneut.
+            tx.send_if_modified(|cur| std::mem::replace(cur, v) != v);
+        }
+        if old.link == new.link {
+            return;
+        }
+        let now = self.engine.now_ms();
+        let ids: Vec<_> = self
+            .engine
+            .sessions
+            .iter()
+            .filter(|(_, s)| s.port == id)
+            .map(|(sid, _)| *sid)
+            .collect();
+        for sid in ids {
+            let Some(s) = self.engine.sessions.get_mut(&sid) else {
+                continue;
+            };
+            let out = s.link.set_params(new.link.clone(), now);
+            self.engine.handle_outputs(sid, out);
+        }
     }
 
     fn port_msg(&mut self, m: PortMsg) {
@@ -873,6 +913,8 @@ mod tests {
 
     use std::sync::{Arc, Mutex};
 
+    type LiveEnd = (PortId, watch::Receiver<LiveParams>);
+
     /// Ersatz für `spawn_soundcard`: merkt sich die geöffneten Kanäle und,
     /// wann die Sender (Engine → Modem) jedes Modems zugegangen sind. Wie der
     /// echte Kanal-Thread endet er (Ereignis-Sender zu) erst, wenn alle
@@ -880,6 +922,8 @@ mod tests {
     #[derive(Clone, Default)]
     struct FakeSound {
         opened: Arc<Mutex<Vec<SoundcardConfig>>>,
+        /// Gegenstücke zu `PortHandle::live`, in der Reihenfolge des Öffnens.
+        live: Arc<Mutex<Vec<LiveEnd>>>,
         /// (Kanal-Nr., Port, Zeitpunkt), zu dem der Sender zuging.
         closed: Arc<Mutex<Vec<(usize, PortId, tokio::time::Instant)>>>,
     }
@@ -901,7 +945,14 @@ mod tests {
                     for m in &cfg.modems {
                         let (tx, mut wire) = mpsc::channel::<Vec<u8>>(16);
                         let (etx, rx) = mpsc::channel(16);
-                        handles.push(PortHandle { id: m.id, tx, rx });
+                        let (live, seen) = watch::channel(LiveParams::default());
+                        me.live.lock().unwrap().push((m.id, seen));
+                        handles.push(PortHandle {
+                            id: m.id,
+                            tx,
+                            rx,
+                            live: Some(live),
+                        });
                         evs.push(etx);
                         let closed = me.closed.clone();
                         let id = m.id;
@@ -1055,11 +1106,19 @@ mod tests {
         assert_eq!(t.fake.opened_ids().len(), 1);
         assert_eq!(t.r.engine.ports[&PortId(12)].cfg.link.paclen, 100);
 
-        // Sendepegel des weiteren Modems: der ganze Kanal startet genau
-        // einmal neu, beide alten Sender gehen gleichzeitig zu.
+        // Sendepegel des weiteren Modems: der laufende Kanal übernimmt ihn.
         let mut c = b.clone();
         if let PortKind::SoundcardModem { tx_level, .. } = &mut c.ports[1].kind {
             *tx_level = 90;
+        }
+        t.r.apply(c.clone()).await;
+        assert_eq!(t.fake.opened_ids().len(), 1);
+        assert_eq!(t.fake.live.lock().unwrap()[1].1.borrow().tx_level, 90);
+
+        // Anderes Modem: der ganze Kanal startet genau einmal neu, beide
+        // alten Sender gehen gleichzeitig zu.
+        if let PortKind::SoundcardModem { modem, .. } = &mut c.ports[1].kind {
+            modem.fx25 = 32;
         }
         t.r.apply(c.clone()).await;
         assert_eq!(t.fake.opened_ids().len(), 2);

@@ -81,7 +81,7 @@ Wähle jetzt, wie hamterm den Sender einschaltet. Dafür gibt es eine [eigene An
 
 [[po_sc_tx_level_hint]] Ein **zu hoher** Pegel ist der häufigste Grund, warum man nicht gehört wird: Der Sender begrenzt, und die Töne werden unlesbar.
 
-Der neue Wert gilt nach **[[po_save]]**. Der Port startet dabei neu.
+Der neue Wert gilt nach **[[po_save]]** ab der nächsten Aussendung. Offene Verbindungen bleiben bestehen.
 
 ## Die Felder
 

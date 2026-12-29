@@ -20,7 +20,7 @@ In the **[[nav_terminal]]** you talk to other stations, mailboxes and nodes. Eve
 - `Ctrl` + `Z` sends the input with the end mark ^Z. Many mailboxes use it to finish a mail.
 - `Ctrl` + `X` sends with the cancel character ^X. If text is selected, the key cuts it as usual.
 
-Insert **emojis** with the 🙂 button. Whether they go out as emojis or in a text form such as `:-)` depends on the connection. The picker shows you which.
+Insert **emojis** with the 🙂 button. Whether they go out as emojis or in a text form such as `:-)` depends on the connection. The picker shows you which. In the history they appear larger than the text, and larger still when alone on a line.
 
 ### Has it arrived?
 

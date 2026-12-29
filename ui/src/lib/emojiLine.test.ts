@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { markEmoji } from "./emojiLine";
 import { linkify } from "./linkify";
 
-const emojis = (text: string): string[] => {
+const finde = (text: string, allein: boolean): string[] => {
   const teile = markEmoji(text, linkify(text));
   expect(teile.map((x) => x.value).join("")).toBe(text);
-  return teile.filter((x) => x.kind === "emoji").map((x) => x.value);
+  return teile.flatMap((x) => (x.kind === "emoji" && x.allein === allein ? [x.value] : []));
 };
+const emojis = (text: string): string[] => finde(text, true);
 
 describe("Emoji allein in der Zeile", () => {
   it("einzelnes Emoji, auch zusammengesetzt", () => {
@@ -30,5 +31,12 @@ describe("Emoji allein in der Zeile", () => {
 
   it("nicht bei Text daneben, mehreren Emojis oder Schriftzeichen", () => {
     for (const x of ["Gut 🙂", "🙂 73", "🙂🙂", "🙂 🙂", "©", "™", "1", "#", "", "OE2WAO"]) expect(emojis(x), x).toEqual([]);
+  });
+
+  it("im Text und mehrere nebeneinander: eigene Teile, nicht allein", () => {
+    expect(finde("Gut 🙂 73 👍🏽", false)).toEqual(["🙂", "👍🏽"]);
+    expect(finde("🙂🙂 🇦🇹", false)).toEqual(["🙂🙂", "🇦🇹"]);
+    for (const x of ["©", "™", "1", "#", "", "OE2WAO"]) expect(finde(x, false), x).toEqual([]);
+    expect(finde("https://oe2xzr.at 🙂\n👍", false)).toEqual(["🙂"]);
   });
 });

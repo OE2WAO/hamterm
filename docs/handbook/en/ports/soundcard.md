@@ -81,7 +81,7 @@ Now choose how hamterm switches on the transmitter. There is a [separate guide](
 
 [[po_sc_tx_level_hint]] A level that is **too high** is the most common reason for not being heard: the transmitter limits, and the tones become unreadable.
 
-The new value applies after **[[po_save]]**. The port restarts when you save.
+After **[[po_save]]**, the new value applies from the next transmission. Open connections stay up.
 
 ## The fields
 

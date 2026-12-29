@@ -87,6 +87,7 @@ impl T {
             Port {
                 cfg: port,
                 tx: PortTx::ExtModem(ctx),
+                live: None,
                 generation: 1,
                 forwarder: tokio::spawn(async {}),
                 up: true,

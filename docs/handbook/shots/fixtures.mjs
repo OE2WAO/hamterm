@@ -130,6 +130,8 @@ export function commands(lang, ports, dock = true) {
     aprs_stations: [],
     aprs_messages: [],
     aprs_beacon_status: { state: "off" },
+    aprs_bulletins: [],
+    aprs_objects: [],
     aprs_routes: [],
     load_tabs: null,
     put_tabs: null,

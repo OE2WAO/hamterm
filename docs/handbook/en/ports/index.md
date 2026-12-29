@@ -65,7 +65,7 @@ Clicking a port in the title bar opens a menu with its address, callsigns and th
 - **[[po_active]]**: [[po_active_title]] The settings are kept.
 - **[[po_delete]]** asks **[[po_delete_confirm]]** and removes the port on the second click.
 
-Many changes restart the port and end open connections. When you save or delete, hamterm usually warns you first:
+Changes to the device, PTT, address or modem restart the port and end open connections. Everything else applies [while the port is running](./parameters#live). When you save or delete, hamterm usually warns you first:
 
 > [[po_warn_one]]
 

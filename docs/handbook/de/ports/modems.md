@@ -65,7 +65,7 @@ Das bedeutet in der Praxis:
 
 - Jedes Modem hat einen eigenen **[[po_sc_tx_level]]** sowie ein eigenes TX-Delay und TX-Tail. [[po_md_tnc_hint]]
 - Schaltest du den Grundport aus, ist auch das weitere Modem aus. hamterm zeigt dann „[[port_base_off]]“.
-- Eine Änderung an einem der Ports startet alle Modems auf dieser Soundkarte neu.
+- Änderst du an einem der Ports Gerät, PTT oder Verfahren, starten alle Modems auf dieser Soundkarte neu. Pegel und Zeiten gelten [ohne Neustart](./parameters#live).
 - Der Grundport lässt sich erst löschen, wenn kein weiteres Modem mehr daran hängt.
 
 FSK klingt bei gleichem Regler leiser als AFSK. Stelle den Pegel deshalb für jedes Modem getrennt ein.

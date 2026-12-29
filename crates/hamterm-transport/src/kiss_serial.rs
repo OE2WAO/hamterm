@@ -19,12 +19,12 @@
 //! Linux: `serialport` ohne `libudev` gebaut; die Port-Liste kommt dann aus
 //! `/sys/class/tty` (Beschreibung aus den USB-Angaben in sysfs).
 
-use crate::axudp::{should_report, PortError, PortEvent, PortHandle, PortId, RAW_CAP};
+use crate::axudp::{should_report, LiveParams, PortError, PortEvent, PortHandle, PortId, RAW_CAP};
 use crate::kiss::{kiss_encode, kiss_param_frames, KissDecoder, KissItem, TncParams, FEND};
 use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
-use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::{TryRecvError, TrySendError};
+use tokio::sync::{mpsc, watch};
 
 /// Abstand zwischen zwei Versuchen, das Gerät (wieder) zu öffnen.
 pub const REOPEN_INTERVAL: Duration = Duration::from_secs(5);
@@ -494,9 +494,13 @@ where
     let (ev, rx) = mpsc::channel::<PortEvent>(64);
     let id = cfg.id;
     let ev_err = ev.clone();
+    let (live, live_rx) = watch::channel(LiveParams {
+        tnc: cfg.tnc,
+        tx_level: 0,
+    });
     let spawned = std::thread::Builder::new()
         .name(format!("kiss-serial-{}", cfg.device))
-        .spawn(move || run_serial(opener, cfg, timing, out, ev));
+        .spawn(move || run_serial(opener, cfg, timing, out, ev, live_rx));
     let thread = match spawned {
         Ok(t) => Some(t),
         Err(e) => {
@@ -506,7 +510,8 @@ where
             None
         }
     };
-    (PortHandle { id, tx, rx }, thread)
+    let live = Some(live);
+    (PortHandle { id, tx, rx, live }, thread)
 }
 
 /// Warum eine Sitzung (geöffnetes Gerät) endet.
@@ -524,6 +529,8 @@ struct Port {
     timing: KissSerialTiming,
     out: mpsc::Receiver<Vec<u8>>,
     ev: mpsc::Sender<PortEvent>,
+    /// Im Betrieb geänderte TNC-Parameter.
+    live: watch::Receiver<LiveParams>,
     /// Letzte selbsttätige Einschaltfolge (Drossel, siehe `reinit_gap`).
     last_reinit: Option<Instant>,
     /// Geschätztes Ende der laufenden Aussendung.
@@ -541,6 +548,7 @@ fn run_serial<O>(
     timing: KissSerialTiming,
     out: mpsc::Receiver<Vec<u8>>,
     ev: mpsc::Sender<PortEvent>,
+    live: watch::Receiver<LiveParams>,
 ) where
     O: FnMut() -> io::Result<Box<dyn SerialIo>>,
 {
@@ -549,6 +557,7 @@ fn run_serial<O>(
         timing,
         out,
         ev,
+        live,
         last_reinit: None,
         tx: TxClock::default(),
         last_init_error: None,
@@ -630,6 +639,10 @@ impl Port {
             match self.out.try_recv() {
                 Ok(frame) => {
                     if let Some(io) = io.as_deref_mut() {
+                        // Geänderte Parameter vor dem nächsten Frame.
+                        if self.live.has_changed().unwrap_or(false) {
+                            self.send_params(io)?;
+                        }
                         let res = io
                             .write_all(&kiss_encode(self.cfg.channel, &frame))
                             .and_then(|()| io.flush());
@@ -696,8 +709,9 @@ impl Port {
         }
     }
 
-    /// Sendet die TNC-Parameter, falls eingestellt.
+    /// Sendet die TNC-Parameter, falls eingestellt (den neuesten Stand).
     fn send_params(&mut self, io: &mut Dev) -> Result<(), Flow> {
+        self.cfg.tnc = self.live.borrow_and_update().tnc;
         let Some(p) = self.cfg.tnc else {
             return Ok(());
         };
@@ -744,6 +758,10 @@ impl Port {
         // Seit wann `cmd:` ohne folgendes `C0` steht.
         let mut cmd_seen: Option<Instant> = None;
         loop {
+            // Geänderte Parameter gleich senden, nicht erst mit einem Frame.
+            if self.live.has_changed().unwrap_or(false) {
+                self.send_params(io)?;
+            }
             self.pump(Some(io))?;
             if self.ev.is_closed() {
                 return Err(Flow::End);
@@ -1455,6 +1473,30 @@ mod tests {
         assert_eq!(fake.written(), expected);
         // Nach „KISS ON\r“ (8 Byte) zuerst TXDELAY 300 ms auf Kanal 2.
         assert_eq!(&fake.written()[8..12], &[0xC0, 0x21, 30, 0xC0]);
+        drop(h);
+        ends_cleanly(t).await;
+    }
+
+    #[tokio::test]
+    async fn changed_tnc_params_sent_without_reopen() {
+        let fake = Fake::default();
+        let mut c = cfg(KissInit::Custom);
+        c.init_lines = vec!["KISS ON".into()];
+        let (mut h, t) = spawn_fake(c, fake.clone());
+        assert_eq!(next(&mut h).await, PortEvent::Up);
+        let p = TncParams {
+            persist: 192,
+            ..Default::default()
+        };
+        h.live.as_ref().unwrap().send_replace(LiveParams {
+            tnc: Some(p),
+            tx_level: 0,
+        });
+        // Einschaltfolge nur einmal, danach nur die Parameter.
+        let mut want = b"KISS ON\r".to_vec();
+        want.extend(kiss_param_frames(0, &p).concat());
+        until(|| fake.written() == want).await;
+        assert!(h.rx.try_recv().is_err());
         drop(h);
         ends_cleanly(t).await;
     }

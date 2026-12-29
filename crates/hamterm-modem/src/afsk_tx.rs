@@ -76,6 +76,10 @@ impl Modulator for AfskModulator {
     fn set_fx25(&mut self, check: u8) {
         self.fx25 = check;
     }
+
+    fn set_level(&mut self, level: f32) {
+        self.level = level.clamp(0.0, 1.0);
+    }
 }
 
 #[cfg(test)]

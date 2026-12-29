@@ -8,7 +8,9 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::UdpSocket;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
+
+use crate::kiss::TncParams;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -121,6 +123,21 @@ pub struct PortHandle {
     pub id: PortId,
     pub tx: mpsc::Sender<Vec<u8>>,
     pub rx: mpsc::Receiver<PortEvent>,
+    /// Werte, die der Port im Betrieb übernimmt; `None`: hat keine (AXUDP).
+    pub live: Option<watch::Sender<LiveParams>>,
+}
+
+/// Was ein Port ohne Neustart übernimmt, ab der nächsten Aussendung (bzw.
+/// nach dem nächsten Öffnen, wenn er gerade nicht läuft).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LiveParams {
+    /// KISS: an den TNC zu sendende Parameter, `None`: die des Geräts gelten
+    /// (Gesendetes nimmt das nicht zurück, dafür muss der Port neu starten).
+    /// Soundkarte: am Grundport alle Werte, an einem weiteren Modem nur
+    /// TXDelay und TXTail.
+    pub tnc: Option<TncParams>,
+    /// Sendepegel 0–100 (nur Soundkarte).
+    pub tx_level: u8,
 }
 
 /// Frame + FCS als Datagramm-Nutzlast.
@@ -157,7 +174,12 @@ fn spawn_with(cfg: AxudpConfig, keepalive_every: Duration) -> PortHandle {
     let (ev_tx, rx) = mpsc::channel::<PortEvent>(64);
     let id = cfg.id;
     tokio::spawn(run(cfg, keepalive_every, tx_rx, ev_tx));
-    PortHandle { id, tx, rx }
+    PortHandle {
+        id,
+        tx,
+        rx,
+        live: None,
+    }
 }
 
 /// Ordnet einen Fehler beim Binden des lokalen Ports zu.

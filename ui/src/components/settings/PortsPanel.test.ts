@@ -378,7 +378,7 @@ describe("PortsPanel", () => {
     const c = mount(PortsPanel, { target: ziel });
     (ziel.querySelector("button[data-edit]") as HTMLButtonElement).click();
     await tick();
-    tippen(ziel, "p-name", "Neu");
+    tippen(ziel, "p-host", "10.0.0.1");
     absenden(ziel);
     await warten();
     expect(ziel.querySelector("#p-warn")).not.toBeNull();
@@ -876,7 +876,7 @@ describe("PortsPanel", () => {
     unmount(c);
   });
 
-  it("TNC-Parameter ändern startet den Port neu (Warnung bei offener Verbindung)", async () => {
+  it("TNC-Parameter gelten ohne Neustart; zurück zu den Werten des Geräts warnt bei offener Verbindung", async () => {
     const s = basis();
     s.ports.push({ id: 4, name: "DW", kind: { type: "kiss_tcp", host: "127.0.0.1", port: 8001, channel: 0 }, link: LINK, tx_charset: "Windows1252" });
     loadSettings(s);
@@ -892,10 +892,20 @@ describe("PortsPanel", () => {
     await warten();
     (ziel.querySelector("#p-tnc-device") as HTMLInputElement).click();
     await tick();
+    tippen(ziel, "p-persist", "192");
+    absenden(ziel);
+    await warten();
+    expect(ziel.querySelector("#p-warn")).toBeNull();
+    expect(saveSettings).toHaveBeenCalledTimes(2);
+    // Gesendete Werte nimmt nur ein Neustart zurück.
+    (ziel.querySelector("button[data-edit]") as HTMLButtonElement).click();
+    await warten();
+    (ziel.querySelector("#p-tnc-device") as HTMLInputElement).click();
+    await tick();
     absenden(ziel);
     await warten();
     expect(ziel.querySelector("#p-warn")).not.toBeNull();
-    expect(saveSettings).toHaveBeenCalledTimes(1);
+    expect(saveSettings).toHaveBeenCalledTimes(2);
     unmount(c);
   });
 
