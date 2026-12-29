@@ -20,7 +20,7 @@ The last three are not part of every release.
 ## Windows
 
 1. Open the downloaded file.
-2. If Windows reports "Windows protected your PC", click **More info** and then **Run anyway**. The message appears because the installer is [not signed yet](../help/code-signing).
+2. If Windows reports "Windows protected your PC", click **More info** and then **Run anyway**. The message appears because the installer is not signed yet. Signing through the SignPath Foundation is in preparation, see the [code signing policy](../help/code-signing).
 3. Follow the installer. Administrator rights are not needed.
 
 ## Debian, Ubuntu, Mint and Raspberry Pi

@@ -20,7 +20,7 @@ Die letzten drei gibt es nicht bei jedem Release.
 ## Windows
 
 1. Öffne die heruntergeladene Datei.
-2. Meldet Windows „Der Computer wurde durch Windows geschützt“, klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Die Meldung erscheint, weil der Installer [noch nicht signiert](../help/code-signing) ist.
+2. Meldet Windows „Der Computer wurde durch Windows geschützt“, klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Die Meldung erscheint, weil der Installer noch nicht signiert ist. Die Signatur über die SignPath Foundation ist in Vorbereitung, siehe [Code-Signatur und Datenschutz](../help/code-signing).
 3. Folge dem Installer. Administratorrechte sind nicht nötig.
 
 ## Debian, Ubuntu, Mint und Raspberry Pi
