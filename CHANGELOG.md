@@ -7,8 +7,11 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 ### Geändert
 - **Emojis im Terminal besser erkennbar:** Ein Emoji mitten im Text erscheint jetzt so groß wie bisher ein einzelnes, und ein Emoji allein in seiner Zeile noch etwas größer.
 - **Port-Parameter bei laufender Verbindung ändern:** PACLEN, MAXFRAME, N2, T1 und T3 gelten nach dem Speichern sofort auch für offene Verbindungen; schon eingereihte Daten gehen noch in der bisherigen Paketlänge hinaus. Persistenz, Slot-Zeit, TX-Delay, TX-Tail und Sendepegel gelten ab der nächsten Aussendung. Bisher startete der Port dabei neu und trennte alles, bei der Soundkarte samt allen weiteren Modems. Neu gestartet wird nur noch, wenn du Gerät, PTT, Adresse oder Modem änderst oder bei KISS zu den Werten des Geräts zurückkehrst; hamterm warnt dann vor dem Trennen.
+- **Antworten auf Fernsteuerbefehle richtig bezeichnet:** Vor diesen automatisch gesendeten Texten steht im TERMINAL jetzt „Automatische Antwort“ statt „Begrüßung“.
+- **Später dazugekommene können bald mitlesen:** Im hamterm-Modus beginnt das Packen jetzt nach 15 Minuten neu, sobald wieder Text gesendet wird. Wer erst später zuhört oder ein Paket verpasst hat, sieht den Text im MONITOR damit spätestens dann statt erst nach rund 16.000 Zeichen. Entscheidend ist die Version der sendenden Station; ältere Versionen verstehen das ohne Änderung.
 
 ### Behoben
+- **Falscher Klartext im MONITOR:** Verpasste ein Port beim Mithören einer Verbindung im hamterm-Modus ein Paket, zeigte der MONITOR (und TRACE) danach oft Kauderwelsch als Klartext. Jetzt steht dort, dass der Text noch nicht lesbar ist, bis der Sender neu beginnt. Kommt das fehlende Paket noch, erscheint sein Text samt den wartenden.
 - **Karte unter Windows:** Eine veraltete Kachel wurde manchmal nicht erneuert, wenn sie im selben Moment gelesen wurde. hamterm versucht es jetzt gleich noch einmal.
 
 ## [0.10.2] – 2026-12-29

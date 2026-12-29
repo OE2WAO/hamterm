@@ -103,6 +103,7 @@
   "term_reconnect_other": "Changer de port ou de chemin …",
   "term_ended": "Connexion terminée",
   "term_greeting": "Message d'accueil",
+  "term_auto_reply": "Réponse automatique",
   "term_output": "Sortie",
   "tab_unread": "non lu",
   "composer_label": "Saisie",

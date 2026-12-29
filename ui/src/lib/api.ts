@@ -164,7 +164,7 @@ export type EngineEvent =
   | { type: "Path"; id: SessionId; info: PathInfo }
   | { type: "Delivered"; id: SessionId; send: number }
   /** Begrüßung auf eingehender Verbindung gesendet; `send` wie bei `Delivered`. */
-  | { type: "Greeting"; id: SessionId; text: string; send: number }
+  | { type: "Greeting"; id: SessionId; text: string; send: number; reply?: boolean }
   /** Eingehender Anruf abgewiesen (nur Protokoll, kein Tab). */
   | {
       type: "IncomingRejected";

@@ -619,6 +619,9 @@ pub enum Event {
         id: SessionId,
         text: String,
         send: u64,
+        /// Antwort auf einen Fernsteuerbefehl statt Begrüßung.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reply: bool,
     },
     /// Zielstation (letzte Weiterverbindung, sonst Gegenstelle) hat sich mit
     /// der Kennzeile als hamterm ausgewiesen (`version` = `Some`) bzw. die
@@ -1024,6 +1027,7 @@ mod tests {
 "
                 .into(),
                 send: 7,
+                reply: false,
             },
             Event::ShuttingDown,
             Event::PeerDetected {
@@ -1158,6 +1162,7 @@ mod tests {
             id: SessionId(5),
             text: "x".into(),
             send: 7,
+            reply: false,
         })
         .unwrap();
         assert_eq!(j, r#"{"type":"Greeting","id":5,"text":"x","send":7}"#);

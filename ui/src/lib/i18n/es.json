@@ -103,6 +103,7 @@
   "term_reconnect_other": "Cambiar puerto o ruta …",
   "term_ended": "Conexión cerrada",
   "term_greeting": "Saludo",
+  "term_auto_reply": "Respuesta automática",
   "term_output": "Salida",
   "tab_unread": "sin leer",
   "composer_label": "Entrada",

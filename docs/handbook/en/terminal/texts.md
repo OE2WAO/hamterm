@@ -75,6 +75,7 @@ If a line from the other station starts with `//`, hamterm answers by itself:
 
 Upper and lower case make no difference. You can send the same commands to other hamterm stations: just type them. Many packet programs know some of them too.
 
+- In the terminal, these answers are marked **[[term_auto_reply]]**, your greeting **[[term_greeting]]**.
 - You can switch off the answers with **[[st_remote]]** under **[[nav_settings]] › [[set_station]] › [[set_nav_callsign]]**.
 - hamterm answers 20 commands per minute and connection at most.
 - Mailboxes and digis from your contacts get no answer, so that two automatic systems do not keep each other busy. Enter such stations with the correct type for this reason.

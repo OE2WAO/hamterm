@@ -74,7 +74,7 @@ Whatever you send in plain text is in the file, including passwords and the text
 
 ## Packed text
 
-Stations in [hamterm mode](../terminal/hamterm-mode) send their text packed. The monitor shows the characters transmitted and, below them, the **[[mon_plain]]**. If you start listening in the middle of a connection, it may take a while until it becomes readable.
+Stations in [hamterm mode](../terminal/hamterm-mode) send their text packed. The monitor shows the characters transmitted and, below them, the **[[mon_plain]]**. If you start listening in the middle of a connection, or your port misses a packet, it may take a while until it becomes readable. If the station sends with hamterm 0.10.3 or newer, it is usually the first text after 15 minutes at most.
 
 ## Your connections
 

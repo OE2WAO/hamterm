@@ -324,6 +324,14 @@ describe("Terminal-Zustand aus Ereignissen", () => {
 describe("eingehende Verbindungen: Begrüßung, Abweisung, Tab-Fokus", () => {
   beforeEach(resetTerminal);
 
+  it("remote_answer_is_not_marked_as_greeting", () => {
+    offen(1, true);
+    applyEvent({ type: "Greeting", id: 1, text: "73\n", send: 8, reply: true });
+    const e = get(transcripts)[1].find((x) => x.k === "cmd");
+    expect(e).toMatchObject({ k: "cmd", text: "73", send: 8, reply: true });
+    expect(e).not.toHaveProperty("greeting");
+  });
+
   it("greeting_appears_as_marked_own_entry", () => {
     offen(1, true);
     applyEvent({ type: "Greeting", id: 1, text: "Hallo\nzweite Zeile\n", send: 7 });

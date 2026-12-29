@@ -103,6 +103,7 @@
   "term_reconnect_other": "Port oder Pfad ändern …",
   "term_ended": "Verbindung getrennt",
   "term_greeting": "Begrüßung",
+  "term_auto_reply": "Automatische Antwort",
   "term_output": "Ausgabe",
   "tab_unread": "ungelesen",
   "composer_label": "Eingabe",

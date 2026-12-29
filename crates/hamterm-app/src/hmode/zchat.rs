@@ -6,7 +6,9 @@
 //!
 //! Beide Seiten beginnen mit `DICT_V1` als Verlauf. Nach `RESET_AFTER` Byte
 //! Klartext (bzw. nach einer roh gesendeten Nachricht) wird neu vorgeladen
-//! (Verlauf = nur Wörterbuch); der Block trägt dann `FLAG_RESET`.
+//! (Verlauf = nur Wörterbuch); der Block trägt dann `FLAG_RESET`. Dasselbe
+//! geschieht beim ersten Block und alle `REFRESH_AFTER_MS`, damit später
+//! dazugekommene Stationen bald mitlesen können (`ChatZ::set_time`).
 //! Nutzdaten eines Blocks: `[flag] ++ bitstrom`.
 
 use super::frame::MAX_PAYLOAD;
@@ -18,6 +20,8 @@ pub const DICT_VERSION: u8 = 1;
 pub const DICT_V1: &[u8] = include_bytes!("dict/v1.txt");
 /// Klartext-Byte seit dem letzten Vorladen, ab denen neu vorgeladen wird.
 pub const RESET_AFTER: usize = 16 * 1024;
+/// Zeit seit dem letzten Vorladen, ab der die nächste Nachricht neu vorlädt.
+pub const REFRESH_AFTER_MS: u64 = 15 * 60 * 1000;
 /// Flag-Bit im ersten Nutzbyte: vor diesem Block neu vorladen.
 pub const FLAG_RESET: u8 = 0x01;
 
@@ -41,6 +45,9 @@ pub struct ChatZ {
     since: usize,
     /// Nach `Raw` muss der nächste Block neu vorladen.
     need_reset: bool,
+    /// Uhrzeit laut `set_time` und Zeitpunkt des letzten Vorladens.
+    now: u64,
+    loaded_at: Option<u64>,
 }
 
 impl Default for ChatZ {
@@ -55,6 +62,20 @@ impl ChatZ {
             m: hzc::Matcher::fresh_from(&hzc::model().dict),
             since: 0,
             need_reset: false,
+            now: 0,
+            loaded_at: None,
+        }
+    }
+
+    /// Vor einer Nachricht: aktuelle Zeit in Millisekunden. Beim ersten Mal
+    /// und nach `REFRESH_AFTER_MS` lädt der nächste Block neu vor.
+    pub fn set_time(&mut self, now: u64) {
+        self.now = now;
+        if self
+            .loaded_at
+            .is_none_or(|t| now.saturating_sub(t) >= REFRESH_AFTER_MS)
+        {
+            self.need_reset = true;
         }
     }
 
@@ -62,6 +83,7 @@ impl ChatZ {
     fn preload(&mut self) {
         self.m.reset_to(&hzc::model().dict);
         self.since = 0;
+        self.loaded_at = Some(self.now);
     }
 
     /// Packt eine Nachricht (bzw. ein Stück ≤ 250 Byte).

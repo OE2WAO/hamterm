@@ -193,8 +193,9 @@ Offset  Länge  Inhalt
 - Jeder entpackte Block wird an den Verlauf angehängt; Verweise beziehen sich auf Wörterbuch + bisherigen Verlauf dieser Richtung.
 - **RESET** (Flag 0x01): Vor dem Entpacken wird der Verlauf auf das Wörterbuch zurückgesetzt („neu vorladen“). Der Sender setzt RESET
   - beim ersten CHAT/1 nach einem roh gesendeten Stück (CHAT/0, oder ein Stück, das nicht gepackt wurde),
-  - wenn der Klartext seit dem letzten Vorladen zusammen mit dem neuen Stück `RESET_AFTER = 16384` Byte überschreiten würde.
-- Der erste Block nach Modusbeginn braucht kein RESET (beide Seiten beginnen beim Wörterbuch).
+  - wenn der Klartext seit dem letzten Vorladen zusammen mit dem neuen Stück `RESET_AFTER = 16384` Byte überschreiten würde,
+  - ab hamterm 0.10.3 auch beim ersten CHAT/1 nach Modusbeginn und beim ersten Stück, das mindestens 15 Minuten nach dem letzten Vorladen gesendet wird. So können Stationen, die später dazukommen oder ein Paket verpasst haben, bald mitlesen.
+- Der Empfänger muss RESET jederzeit annehmen. Der erste Block nach Modusbeginn braucht kein RESET (beide Seiten beginnen beim Wörterbuch); ältere Versionen senden ihn ohne.
 - Nach einem Fehler nimmt der Entpacker nur noch Blöcke mit RESET an (Sperre); die Engine beendet den Modus ohnehin beim ersten Fehler.
 
 ### Codec hzc1 (Bitstrom)

@@ -1696,8 +1696,10 @@ async fn settings_change_applies_to_next_sabm() {
         info.contains("\rHello DL1ABC, welcome to OE5DXL-3"),
         "{info:?}"
     );
-    b.until("Greeting", |e| matches!(e, Event::Greeting { .. }))
-        .await;
+    b.until("Greeting", |e| {
+        matches!(e, Event::Greeting { reply: false, .. })
+    })
+    .await;
 
     s.incoming.accept = AcceptMode::None;
     b.cmd(Command::ApplySettings(s));
@@ -2523,6 +2525,11 @@ async fn remote_commands_info_name_rt_quit() {
     assert!(!t.lines().any(|l| l.starts_with("//")), "{t}");
     a.send(sa, "//QUIT\n");
     until_text(&mut a, sa, "Auf Wiederhören Mike!").await;
+    // Bei B heißt der Text „Automatische Antwort“, nicht „Begrüßung“.
+    b.until("Abschied als Antwort", |e| {
+        matches!(e, Event::Greeting { text, reply: true, .. } if text.contains("Auf Wiederhören"))
+    })
+    .await;
     a.wait_state(sa, LinkState::Disconnected).await;
 }
 

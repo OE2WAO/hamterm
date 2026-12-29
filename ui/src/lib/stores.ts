@@ -170,6 +170,8 @@ export type Entry =
       failed?: boolean;
       /** Automatische Begrüßung (CTEXT) auf eingehender Verbindung. */
       greeting?: true;
+      /** Automatische Antwort auf einen Fernsteuerbefehl. */
+      reply?: true;
       /** Eingefrorener Zustellstatus (aus einer ersetzten Sitzung); sonst über `send` + `delivered`. */
       acked?: boolean;
       time: number;
@@ -1398,7 +1400,7 @@ export function applyEvent(e: EngineEvent): void {
       delivered.update((d) => ({ ...d, [`${e.id}:${e.send}`]: true }));
       break;
     case "Greeting":
-      addEntry(e.id, { k: "cmd", uid: ++cmdSeq, text: e.text.replace(/[\r\n]+$/, ""), send: e.send, greeting: true, time: Date.now() });
+      addEntry(e.id, { k: "cmd", uid: ++cmdSeq, text: e.text.replace(/[\r\n]+$/, ""), send: e.send, ...(e.reply ? { reply: true as const } : { greeting: true as const }), time: Date.now() });
       break;
     case "IncomingRejected":
       logTick.update((n) => n + 1);

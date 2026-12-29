@@ -103,6 +103,7 @@
   "term_reconnect_other": "Cambia porta o percorso …",
   "term_ended": "Connessione chiusa",
   "term_greeting": "Saluto",
+  "term_auto_reply": "Risposta automatica",
   "term_output": "Uscita",
   "tab_unread": "non letti",
   "composer_label": "Ingresso",

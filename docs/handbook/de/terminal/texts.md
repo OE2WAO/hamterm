@@ -75,6 +75,7 @@ Beginnt eine Zeile der Gegenstelle mit `//`, antwortet hamterm selbst:
 
 Groß- und Kleinschreibung ist egal. Dieselben Befehle kannst du auch an andere hamterm-Stationen senden: Tippe sie einfach ein. Viele Packet-Programme kennen einen Teil davon ebenfalls.
 
+- Im Terminal steht vor diesen Antworten **[[term_auto_reply]]**, vor deiner Begrüßung **[[term_greeting]]**.
 - Ausschalten kannst du die Antworten mit **[[st_remote]]** unter **[[nav_settings]] › [[set_station]] › [[set_nav_callsign]]**.
 - hamterm beantwortet höchstens 20 Befehle je Minute und Verbindung.
 - Mailboxen und Digis aus deinen Kontakten bekommen keine Antwort, damit sich nicht zwei Automaten gegenseitig beschäftigen. Trage solche Stationen deshalb mit dem richtigen Typ ein.

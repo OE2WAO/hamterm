@@ -103,6 +103,7 @@
   "term_reconnect_other": "Change port or path …",
   "term_ended": "Connection closed",
   "term_greeting": "Greeting",
+  "term_auto_reply": "Automatic reply",
   "term_output": "Output",
   "tab_unread": "unread",
   "composer_label": "Input",

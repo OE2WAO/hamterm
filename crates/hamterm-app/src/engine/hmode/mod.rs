@@ -866,11 +866,16 @@ impl Engine {
     /// Chat-Block für ein Stück Klartext: gepackt (CHAT/1), wenn der Modus
     /// packt und es kürzer wird, sonst roh (CHAT/0).
     fn hm_chat_block(&mut self, id: SessionId, part: &[u8]) -> Block {
+        let now = self.now_ms();
         let z = match self.sessions.get_mut(&id).map(|s| &mut s.hmode) {
             Some(HState::Active(a)) => a.z.as_mut(),
             _ => None,
         };
-        match z.map(|z| z.pack(part)) {
+        let packed = z.map(|z| {
+            z.set_time(now);
+            z.pack(part)
+        });
+        match packed {
             Some(Packed::Z(payload)) => Block {
                 channel: CH_CHAT,
                 kind: KIND_TEXT_Z,

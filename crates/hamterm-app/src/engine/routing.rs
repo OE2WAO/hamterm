@@ -223,7 +223,12 @@ impl Engine {
                 if let Some(s) = self.sessions.get_mut(&id) {
                     s.sid_sent_to = Some(remote.to_string());
                 }
-                self.emit(Event::Greeting { id, text, send })
+                self.emit(Event::Greeting {
+                    id,
+                    text,
+                    send,
+                    reply: false,
+                })
             }
             Ok(_) => {}
             Err(e) => self.debug(port, format!("Begrüßung nicht gesendet: {e}")),

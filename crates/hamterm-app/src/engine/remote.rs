@@ -466,7 +466,12 @@ impl Engine {
                         s.rt_probe = Some((token, t));
                     }
                 }
-                self.emit(Event::Greeting { id, text, send })
+                self.emit(Event::Greeting {
+                    id,
+                    text,
+                    send,
+                    reply: true,
+                })
             }
             Err(e) => self.debug(
                 port,

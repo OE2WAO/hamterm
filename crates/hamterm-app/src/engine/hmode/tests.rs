@@ -950,6 +950,29 @@ async fn split_and_merged_packets() {
     assert_eq!(state(&d, Side::A), HamtermState::Active);
 }
 
+/// Wer später dazukommt, soll bald mitlesen können: Der erste Block nach dem
+/// Modusbeginn und der erste nach 15 Minuten laden neu vor.
+#[tokio::test(start_paused = true)]
+async fn chat_reloads_dictionary_every_15_minutes() {
+    let mut d = duo();
+    d.events(Side::B);
+    let lines = sample_lines();
+    let mut sent = String::new();
+    let mut flags = Vec::new();
+    for (n, wait) in [1_000, 800_000, 120_000, 1_000].into_iter().enumerate() {
+        let from = d.log.len();
+        d.a.send_user(d.sa, &lines[n]).unwrap();
+        d.run_for(wait).await;
+        sent += &lines[n];
+        let blocks = blocks_from(&d, Side::A, from);
+        assert_eq!(blocks[0].kind, 1, "gepackt: {blocks:?}");
+        flags.push(blocks[0].payload[0] & FLAG_RESET);
+    }
+    // Gesendet nach 0 s, 1 s, 801 s und 921 s.
+    assert_eq!(flags, [FLAG_RESET, 0, 0, FLAG_RESET]);
+    assert_eq!(text_of(&d.events(Side::B)), sent);
+}
+
 #[tokio::test(start_paused = true)]
 async fn incompressible_chat_roundtrip() {
     let mut d = duo();

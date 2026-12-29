@@ -74,7 +74,7 @@ Was du im Klartext sendest, steht in der Datei, auch Passwörter und der Text vo
 
 ## Gepackter Text
 
-Stationen im [hamterm-Modus](../terminal/hamterm-mode) senden Text gepackt. Der Monitor zeigt die übertragenen Zeichen und darunter den **[[mon_plain]]**. Hörst du erst mitten in einer Verbindung zu, kann es etwas dauern, bis er lesbar wird.
+Stationen im [hamterm-Modus](../terminal/hamterm-mode) senden Text gepackt. Der Monitor zeigt die übertragenen Zeichen und darunter den **[[mon_plain]]**. Hörst du erst mitten in einer Verbindung zu oder verpasst dein Port ein Paket, kann es etwas dauern, bis er lesbar wird. Sendet die Station mit hamterm 0.10.3 oder neuer, ist es meist der erste Text nach spätestens 15 Minuten.
 
 ## Deine Verbindungen
 
