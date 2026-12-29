@@ -21,7 +21,7 @@ Die letzten drei gibt es nicht bei jedem Release.
 
 1. Öffne die heruntergeladene Datei.
 2. Meldet Windows „Der Computer wurde durch Windows geschützt“, klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Die Meldung erscheint, weil der Installer nicht signiert ist. Wie du prüfst, ob die Datei echt ist, steht unter [Echtheit prüfen](../help/code-signing#verify).
-3. Folge dem Installer. Administratorrechte sind nicht nötig.
+3. Folge dem Installer und lass den vorgeschlagenen Ordner stehen. Administratorrechte sind nicht nötig: hamterm wird nur für dich installiert, deshalb geht `Program Files` nicht.
 
 ## Debian, Ubuntu, Mint und Raspberry Pi
 

@@ -2,6 +2,11 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
+## Noch nicht veröffentlicht
+
+### Behoben
+- **Windows-Installer:** Wählt man einen Ordner ohne Schreibrechte wie `Program Files`, erklärt der Installer das jetzt und bietet den üblichen Ordner an. Bisher kam „Fehler beim Überschreiben der Datei“, und nach „Ignorieren“ blieben eine Verknüpfung ohne Programm und ein Eintrag zurück, der sich nicht deinstallieren ließ. Einen solchen Eintrag räumt der neue Installer beim Start weg.
+
 ## [0.10.1] – 2026-12-29
 
 ### Neu

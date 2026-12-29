@@ -21,7 +21,7 @@ The last three are not part of every release.
 
 1. Open the downloaded file.
 2. If Windows reports "Windows protected your PC", click **More info** and then **Run anyway**. The message appears because the installer is not signed. How to check that the file is genuine is described under [Checking a download](../help/code-signing#verify).
-3. Follow the installer. Administrator rights are not needed.
+3. Follow the installer and keep the suggested folder. Administrator rights are not needed: hamterm is installed for you only, so `Program Files` does not work.
 
 ## Debian, Ubuntu, Mint and Raspberry Pi
 
