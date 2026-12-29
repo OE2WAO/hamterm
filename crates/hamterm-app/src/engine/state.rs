@@ -447,6 +447,18 @@ impl Engine {
         self.monitor_debug(port, text, raw);
     }
 
+    /// Meldung zu einer Verbindung: im Monitor wie `debug`, im Protokoll auf
+    /// Stufe Info mit beiden Rufzeichen. Keine Inhalte, keine Geheimnisse.
+    pub(super) fn link_note(&self, port: PortId, link: &SessionLink, text: &str) {
+        tracing::info!(
+            target: TARGET_ENGINE,
+            "Verbindung {} > {}: {text}",
+            link.local(),
+            link.remote()
+        );
+        self.monitor_debug(port, text.to_string(), Vec::new());
+    }
+
     /// Meldung der Anmelde-Automatik: im Monitor wie `debug`, im Protokoll
     /// auf Stufe Info. Nennt nur Rufzeichen, nie Passwörter oder Antworten.
     pub fn login_note(&self, port: PortId, text: impl Into<String>) {
@@ -712,6 +724,7 @@ impl Engine {
                         }
                     }
                     LinkOutput::Delivered(s) => {
+                        self.hm_delivered(id);
                         drain_done |= self
                             .sessions
                             .get(&id)
@@ -733,6 +746,10 @@ impl Engine {
                     }
                     LinkOutput::Reset => {
                         self.emit(Event::SessionReset { id });
+                        self.hm_log(
+                            id,
+                            "neu aufgebaut, ohne getrennt zu sein (Daten können fehlen)",
+                        );
                         // Ein laufender Knotenschritt des Pfads ist damit verloren.
                         self.path_reset(id);
                         // Daten können fehlen oder doppelt sein: Übertragung scheitert.

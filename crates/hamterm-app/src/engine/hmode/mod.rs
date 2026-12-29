@@ -102,6 +102,24 @@ pub(super) fn offer_ms(p: &hamterm_ax25::LinkParams) -> u64 {
     link_wait_ms(OFFER_TIMEOUT_MS, p)
 }
 
+/// Frist (ms) für die Antwort der Gegenstelle auf Angebot bzw. Handshake:
+/// wie `offer_ms`, auf langsamen Wegen nach dem gemessenen T1 (vor der
+/// ersten Messung je Digipeater länger). So lange kann die Gegenstelle mit
+/// Wiederholungen brauchen, ohne dass die Verbindung abbricht.
+pub(super) fn answer_ms(link: &crate::engine::session_link::SessionLink) -> u64 {
+    let p = link.params();
+    offer_ms(p).max(
+        link.stats()
+            .t1_ms
+            .saturating_mul(u64::from(p.n2))
+            .saturating_add(TAIL_EXTRA_MS),
+    )
+}
+
+/// Abstand (ms), in dem eine fällige Frist erneut geprüft wird, solange
+/// Eigenes noch unbestätigt ist.
+const PENDING_RECHECK_MS: u64 = 1_000;
+
 /// Nachlauf nach dem Modusende (siehe `TAIL_MS`).
 pub(super) struct Tail {
     dec: BlockDecoder,
@@ -194,6 +212,19 @@ pub(super) struct Active {
 }
 
 impl HState {
+    /// Frist für die Antwort auf Angebot bzw. Handshake, falls eine läuft.
+    fn answer_deadline(&mut self) -> Option<&mut u64> {
+        match self {
+            HState::Offered { deadline, .. } => Some(deadline),
+            HState::Active(a) => a
+                .sec
+                .as_mut()
+                .filter(|s| !s.ready())
+                .and_then(|s| s.deadline.as_mut()),
+            HState::Off => None,
+        }
+    }
+
     /// Nächste Frist des Modus (Angebot, Zähler, Datei-Kanäle). Ein
     /// gehaltener Blockanfang hat im Modus keine Frist (siehe `hm_tick`).
     pub(super) fn deadline(&self) -> Option<u64> {
@@ -389,11 +420,10 @@ impl Engine {
             tx_unanswered: 0,
             sec,
         }));
-        let port = s.port;
         let target = self.target(id).unwrap_or_default();
-        self.debug(
-            port,
-            format!("hamterm-Modus mit {target} aktiv (Version {version})"),
+        self.hm_log(
+            id,
+            &format!("hamterm-Modus mit {target} aktiv (Version {version})"),
         );
         self.hm_emit(id, None, HamtermStats::default());
         if version < sec::VERSION_SEC {
@@ -432,7 +462,7 @@ impl Engine {
         let Some(s) = self.sessions.get_mut(&id) else {
             return;
         };
-        let deadline = now + offer_ms(s.link.params());
+        let deadline = now + answer_ms(&s.link);
         let Some(s) = self.sessions.get_mut(&id) else {
             return;
         };
@@ -854,6 +884,30 @@ impl Engine {
         }
     }
 
+    /// Eine eigene Aussendung ist bestätigt: Die Frist für die Antwort
+    /// zählt ab jetzt, nicht ab dem Einreihen.
+    pub(super) fn hm_delivered(&mut self, id: SessionId) {
+        let now = self.now_ms();
+        let Some(s) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        if s.link.has_pending_data() {
+            return;
+        }
+        let until = now + answer_ms(&s.link);
+        if let Some(d) = s.hmode.answer_deadline() {
+            *d = until;
+        }
+    }
+
+    /// Meldung zum Modus: im Monitor wie `debug`, im Protokoll auf Stufe
+    /// Info mit der Verbindung. Nennt keine Inhalte und keine Schlüssel.
+    pub(super) fn hm_log(&self, id: SessionId, text: &str) {
+        if let Some(s) = self.sessions.get(&id) {
+            self.link_note(s.port, &s.link, text);
+        }
+    }
+
     /// Modus beenden: gehaltene Bytes als Text ausgeben, bei `send_bye`
     /// BYE senden, `Hamterm` (aus) mit `why` melden. Ohne Modus wirkungslos.
     pub(super) fn hm_end(&mut self, id: SessionId, why: &str, send_bye: bool) {
@@ -955,7 +1009,7 @@ impl Engine {
         }
         // Lief die Verschlüsselung, bleibt die Eingabe gesperrt (9.6 Punkt 5).
         self.hm_enc_mode_ended(id, enc_was_on);
-        self.debug(port, format!("hamterm-Modus beendet: {why}"));
+        self.hm_log(id, &format!("hamterm-Modus beendet: {why}"));
         if send_bye && was_active {
             // Nach dem Handshake mit Prüfzeichen, vorher ohne (9.3).
             let payload = session
@@ -1162,11 +1216,17 @@ impl Engine {
         let Some(s) = self.sessions.get_mut(&id) else {
             return;
         };
-        let port = s.port;
+        // Eigenes ist noch unterwegs: Die Gegenstelle kann nicht geantwortet
+        // haben. Geht es gar nicht durch, trennt der Link von selbst.
+        if s.link.has_pending_data() {
+            if let Some(d) = s.hmode.answer_deadline() {
+                *d = (*d).max(now + PENDING_RECHECK_MS);
+            }
+        }
         if matches!(s.hmode, HState::Offered { deadline, .. } if deadline <= now) {
             s.hmode = HState::Off;
             let target = self.target(id).unwrap_or_default();
-            self.debug(port, format!("hamterm-Modus: keine Antwort von {target}"));
+            self.hm_log(id, &format!("hamterm-Modus: keine Antwort von {target}"));
             self.hm_emit(
                 id,
                 Some("Keine Antwort auf das Angebot".into()),
@@ -1187,7 +1247,8 @@ impl Engine {
             if a.sec.as_ref().is_some_and(|x| !x.ready() && x.deadline.is_some_and(|d| d <= now)));
         if auth_late {
             // HELLO bzw. CONFIRM nicht innerhalb der Absprache-Zeitgrenze (9.3).
-            self.debug(port, format!("hamterm-Modus: {WHY_AUTH_TIMEOUT}"));
+            let detail = self.hm_sec_mut(id).map_or("", |s| s.waiting_for());
+            self.hm_log(id, &format!("hamterm-Modus: Es fehlte {detail}"));
             self.hm_end(id, WHY_AUTH_TIMEOUT, true);
             return;
         }

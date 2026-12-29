@@ -549,6 +549,43 @@ async fn forged_confirm_ends_mode() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn handshake_survives_a_long_radio_gap() {
+    // Kurze Fristen wie bei 9600 Baud. Ab HELLO_A geht nichts mehr durch.
+    let link = LinkParams {
+        t1_init_ms: 2_000,
+        t1_max_ms: 10_000,
+        ..LinkParams::default()
+    };
+    let wait = super::offer_ms(&link);
+    let (a, b) = (Sta::new(), Sta::new());
+    let mut gap = false;
+    let mut d = duo_prep2(
+        |_| {},
+        |_| {},
+        move |side, f| {
+            gap |= side == Side::A && has_block(&f.info, CH_CONTROL, CTRL_HELLO);
+            !gap
+        },
+        link,
+        |e| a.apply(e),
+        |e| b.apply(e),
+    );
+    // Beide Seiten warten länger als die Frist, der Link wiederholt noch.
+    let until = d.a.now_ms() + wait + 5_000;
+    while d.a.now_ms() < until {
+        d.run_dropping(500).await;
+    }
+    assert_eq!(state(&d, Side::A), HamtermState::Active);
+    assert_eq!(state(&d, Side::B), HamtermState::Active);
+    // Der Weg geht wieder: Die Prüfung wird fertig.
+    d.run_for(30_000).await;
+    for side in [Side::A, Side::B] {
+        let i = last_info(&d.events(side));
+        assert!(i.security.is_some() && !i.authenticating, "{side:?}: {i:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn handshake_times_out_without_answer() {
     let wait = super::offer_ms(&LinkParams::default());
     // HELLO_A kommt nie an (durch Text ersetzt): B gibt nach der Frist auf.

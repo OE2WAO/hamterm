@@ -12,7 +12,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::enc::{Enc, EncryptionInfo, ENC_ROOM};
-use super::{offer_ms, HState, Rx};
+use super::{answer_ms, offer_ms, HState, Rx};
 use crate::engine::state::Engine;
 use crate::engine::{CommandReply, Event, SessionId, TransferState};
 use crate::hmode::frame::{Block, CH_CHAT, CH_CONTROL, CH_FILE};
@@ -176,6 +176,16 @@ pub(super) struct Sec {
 }
 
 impl Sec {
+    /// Worauf der Handshake noch wartet (Protokoll).
+    pub(super) fn waiting_for(&self) -> &'static str {
+        match self.phase {
+            Phase::WaitHelloB(_) => "der Schlüssel der angerufenen Station (HELLO)",
+            Phase::WaitHelloA(_) => "der Schlüssel der rufenden Station (HELLO)",
+            Phase::WaitConfirm(_) => "die Bestätigung der angerufenen Station (CONFIRM)",
+            Phase::Busy | Phase::Ready(_) => "nichts",
+        }
+    }
+
     fn new(phase: Phase, own: (&OwnKey, &str), v_off: u8, v_agr: u8, deadline: u64) -> Sec {
         Sec {
             phase,
@@ -306,8 +316,7 @@ impl Engine {
         v_agr: u8,
     ) -> Option<Box<Sec>> {
         let seen = self.hm_seen_call(id)?;
-        let p = self.sessions.get(&id)?.link.params();
-        let deadline = self.now_ms() + offer_ms(p);
+        let deadline = self.now_ms() + answer_ms(&self.sessions.get(&id)?.link);
         let sec = Sec::new(Phase::Busy, (&key, &seen), v_off, v_agr, deadline);
         let mut sec = Box::new(sec);
         sec.phase = Phase::WaitHelloB(key);
@@ -343,15 +352,15 @@ impl Engine {
         let mut data = crate::text::encode_tx(&format!("{line}\n"), cs);
         data.extend_from_slice(&crate::hmode::frame::encode(&block)?);
         let sid = self.link_send(id, &data)?;
-        let p = self
+        let wait = self
             .sessions
             .get_mut(&id)
             .map(|s| {
                 s.hidden_sends.insert(sid);
-                s.link.params().clone()
+                answer_ms(&s.link)
             })
             .ok_or_else(|| format!("Sitzung {} nicht vorhanden", id.0))?;
-        let deadline = self.now_ms() + offer_ms(&p);
+        let deadline = self.now_ms() + wait;
         let mut sec = Box::new(Sec::new(Phase::Busy, (key, &seen), v_off, v_agr, deadline));
         sec.phase = Phase::WaitHelloA(Box::new(hs));
         Ok(sec)
@@ -459,9 +468,7 @@ impl Engine {
                 }
             }
             Err(detail) => {
-                if let Some(port) = self.sessions.get(&id).map(|s| s.port) {
-                    self.debug(port, format!("hamterm-Modus: {AUTH_FAILED}: {detail}"));
-                }
+                self.hm_log(id, &format!("hamterm-Modus: {AUTH_FAILED}: {detail}"));
                 // Vor dem Abschluss: BYE ohne Prüfzeichen (Sitzung nicht bereit).
                 self.hm_end(id, AUTH_FAILED, true);
             }
@@ -499,7 +506,7 @@ impl Engine {
         let now = self.now_ms();
         let s = self.sessions.get_mut(&id).ok_or(NOT_READY)?;
         s.hidden_sends.insert(sid);
-        let deadline = now + offer_ms(s.link.params());
+        let deadline = now + answer_ms(&s.link);
         if let Some(sec) = self.hm_sec_mut(id) {
             // Frist für das CONFIRM ab dem Senden von HELLO_A.
             sec.deadline = Some(deadline);

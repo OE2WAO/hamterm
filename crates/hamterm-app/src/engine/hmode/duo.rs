@@ -259,9 +259,18 @@ impl Duo {
     /// Lässt `ms` vergehen: Fristen beider Engines der Reihe nach, nach
     /// jedem Schritt `tick` und `pump`.
     pub async fn run_for(&mut self, ms: u64) {
+        self.run_with(ms, true).await;
+    }
+
+    /// Wie `run_for`, aber jeder Frame geht unterwegs verloren.
+    pub async fn run_dropping(&mut self, ms: u64) {
+        self.run_with(ms, false).await;
+    }
+
+    async fn run_with(&mut self, ms: u64, keep: bool) {
         // Zuvor von Befehlen erzeugte Frames zuerst zustellen: sonst springt die Uhr
         // zur nächsten Frist (T1), bevor sie ankommen.
-        self.pump();
+        self.pump_with(|_, _| keep);
         let end = self.a.now_ms() + ms;
         loop {
             let now = self.a.now_ms();
@@ -275,7 +284,7 @@ impl Duo {
             tokio::time::advance(std::time::Duration::from_millis(next - now)).await;
             self.a.tick();
             self.b.tick();
-            self.pump();
+            self.pump_with(|_, _| keep);
             if next >= end {
                 return;
             }

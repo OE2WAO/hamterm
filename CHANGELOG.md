@@ -13,6 +13,8 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Persistenz und Slot-Zeit** stehen jetzt in OPTIONEN → PORTS unter „Erweitert (AX.25-Parameter)“, mit empfohlenen Werten. „Standardwerte“ setzt sie mit zurück. Bei KISS sind sie einstellbar, wenn „Parameter des Geräts verwenden“ ausgeschaltet ist, bei weiteren Modems einer Soundkarte gelten die Werte des Grundports.
 
 ### Behoben
+- **hamterm-Modus auf langsamen Wegen:** hamterm brach die Absprache beim Verbinden nach fester Zeit ab, auch wenn die Nachricht wegen Wiederholungen noch unterwegs war („Authentisierung: keine Antwort“). Jetzt zählt die Frist erst ab der Zustellung und richtet sich nach Laufzeit und Digipeatern. Am besten wirkt das, wenn beide Stationen diese Version haben.
+- **Protokolldatei:** Beginn und Ende des hamterm-Modus samt Grund und jeder Neuaufbau einer bestehenden Verbindung werden jetzt festgehalten, damit sich ein Abbruch nachträglich klären lässt.
 - **Windows-Installer:** Wählt man einen Ordner ohne Schreibrechte wie `Program Files`, erklärt der Installer das jetzt und bietet den üblichen Ordner an. Bisher kam „Fehler beim Überschreiben der Datei“, und nach „Ignorieren“ blieben eine Verknüpfung ohne Programm und ein Eintrag zurück, der sich nicht deinstallieren ließ. Einen solchen Eintrag räumt der neue Installer beim Start weg.
 
 ## [0.10.1] – 2026-12-29
