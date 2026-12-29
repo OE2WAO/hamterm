@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use hamterm_aprs::parse::{Body, Packet};
 use hamterm_aprs::stations::{heard_by, NET_PORT, OBJECT_KEY_PREFIX};
+use hamterm_aprs::types::PosReport;
 use hamterm_aprs::{Position, Symbol};
 use serde::Serialize;
 
@@ -19,7 +20,7 @@ pub struct HeardPath {
     pub digis: Vec<String>,
     pub gate: Option<String>,
     /// Gateway desselben Rufzeichens, falls `gate` seinen Standort nicht
-    /// sendet (nur bei Ballonen).
+    /// sendet (nur bei Objekten); in Großbuchstaben wie die meisten Stationen.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub near: Option<String>,
     /// Zahl der Baken auf diesem Weg.
@@ -29,11 +30,12 @@ pub struct HeardPath {
 
 /// Funkwege der Station `key`, gleiche Wege zusammengefasst, in der
 /// Reihenfolge des ersten Empfangs. Für Objekte und Items leer: gehört wird
-/// deren Absender, nicht das Objekt an seiner Position. Ausnahme Ballone:
-/// Die Sonde sendet kein APRS, ihr Empfänger meldet sie als Objekt. Der
-/// Absender ist also der, der sie gehört hat.
+/// deren Absender, nicht das Objekt an seiner Position. Ausnahme ist, was
+/// sich bewegt (`moving`): Ballone, Schiffe, Flugzeuge senden selbst kein
+/// APRS, eine Station meldet sie. Der Weg führt dann zu deren Absender.
 pub fn heard_paths(rows: &[AprsFrameRow], key: &str) -> Vec<HeardPath> {
     let object = key.strip_prefix(OBJECT_KEY_PREFIX);
+    let mut moves = false;
     let mut out: Vec<HeardPath> = Vec::new();
     let mut index = HashMap::new();
     for row in rows {
@@ -42,9 +44,11 @@ pub fn heard_paths(rows: &[AprsFrameRow], key: &str) -> Vec<HeardPath> {
         };
         let net = row.port == NET_PORT;
         let (pos, digis, gate, near) = if let Some(name) = object {
-            let Some(pos) = balloon_pos(&pkt, name) else {
+            let Some(report) = object_report(&pkt, name) else {
                 continue;
             };
+            moves |= moving(report);
+            let pos = report.pos;
             let near = net.then(|| gate_of_same_call(&pkt)).flatten();
             (pos, Vec::new(), Some(pkt.src.clone()), near)
         } else {
@@ -81,6 +85,9 @@ pub fn heard_paths(rows: &[AprsFrameRow], key: &str) -> Vec<HeardPath> {
         out[i].count += 1;
         out[i].last_ms = row.ts_ms;
     }
+    if object.is_some() && !moves {
+        return Vec::new();
+    }
     out
 }
 
@@ -89,8 +96,15 @@ const BALLOON: Symbol = Symbol {
     code: 'O',
 };
 
-/// Position des Ballons `name`, wenn `pkt` ihn meldet (nicht löscht).
-fn balloon_pos(pkt: &Packet, name: &str) -> Option<Position> {
+/// Ballon (auch gelandet) oder Objekt mit Geschwindigkeit. Eine geänderte
+/// Position allein zählt nicht (Aktivitäten, korrigierte Standorte); beim
+/// Wettersymbol steht an derselben Stelle der Wind.
+fn moving(r: &PosReport) -> bool {
+    r.symbol == BALLOON || (r.symbol.code != '_' && r.speed_kmh.is_some_and(|v| v > 0.0))
+}
+
+/// Bericht des Objekts oder Items `name`, wenn `pkt` es meldet (nicht löscht).
+fn object_report<'a>(pkt: &'a Packet, name: &str) -> Option<&'a PosReport> {
     match &pkt.body {
         Body::Object {
             name: n,
@@ -103,7 +117,7 @@ fn balloon_pos(pkt: &Packet, name: &str) -> Option<Position> {
             alive: true,
             report,
             ..
-        } if n == name && report.symbol == BALLOON => Some(report.pos),
+        } if n == name => Some(report),
         _ => None,
     }
 }
@@ -113,7 +127,7 @@ fn gate_of_same_call(pkt: &Packet) -> Option<String> {
     let base = |c: &str| c.split('-').next().unwrap_or(c).to_ascii_uppercase();
     let q = pkt.path.iter().position(|h| h.call.starts_with("qA"))?;
     let gate = &pkt.path.get(q + 1)?.call;
-    (*gate != pkt.src && base(gate) == base(&pkt.src)).then(|| gate.clone())
+    (*gate != pkt.src && base(gate) == base(&pkt.src)).then(|| gate.to_ascii_uppercase())
 }
 
 #[cfg(test)]
@@ -190,5 +204,33 @@ mod tests {
             "OE2ABC>APRS,qAR,OE2XZR-10:;RELAIS   *131100h4748.10N/01302.69Er",
         )];
         assert!(heard_paths(&relay, "obj:RELAIS").is_empty());
+    }
+
+    #[test]
+    fn moving_objects_lead_to_their_sender() {
+        let obj = |sender: &str, name: &str, data: &str| {
+            format!("{sender}>APRS,TCPIP*,qAS,oe2abc:;{name:<9}*131100z{data}")
+        };
+        let rows = vec![
+            net(1, &obj("OE2ABC-15", "SCHIFF", "4748.10N/01302.69Es122/000")),
+            net(
+                2,
+                &obj("OE2ABC-15", "SCHIFF", "4748.20N/01302.69Es122/012MS TEST"),
+            ),
+            // Ohne Geschwindigkeit, nur verschoben.
+            net(3, &obj("OE2ABC-15", "GIPFEL", "4748.10N/01302.69E.")),
+            net(4, &obj("OE2ABC-15", "GIPFEL", "4748.90N/01302.69E.")),
+            // Wetterobjekt: Windrichtung und Windgeschwindigkeit.
+            net(
+                5,
+                &obj("OE2ABC-15", "WETTER", "4748.10N/01302.69E_230/012g004t029"),
+            ),
+        ];
+        let h = heard_paths(&rows, "obj:SCHIFF");
+        assert_eq!(h.len(), 2, "auch die Position im Stillstand");
+        assert_eq!(h[0].gate.as_deref(), Some("OE2ABC-15"));
+        assert_eq!(h[0].near.as_deref(), Some("OE2ABC"));
+        assert!(heard_paths(&rows, "obj:GIPFEL").is_empty());
+        assert!(heard_paths(&rows, "obj:WETTER").is_empty());
     }
 }

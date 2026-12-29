@@ -9,7 +9,7 @@ export interface HeardPath {
   pos: Position;
   digis: string[];
   gate: string | null;
-  /** Ballon: Gateway desselben Rufzeichens, falls der Empfänger seinen Standort nicht sendet. */
+  /** Objekt: Gateway desselben Rufzeichens, falls der Empfänger seinen Standort nicht sendet. */
   near?: string;
   count: number;
   last_ms: number;

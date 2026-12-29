@@ -108,6 +108,7 @@ export function aprsData(lang) {
       ],
       aprs_bulletins_read: null,
       aprs_bulletins: [],
+      aprs_objects: [],
       aprs_beacon_status: { state: "running", from: "OE0AAA", every_min: 30, last_ms: NOW - 6 * MIN, next_ms: NOW + 24 * MIN, ports: [2] },
       aprs_net_status: { state: "connected", addr: "aprs.example:14580", verified: true, retry_ms: null, missing: [], since_ms: NOW - 60 * MIN },
       aprs_passcode_check: true,

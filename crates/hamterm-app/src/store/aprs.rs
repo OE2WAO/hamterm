@@ -7,7 +7,7 @@ use rusqlite::{params, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
 use super::{map_err, Store};
-use crate::engine::{BulletinSpec, BulletinState, OwnBulletin};
+use crate::engine::{BulletinSpec, BulletinState, OwnBulletin, OwnObject};
 
 pub(super) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS aprs_frames (
     id INTEGER PRIMARY KEY,
@@ -45,15 +45,18 @@ CREATE TABLE IF NOT EXISTS aprs_own_bulletins (
     last_ms INTEGER,
     sent_rf INTEGER NOT NULL DEFAULT 0,
     sent_net INTEGER NOT NULL DEFAULT 0
-);";
+);
+CREATE TABLE IF NOT EXISTS aprs_own_objects (id INTEGER PRIMARY KEY, own_call TEXT NOT NULL, data TEXT NOT NULL);";
 
 /// Tabellen, die eine Datenbank der Version 6 haben muss
-/// (`aprs_own_bulletins` seit 0.10.1, ohne Schema-Anhebung ergänzt).
+/// (`aprs_own_bulletins` seit 0.10.1, `aprs_own_objects` seit 0.10.2, ohne
+/// Schema-Anhebung ergänzt).
 pub(super) const TABLES: &[&str] = &[
     "aprs_frames",
     "aprs_messages",
     "aprs_peers",
     "aprs_own_bulletins",
+    "aprs_own_objects",
 ];
 
 /// Weg der Nachrichten eines Gesprächs (Umschalter je Gespräch).
@@ -501,6 +504,47 @@ impl Store {
         Ok(())
     }
 
+    /// Eigene Objekte des Rufzeichens; Unlesbares entfällt wie bei den Bulletins.
+    pub fn aprs_own_objects(&self, own_call: &str) -> Result<Vec<OwnObject>, String> {
+        let mut st = self
+            .conn
+            .prepare("SELECT id, data FROM aprs_own_objects WHERE own_call = ?1 ORDER BY id")
+            .map_err(map_err)?;
+        let rows = st
+            .query_map([own_call], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(map_err)?;
+        let all: Vec<(i64, String)> = rows.collect::<Result<_, _>>().map_err(map_err)?;
+        Ok(all
+            .into_iter()
+            .filter_map(|(id, data)| {
+                let o: OwnObject = serde_json::from_str(&data).ok()?;
+                Some(OwnObject { id, ..o })
+            })
+            .collect())
+    }
+
+    /// Eigenes Objekt anlegen (`id` 0) bzw. ersetzen; liefert die Kennung.
+    pub fn aprs_own_object_save(&self, o: &OwnObject) -> Result<i64, String> {
+        let data = serde_json::to_string(o).map_err(|e| e.to_string())?;
+        self.conn
+            .execute(
+                "INSERT OR REPLACE INTO aprs_own_objects (id, own_call, data) \
+                 VALUES (nullif(?1, 0), ?2, ?3)",
+                params![o.id, o.own_call, data],
+            )
+            .map_err(map_err)?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn aprs_own_object_delete(&self, id: i64) -> Result<(), String> {
+        self.conn
+            .execute("DELETE FROM aprs_own_objects WHERE id = ?1", [id])
+            .map_err(map_err)?;
+        Ok(())
+    }
+
     /// Umschalter der Gespräche des Rufzeichens, die nicht auf Automatik stehen.
     pub fn aprs_routes(&self, own_call: &str) -> Result<Vec<(String, AprsRoute)>, String> {
         let mut st = self
@@ -600,6 +644,58 @@ mod tests {
         let n: i64 = s
             .conn
             .query_row("SELECT count(*) FROM aprs_own_bulletins", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn own_objects_roundtrip_and_skip_unreadable() {
+        use crate::engine::{BulletinWay, ObjectRepeat, ObjectSpec, ObjectState};
+        use hamterm_aprs::object::{ObjectKind, ObjectText};
+        let s = Store::open_memory().unwrap();
+        let mut o = OwnObject {
+            id: 0,
+            own_call: "OE2WAO".into(),
+            spec: ObjectSpec {
+                content: ObjectText {
+                    kind: ObjectKind::Item,
+                    name: "RELAIS".into(),
+                    symbol: "/r".into(),
+                    pos: Some(hamterm_aprs::Position {
+                        lat: 47.80171,
+                        lon: 13.04483,
+                    }),
+                    text: "Übung".into(),
+                    exercise: true,
+                },
+                repeat: ObjectRepeat::Always,
+                way: BulletinWay::Both,
+            },
+            name: "RELAIS".into(),
+            text: "UEBUNG: Uebung".into(),
+            state: ObjectState::Ending,
+            created_ms: 1,
+            until_ms: None,
+            next_ms: 3,
+            last_ms: Some(4),
+            sent_rf: true,
+            sent_net: false,
+            waiting: false,
+            kills: 2,
+        };
+        o.id = s.aprs_own_object_save(&o).unwrap();
+        o.kills = 1;
+        assert_eq!(s.aprs_own_object_save(&o).unwrap(), o.id);
+        assert_eq!(s.aprs_own_objects("OE2WAO").unwrap(), [o.clone()]);
+        assert!(s.aprs_own_objects("OE2WAO-9").unwrap().is_empty());
+        s.conn
+            .execute("UPDATE aprs_own_objects SET data = '{}'", [])
+            .unwrap();
+        assert!(s.aprs_own_objects("OE2WAO").unwrap().is_empty());
+        s.aprs_own_object_delete(o.id).unwrap();
+        let n: i64 = s
+            .conn
+            .query_row("SELECT count(*) FROM aprs_own_objects", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 0);
     }

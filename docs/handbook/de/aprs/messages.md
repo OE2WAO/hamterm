@@ -62,7 +62,7 @@ Andere Stationen können deine Station mit kurzen Nachrichten abfragen. hamterm 
 | `?APRSD` | Stationen, die du in den letzten 30 Minuten direkt über Funk gehört hast |
 | `?APRSH OE0BBB-9` | ob und wann du diese Station gehört hast |
 | `?APRSM` | sendet noch offene Nachrichten an den Fragenden gleich noch einmal; ohne offene Nachrichten „No messages“, bei angehaltenen oder aufgegebenen deren Anzahl („Messages on hold: 1“) |
-| `?APRSO` | deine Objekte; hamterm sendet keine und antwortet „No objects“ |
+| `?APRSO` | die Namen deiner [Objekte](./objects); ohne Objekte „No objects“ |
 | `?WX?` oder `?WX` | „No weather service active“, denn hamterm sendet keine Wetterdaten |
 | `?IGATE?` oder `?IGATE` | „No IGate service active“, denn hamterm ist kein IGate |
 | `?VER`, `?APRSV` oder `?ABOUT` | Programm und Version, zum Beispiel „hamterm 0.10.0“ |

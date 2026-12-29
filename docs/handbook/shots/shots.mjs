@@ -454,6 +454,27 @@ export const SHOTS = [
     },
   },
   {
+    name: "aprs-object",
+    height: 1100,
+    dock: false,
+    adjust(data, lang) {
+      withAprs(data, lang);
+      const de = lang === "de";
+      data.aprs_object_preview = { info: `;${de ? "SAMMELPL " : "ASSEMBLY "}*251200z4751.22N\\01307.14E?UEBUNG: ${de ? "Tor 2" : "Gate 2"}`, cut: false };
+    },
+    async setup(page, lang) {
+      await portsUp(page);
+      await openView(page, APRS);
+      await page.locator('[data-testid="aprs-obj-new"]').click();
+      await page.locator('[data-tpl="meet"]').click();
+      const map = await page.locator(".mapwrap .map").boundingBox();
+      await page.mouse.click(map.x + map.width * 0.62, map.y + map.height * 0.38);
+      await page.locator("#obj-text").fill(lang === "de" ? "Tor 2" : "Gate 2");
+      await page.locator("#obj-exercise").check();
+      await page.waitForLoadState("networkidle");
+    },
+  },
+  {
     name: "aprs-setup",
     height: 1960,
     dock: false,

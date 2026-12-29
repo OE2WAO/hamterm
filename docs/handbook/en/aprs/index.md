@@ -42,4 +42,5 @@ Stations disappear after 24 hours without a sign of life. You can change this un
 - [Setting up APRS](./setup): position, beacon, ports, NET
 - [Using the map](./map): tracks, weather, keyboard shortcuts
 - [Messages](./messages)
+- [Placing objects](./objects): assembly point, hazard, repeater
 - [Map sources](./sources): other maps, use without internet

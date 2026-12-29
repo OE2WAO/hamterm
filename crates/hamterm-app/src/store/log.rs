@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::stations::normalize;
 use super::{map_err, Store};
-use crate::engine::{AprsEmergency, BulletinSent};
+use crate::engine::{AprsEmergency, BulletinSent, ObjectSent};
 
 /// `last_ms` = letzte bekannte Zeit der Sitzung (Grundlage für das Ende
 /// bei Programmende).
@@ -67,6 +67,10 @@ pub enum EndReason {
     TestAlarm,
     /// Keine Verbindung: eigenes APRS-Bulletin gesendet.
     Bulletin,
+    /// Keine Verbindung: eigenes APRS-Objekt gesetzt oder geändert.
+    Object,
+    /// Keine Verbindung: eigenes APRS-Objekt gelöscht.
+    ObjectRemoved,
     /// Unbekannter Wert in der Datenbank (beschädigt o. Ä.): beendet, Grund
     /// unbekannt – nie „läuft“.
     Unknown,
@@ -141,6 +145,8 @@ impl EndReason {
             EndReason::Emergency => "Emergency",
             EndReason::TestAlarm => "TestAlarm",
             EndReason::Bulletin => "Bulletin",
+            EndReason::Object => "Object",
+            EndReason::ObjectRemoved => "ObjectRemoved",
             EndReason::Unknown => "Unknown",
         }
     }
@@ -157,6 +163,8 @@ impl EndReason {
             "Emergency" => EndReason::Emergency,
             "TestAlarm" => EndReason::TestAlarm,
             "Bulletin" => EndReason::Bulletin,
+            "Object" => EndReason::Object,
+            "ObjectRemoved" => EndReason::ObjectRemoved,
             other => {
                 tracing::warn!("Logbuch: unbekannter Beendigungsgrund {other:?}");
                 EndReason::Unknown
@@ -343,6 +351,35 @@ impl Store {
                     b.port,
                     b.port_name,
                     b.text,
+                ],
+            )
+            .map_err(map_err)?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Eigenes APRS-Objekt gesetzt, geändert oder gelöscht: abgeschlossener
+    /// Eintrag ohne Verbindung, mit Position.
+    pub fn log_object(&self, o: &ObjectSent) -> Result<i64, String> {
+        let end = if o.removed {
+            EndReason::ObjectRemoved
+        } else {
+            EndReason::Object
+        };
+        self.conn
+            .execute(
+                "INSERT INTO log (started_ms, last_ms, ended_ms, end_reason, local, remote, via,
+                     incoming, port_id, port_name, note, lat, lon)
+                 VALUES (?1, ?1, ?1, ?2, ?3, ?4, '', 0, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    o.time_ms,
+                    end.as_str(),
+                    log_call(&o.local),
+                    o.name,
+                    o.port,
+                    o.port_name,
+                    o.text,
+                    o.pos.lat,
+                    o.pos.lon,
                 ],
             )
             .map_err(map_err)?;
@@ -759,6 +796,35 @@ mod tests {
             ("BLN0FRA", "BLN0FRA: Runde")
         );
         assert!(!l.incoming && l.connected_ms.is_none());
+    }
+
+    #[test]
+    fn own_object_is_logged_with_its_position() {
+        let db = Store::open_memory().unwrap();
+        let mut o = ObjectSent {
+            local: "OE2WAO".into(),
+            name: "SAMMELPL".into(),
+            text: "hier".into(),
+            pos: hamterm_aprs::Position {
+                lat: 47.8,
+                lon: 13.0,
+            },
+            removed: false,
+            port: 1,
+            port_name: "Funk".into(),
+            time_ms: 5000,
+        };
+        db.log_object(&o).unwrap();
+        (o.removed, o.time_ms) = (true, 6000);
+        db.log_object(&o).unwrap();
+        let log = all(&db);
+        let ends: Vec<_> = log.iter().map(|l| l.end.unwrap()).collect();
+        assert!(ends.contains(&EndReason::Object) && ends.contains(&EndReason::ObjectRemoved));
+        assert_eq!(
+            (log[0].remote.as_str(), log[0].note.as_str()),
+            ("SAMMELPL", "hier")
+        );
+        assert!(!log[0].incoming && log[0].pos.unwrap().lat == 47.8);
     }
 
     #[test]

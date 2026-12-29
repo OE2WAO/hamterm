@@ -21,10 +21,10 @@
     parseLatLon,
     pathHops,
     pathValid,
-    symbolName,
     symbolOf,
   } from "../../lib/aprs";
   import AprsSymbol from "../aprs/AprsSymbol.svelte";
+  import AprsSymbolDialog from "../aprs/AprsSymbolDialog.svelte";
   import { allProfiles, baseCall, lowestSsid, profileById, profileLabel } from "../../lib/ownCalls";
   import { aprsNet, changeSettings, loadAprsNet, settings, view } from "../../lib/stores";
 
@@ -151,11 +151,6 @@
 
   // ---- Symbol ----
   const SYMBOL_NAMES = ["house", "car", "walker", "truck", "bike", "digi", "wx", "boat"];
-  /** Tooltip im Symbol-Dialog: Name (englisch wie in aprsmap) und Kürzel. */
-  const symTitle = (sym: string) => {
-    const n = symbolName(symbolOf(sym));
-    return n ? `${n} ${sym}` : sym;
-  };
   let symTable = $derived(aprs.symbol.charAt(0));
   let overlayChar = $derived(symTable === "/" || symTable === "\\" ? "" : symTable);
 
@@ -163,49 +158,9 @@
     if (sym !== aprs.symbol) void change((a) => ({ ...a, symbol: sym }));
   }
 
-  const SYMBOL_TABLES: ["/" | "\\", string][] = [
-    ["/", "aps_sym_primary"],
-    ["\\", "aps_sym_alternate"],
-  ];
-  const CODES = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i));
   let symOpen = $state(false);
-  let selTable = $state<"/" | "\\">("/");
-  let selCode = $state("-");
-  let overlay = $state("");
-  let overlayError = $state(false);
-
   /** Notfallsymbol: andere Programme schlagen damit Alarm. Nicht versehentlich wählen lassen. */
   const EMERGENCY_SYMBOL = "\\!";
-  let pickedSymbol = $derived((selTable === "\\" && overlay ? overlay : selTable) + selCode);
-
-  function openSymbols(): void {
-    selTable = symTable === "/" ? "/" : "\\";
-    selCode = aprs.symbol.charAt(1) || "-";
-    overlay = overlayChar;
-    overlayError = false;
-    symOpen = true;
-  }
-
-  function overlayChanged(el: HTMLInputElement): void {
-    const v = el.value.trim().toUpperCase();
-    el.value = v;
-    overlayError = !/^[0-9A-Z]?$/.test(v);
-    if (!overlayError) overlay = v;
-  }
-
-  function applySymbol(): void {
-    if (overlayError) return;
-    chooseSymbol(pickedSymbol);
-    symOpen = false;
-  }
-
-  function dialogKey(e: KeyboardEvent): void {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      symOpen = false;
-    }
-  }
 
   // ---- Pfad ----
   let pathNorm = $derived(pathHops(aprs.path).join(","));
@@ -390,7 +345,7 @@
           {#each COMMON_SYMBOLS as sym, i (sym)}
             <button type="button" data-sym={sym} aria-pressed={aprs.symbol === sym} title={`${$t(`aps_sym_${SYMBOL_NAMES[i]}`)} ${sym}`} onclick={() => chooseSymbol(sym)}><AprsSymbol sym={symbolOf(sym)} size={24} /></button>
           {/each}
-          <button type="button" id="aprs-sym-all" title={$t("aps_sym_all")} onclick={openSymbols}>…</button>
+          <button type="button" id="aprs-sym-all" title={$t("aps_sym_all")} onclick={() => (symOpen = true)}>…</button>
         </div>
         <small
           >{fill($t("aps_symbol_info"), {
@@ -519,43 +474,7 @@
     </div>
   </section>
 
-  {#if symOpen}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="aprs-sym-title" tabindex="-1" data-testid="aprs-sym-dialog" onkeydown={dialogKey}>
-      <div class="dialog symdialog">
-        <header><h2 id="aprs-sym-title">{$t("aps_sym_title")}</h2></header>
-        {#each SYMBOL_TABLES as [table, label] (table)}
-          <div class="symtable">
-            <h3 class="sec-h">{$t(label)}</h3>
-            <div class="symgrid">
-              {#each CODES as code (code)}
-                <button
-                  type="button"
-                  data-sym={table + code}
-                  title={symTitle(table + code)}
-                  aria-pressed={selTable === table && selCode === code}
-                  onclick={() => {
-                    selTable = table;
-                    selCode = code;
-                  }}><AprsSymbol sym={symbolOf(table + code)} size={22} /></button
-                >
-              {/each}
-            </div>
-          </div>
-        {/each}
-        <label class="field"
-          ><span>{$t("aps_overlay")}</span><input id="aprs-overlay" type="text" class="mono overlay" maxlength="1" spellcheck="false" autocomplete="off" disabled={selTable !== "\\"} value={overlay} onchange={(e) => overlayChanged(e.currentTarget)} />{#if overlayError}<small
-              class="bad">{$t("aps_overlay_bad")}</small
-            >{:else}<small>{$t("aps_overlay_hint")}</small>{/if}</label
-        >
-        {#if pickedSymbol === EMERGENCY_SYMBOL}<p class="form-error lines" role="alert" data-hint="aprs-emergency-pick">{$t("aps_sym_emergency")}</p>{/if}
-        <footer class="actions end">
-          <button type="button" class="btn ghost" onclick={() => (symOpen = false)}>{$t("cancel")}</button>
-          <button type="button" id="aprs-sym-ok" class="btn primary" disabled={overlayError} onclick={applySymbol}>{$t(pickedSymbol === EMERGENCY_SYMBOL ? "aps_apply_anyway" : "aps_apply")}</button>
-        </footer>
-      </div>
-    </div>
-  {/if}
+  {#if symOpen}<AprsSymbolDialog symbol={aprs.symbol} onapply={chooseSymbol} onclose={() => (symOpen = false)} />{/if}
 {/if}
 
 <style>
@@ -587,8 +506,4 @@
   .ports{width:100%; max-width:820px; border-collapse:collapse; font-size:12.5px}
   .ports th{text-align:left; color:var(--faint); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:.06em; padding:4px 6px}
   .ports td{padding:6px; border-top:1px solid var(--line-soft)}
-  .symdialog{width:min(760px, 100%)}
-  .symtable .symgrid button{width:30px; height:30px; font-size:13px; font-family:var(--font-mono)}
-  .overlay{width:4em}
-  .actions.end{justify-content:flex-end}
 </style>

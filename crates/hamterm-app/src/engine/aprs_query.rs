@@ -155,7 +155,7 @@ impl Engine {
             }
             Query::Directs => self.aprs_directs(&tx),
             Query::Heard(call) => self.aprs_heard(call),
-            Query::Objects => "No objects".to_string(),
+            Query::Objects => self.aprs_objects_answer(),
             Query::Version => format!("hamterm {}", env!("CARGO_PKG_VERSION")),
             Query::Weather => "No weather service active".to_string(),
             Query::Igate => "No IGate service active".to_string(),

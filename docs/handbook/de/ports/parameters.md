@@ -26,12 +26,10 @@ Sie bestimmen, wann und wie lange der Sender eingeschaltet wird. Es gibt sie bei
 | Feld | Bedeutung | Vorgabe | Wirkung |
 |---|---|---|---|
 | [[po_tnc_txdelay]] | Wartezeit vom Einschalten des Senders bis zu den Daten | 300 | **größer:** sicherer, wenn Sender oder Empfänger langsam umschalten<br>**kleiner:** schneller, aber Paketanfänge können fehlen |
-| [[po_tnc_persist]] | Wie bereitwillig auf einem freien Kanal gesendet wird | 63 | **größer:** sendet früher, mehr Zusammenstöße<br>**kleiner:** wartet öfter, rücksichtsvoller |
-| [[po_tnc_slottime]] | Pause, bevor erneut geprüft wird, ob gesendet werden darf | 100 | **größer:** ruhiger<br>**kleiner:** reagiert schneller |
 | [[po_tnc_txtail]] | So lange bleibt der Sender nach den Daten an | 10, Soundkarte 50 | **größer:** Paketende geht sicher hinaus<br>**kleiner:** spart Zeit |
 | [[po_tnc_duplex]] | Sendet, ohne auf einen freien Kanal zu warten | aus | siehe Warnung |
 
-Zeiten gehen von 0 bis 2550 ms, die Persistenz von 0 bis 255. Der Wert 63 bedeutet: Auf freiem Kanal wird bei jeder Prüfung mit etwa 25 % Wahrscheinlichkeit gesendet.
+Zeiten gehen von 0 bis 2550 ms. **[[po_tnc_persist]]** und **[[po_tnc_slottime]]** findest du weiter unten unter [[po_advanced]], siehe [Kanalzugriff](#access).
 
 ::: warning [[po_tnc_duplex]] nur bei getrennten Frequenzen
 Schalte das nur ein, wenn du auf einer Frequenz sendest und auf einer anderen empfängst. Sonst sendest du in fremde Aussendungen hinein.
@@ -72,6 +70,27 @@ Klappe den Abschnitt am Ende des Formulars auf. Diese Werte steuern, wie Verbind
 | [[po_t3]] | Nach dieser Stille fragt hamterm nach, ob die Gegenstelle noch da ist | 180000 | ab 10000 |
 
 **[[po_defaults]]** stellt die Vorgaben wieder her.
+
+### Kanalzugriff: Persistenz und Slot-Zeit {#access}
+
+Diese beiden Werte gibt es bei KISS und Soundkarte. Bei KISS sind sie anfangs gesperrt: [[po_access_device]]
+
+> [[po_access_hint]]
+
+| Feld | Bedeutung | Vorgabe | Wirkung |
+|---|---|---|---|
+| [[po_tnc_persist]] | Wie bereitwillig auf einem freien Kanal gesendet wird | 63 | **größer:** sendet früher, mehr Zusammenstöße<br>**kleiner:** wartet öfter, rücksichtsvoller |
+| [[po_tnc_slottime]] | Pause, bevor erneut geprüft wird, ob gesendet werden darf | 100 | **größer:** ruhiger<br>**kleiner:** reagiert schneller |
+
+Der Wert 63 bedeutet: Auf freiem Kanal wird bei jeder Prüfung mit etwa 25 % Wahrscheinlichkeit gesendet. 255 heißt: sofort.
+
+| Einsatz | Persistenz | Slot-Zeit |
+|---|---|---|
+| APRS und Einstiege mit mehreren Stationen | 63 | 100 ms |
+| ruhiger Kanal, wenige Stationen | 128 | 50 bis 100 ms |
+| nur du und eine Gegenstelle | 192 | 20 bis 30 ms |
+
+hamterm regelt diese Werte nicht selbst nach. Mit hoher Persistenz auf einem geteilten Kanal fallen sich Stationen öfter ins Wort, und jede Wiederholung kostet mehr Zeit, als du gewinnst.
 
 ### Das meiste regelt hamterm selbst
 

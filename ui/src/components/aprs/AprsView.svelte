@@ -7,6 +7,8 @@
   import StationDetail from "./StationDetail.svelte";
   import AprsMessages from "./AprsMessages.svelte";
   import AprsBulletins from "./AprsBulletins.svelte";
+  import AprsObjectForm from "./AprsObjectForm.svelte";
+  import AprsOwnObjects from "./AprsOwnObjects.svelte";
   import AprsBeaconBar from "./AprsBeaconBar.svelte";
   import {
     aprsMessages,
@@ -25,6 +27,8 @@
     type WayFilter,
   } from "../../lib/aprs";
   import { heldBulletins } from "../../lib/aprsOwnBulletins";
+  import { heldObjects, objectDraft } from "../../lib/aprsObjects";
+  import { framePorts } from "../../lib/portStatus";
   import { aprsBulletinsAll, bulletinSections, bulletinUnread } from "../../lib/aprsBulletins";
   import Icon from "../Icon.svelte";
   import { fill, t } from "../../lib/i18n";
@@ -80,10 +84,15 @@
     return untrack(() => bulletinUnread(bulletinSections(rows, { ...o, pos: (call) => $aprsStations.get(call)?.pos ?? null })));
   });
   let tabs = $derived([
-    { id: "stations", icon: "pin", n: 0, warn: false },
+    { id: "stations", icon: "pin", n: $heldObjects.length, warn: false },
     { id: "messages", icon: "bubble", n: $aprsUnread, warn: false },
     { id: "bulletins", icon: "megaphone", n: blnUnread.n + $heldBulletins.length, warn: blnUnread.warning },
   ] as const);
+
+  /** Objektformular sichtbar: Klicks in die Karte setzen die Position. */
+  let placing = $derived($objectDraft !== null && tab === "stations" && $aprsSideOpen);
+  let rfUsable = $derived(framePorts($settings?.aprs?.tx_ports ?? [], $settings?.ports ?? []).length > 0);
+  let netUsable = $derived(!!$settings?.aprs?.net_enabled);
 
   // NET-Zustand für Fußleiste und Gespräche.
   onMount(() => {
@@ -187,6 +196,7 @@
     {own}
     onpick={pick}
     onclear={clearPick}
+    {placing}
     sideOpen={$aprsSideOpen}
     ontoggleside={() => aprsSideOpen.update((o) => !o)}
     unread={$aprsUnread}
@@ -214,7 +224,7 @@
     ondblclick={() => saveWidth(SIDE.std)}
   ></div>
   <aside class="side">
-    <StationDetail station={selectedStation} {own} oncenter={center} onmessage={openMessage} />
+    {#if !placing}<StationDetail station={selectedStation} {own} oncenter={center} onmessage={openMessage} />{/if}
     <!-- Platz ist knapp: nur der aktive Reiter zeigt seinen Namen, die anderen Symbol und Zähler. -->
     <div class="tabs" role="tablist">
       {#each tabs as x (x.id)}
@@ -234,7 +244,10 @@
         >
       {/each}
     </div>
-    {#if tab === "stations"}
+    {#if tab === "stations" && $objectDraft}
+      <AprsObjectForm draft={$objectDraft} {own} {rfUsable} {netUsable} />
+    {:else if tab === "stations"}
+      <AprsOwnObjects {rfUsable} onshow={(p) => mapRef?.centerOn(p)} />
       {#if picked}
         <div class="pickbar" data-testid="aprs-pickbar">
           <span>{picked.length === 1 ? $t("aprs_picked_one") : fill($t("aprs_picked_many"), { n: String(picked.length) })}</span>

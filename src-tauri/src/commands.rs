@@ -15,6 +15,7 @@ use hamterm_app::aprs_settings::own_aprs_call;
 use hamterm_app::backup::{self, BackupInfo, InspectError, Part, SafetyEntry, Target};
 use hamterm_app::diagnostics::{LogControl, TARGET_APP};
 use hamterm_app::engine::{AprsMsgAction, BulletinAction, BulletinSpec, OwnBulletin};
+use hamterm_app::engine::{ObjectPreview, ObjectSpec, OwnObject};
 use hamterm_app::groupkey::{self, GroupKey};
 use hamterm_app::hmode::sec::{check_code, fingerprint_text};
 use hamterm_app::incoming::{station_values, Directory, Unavailable};
@@ -3064,6 +3065,46 @@ pub async fn aprs_bulletin_action(
     action: BulletinAction,
 ) -> Result<(), String> {
     run_command(&state.engine, Command::AprsBulletinAction { id, action })
+        .await
+        .map(|_| ())
+}
+
+/// Vorschau: Infofeld eines eigenen Objekts bzw. was fehlt.
+#[tauri::command]
+pub fn aprs_object_preview(
+    content: hamterm_aprs::object::ObjectText,
+) -> Result<ObjectPreview, hamterm_aprs::object::ObjectProblem> {
+    hamterm_app::engine::object_preview(&content)
+}
+
+/// Eigene Objekte (danach laufend über `Event::AprsObjects`).
+#[tauri::command]
+pub async fn aprs_objects(state: State<'_, AppState>) -> Result<Vec<OwnObject>, String> {
+    match run_command(&state.engine, Command::AprsObjects).await? {
+        CommandReply::AprsObjects(v) => Ok(v),
+        other => Err(format!("Unerwartete Antwort: {other:?}")),
+    }
+}
+
+/// Objekt setzen; `replace`: neuer Inhalt für dieses.
+#[tauri::command]
+pub async fn aprs_object_send(
+    state: State<'_, AppState>,
+    spec: ObjectSpec,
+    replace: Option<i64>,
+) -> Result<(), String> {
+    run_command(&state.engine, Command::AprsObjectSend { spec, replace })
+        .await
+        .map(|_| ())
+}
+
+#[tauri::command]
+pub async fn aprs_object_action(
+    state: State<'_, AppState>,
+    id: i64,
+    action: BulletinAction,
+) -> Result<(), String> {
+    run_command(&state.engine, Command::AprsObjectAction { id, action })
         .await
         .map(|_| ())
 }

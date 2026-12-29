@@ -1,7 +1,7 @@
 //! Schnittstelle zur Datenbank für die APRS-Funktion (Frames und
 //! Nachrichten), damit die Engine ohne `Store` testbar bleibt.
 
-use crate::engine::OwnBulletin;
+use crate::engine::{OwnBulletin, OwnObject};
 use crate::store::aprs::{AprsFrameRow, AprsMsgRow, AprsRoute};
 use crate::store::Store;
 
@@ -38,6 +38,10 @@ pub trait AprsStore: Send {
     /// Anlegen (`id` 0) bzw. ersetzen; liefert die Kennung.
     fn own_bulletin_save(&self, b: &OwnBulletin) -> Result<i64, String>;
     fn own_bulletin_delete(&self, id: i64) -> Result<(), String>;
+    /// Eigene Objekte dieses Rufzeichens, sonst wie bei den Bulletins.
+    fn own_objects(&self, own_call: &str) -> Result<Vec<OwnObject>, String>;
+    fn own_object_save(&self, o: &OwnObject) -> Result<i64, String>;
+    fn own_object_delete(&self, id: i64) -> Result<(), String>;
     /// Umschalter der Gespräche, die nicht auf Automatik stehen.
     fn routes(&self, own_call: &str) -> Result<Vec<(String, AprsRoute)>, String>;
     /// Umschalter setzen; Automatik löscht die Zeile.
@@ -95,6 +99,15 @@ impl AprsStore for Store {
     }
     fn own_bulletin_delete(&self, id: i64) -> Result<(), String> {
         self.aprs_own_bulletin_delete(id)
+    }
+    fn own_objects(&self, own_call: &str) -> Result<Vec<OwnObject>, String> {
+        self.aprs_own_objects(own_call)
+    }
+    fn own_object_save(&self, o: &OwnObject) -> Result<i64, String> {
+        self.aprs_own_object_save(o)
+    }
+    fn own_object_delete(&self, id: i64) -> Result<(), String> {
+        self.aprs_own_object_delete(id)
     }
     fn routes(&self, own_call: &str) -> Result<Vec<(String, AprsRoute)>, String> {
         self.aprs_routes(own_call)

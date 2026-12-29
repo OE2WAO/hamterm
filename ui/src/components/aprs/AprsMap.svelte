@@ -29,6 +29,7 @@
     placeLabels,
     RELOAD_MAX_TILES,
     symbolHtml,
+    symbolOf,
     tempClass,
     tileRange,
     trackColor,
@@ -53,6 +54,7 @@
   import { changeSettings, settings, settingsPanel, view } from "../../lib/stores";
   import { emergencies, emergencyIndex, emergencyJump, watchHeight } from "../../lib/aprsEmergency";
   import AprsEmergency from "./AprsEmergency.svelte";
+  import { objectDraft, ownObjects, placeDraft } from "../../lib/aprsObjects";
   import Icon from "../Icon.svelte";
 
   let {
@@ -66,6 +68,7 @@
     ontoggleside,
     unread = 0,
     onmessage,
+    placing = false,
   }: {
     stations: AprsStation[];
     selected: string | null;
@@ -82,6 +85,8 @@
     unread?: number;
     /** Taste M: Nachricht an die gewählte Station schreiben. */
     onmessage?: (key: string) => void;
+    /** Objektformular offen: Klicks setzen die Position des Objekts. */
+    placing?: boolean;
   } = $props();
 
   /** Ausgangslage ohne eigene Position und ohne Stationen. */
@@ -196,6 +201,7 @@
     });
     m.on("click", (e: L.LeafletMouseEvent) => {
       if ($aprsPickPosition) void pickAt(e.latlng.lat, e.latlng.lng);
+      else if (placing) placeAt(e.latlng);
       else {
         rfKey = null;
         onclear();
@@ -585,6 +591,11 @@
         const key = s.key;
         const marker = L.marker([s.pos.lat, s.pos.lon], { icon: icon(), keyboard: false, opacity: fade, zIndexOffset: emg ? 1000 : 0 });
         marker.on("click", (ev?: L.LeafletMouseEvent) => {
+          // Ein Objekt genau an den Standort einer Station setzen.
+          if (placing) {
+            placeAt(marker.getLatLng());
+            return;
+          }
           const tgt = ev?.originalEvent?.target;
           if (tgt instanceof Element && tgt.closest(".lbl")) toggleRf(key);
           else pickGroup(key);
@@ -637,6 +648,7 @@
             }).addTo(m)
           : null;
         e.line?.on("click", (ev: L.LeafletMouseEvent) => {
+          if (placing) return;
           L.DomEvent.stopPropagation(ev);
           trackClick(key);
         });
@@ -658,7 +670,7 @@
             const h = L.circleMarker([p.pos.lat, p.pos.lon], { pane: "aprsHit", radius: 6, stroke: false, fillOpacity: 0, interactive: true });
             h.on("click", (ev: L.LeafletMouseEvent) => {
               // Beim Wählen der eigenen Position gehört der Klick der Karte.
-              if ($aprsPickPosition) return;
+              if ($aprsPickPosition || placing) return;
               L.DomEvent.stopPropagation(ev);
               pickPoint(key, p.ms);
             });
@@ -792,8 +804,9 @@
   let rfNames = $derived(new Set(rfNamesSig ? rfNamesSig.split(",") : []));
   let rfSig = $derived(rf ? JSON.stringify(rf.segments) : "[]");
 
-  /** Ballone melden ihre Empfänger als Objekt: Der Absender hat sie gehört (`aprs_rf.rs`). */
-  const isBalloon = (s: AprsStation) => s.symbol?.table === "/" && s.symbol.code === "O";
+  /** Den Absender eines Ballons kennt man als Empfänger der Sonde; andere bewegte Objekte (`aprs_rf.rs`) sind nur gemeldet. */
+  const isHeard = (s: AprsStation) => s.kind.type === "Station" || (s.symbol?.table === "/" && s.symbol.code === "O");
+  let rfHead = $derived(rfStation ? fill($t(isHeard(rfStation) || !rf?.hearers.length ? "aprs_rf_title" : "aprs_rf_title_by"), { call: rfStation.name }) : "");
 
   /** Station, auf deren Gesamtbild gezoomt wird, sobald ihre Funkwege geladen sind. */
   let rfFit: string | null = null;
@@ -1297,6 +1310,32 @@
     settingsPanel.set("aprs");
   }
 
+  // ---- Eigene Objekte: Rahmen auf der Karte, Entwurf gestrichelt ----
+  const placeAt = (p: L.LatLng): void => placeDraft({ lat: round5(p.lat), lon: round5(((((p.lng + 180) % 360) + 360) % 360) - 180) });
+  $effect(() => {
+    mapReady;
+    const m = map;
+    const d = placing ? $objectDraft : null;
+    const list = $ownObjects;
+    if (!m) return;
+    const layers: L.Layer[] = [];
+    for (const o of list) {
+      const p = o.spec.content.pos;
+      if (!p || o.last_ms === null) continue;
+      layers.push(L.circleMarker([p.lat, p.lon], { className: "aprs-own-ring", radius: 17, weight: 2, fill: false, interactive: false }));
+    }
+    if (d?.content.pos) {
+      layers.push(L.marker([d.content.pos.lat, d.content.pos.lon], {
+        icon: L.divIcon({ className: "aprs-draft", html: d.content.symbol ? symbolHtml(symbolOf(d.content.symbol), 24) : "", iconSize: [34, 34], iconAnchor: [17, 17] }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 2000,
+      }));
+    }
+    for (const l of layers) l.addTo(m);
+    return () => layers.forEach((l) => l.remove());
+  });
+
   /** Speichern läuft; Fehler des Speicherns (bleibt auf der Karte). */
   let pickSaving = false;
   let pickError = $state("");
@@ -1472,7 +1511,7 @@
 
 <div
   class="mapwrap"
-  class:picking={$aprsPickPosition}
+  class:picking={$aprsPickPosition || placing}
   class:tempmap={wxMode === 2}
   class:sat={activeMap?.id === "sat"}
   style:--tile-filter={tileFilter}
@@ -1484,7 +1523,7 @@
   style:--lum-map={lumMap}
 >
   <div class="map" bind:this={el}></div>
-  {#if (wxMode || only) && !$aprsPickPosition}<div class="pickhint filt" role="status" data-testid="aprs-filter-hint">
+  {#if (wxMode || only) && !$aprsPickPosition && !placing}<div class="pickhint filt" role="status" data-testid="aprs-filter-hint">
       {wxMode === 2
         ? $t("aprs_filter_temp")
         : wxMode === 1
@@ -1498,16 +1537,16 @@
         </div>{/if}
       {#if netOn}<div class="note" data-testid="aprs-temp-net">{$t(netViewWide ? "aprs_temp_net_wide" : "aprs_temp_net")}</div>{/if}
     </div>{/if}
-  {#if rfStation && rf}<div class="rf" bind:this={rfBox} class:up={wxMode === 2} role="region" aria-label={fill($t("aprs_rf_title"), { call: rfStation.name })} data-testid="aprs-rf">
+  {#if rfStation && rf}<div class="rf" bind:this={rfBox} class:up={wxMode === 2} role="region" aria-label={rfHead} data-testid="aprs-rf">
       <div class="h">
-        <b>{fill($t("aprs_rf_title"), { call: rfStation.name })}</b>
+        <b>{rfHead}</b>
         <button type="button" aria-label={$t("aprs_rf_close")} title={$t("aprs_rf_close")} onclick={() => (rfKey = null)}>×</button>
       </div>
       {#each rf.hearers as h (h.name)}
         <div class="r">
           <span class="c">{h.name ?? $t("aprs_rf_own")}</span><span>{h.count}×</span><span>{h.km === null ? $t("aprs_rf_nopos") : fmtDist(h.km, $lang, $units.dist)}</span>
         </div>
-      {:else}<div class="n">{$t(rfStation.kind.type === "Station" || isBalloon(rfStation) ? "aprs_rf_none" : "aprs_rf_object")}</div>{/each}
+      {:else}<div class="n">{$t(isHeard(rfStation) ? "aprs_rf_none" : "aprs_rf_object")}</div>{/each}
     </div>{/if}
   {#if wxShow && selStation}<WxGraphs station={selStation} onclose={() => (wxClosedFor = selStation?.key ?? null)} />{/if}
   {#if keysOpen}<div class="keys" role="dialog" aria-label={$t("aprs_keys_title")} data-testid="aprs-keys">
@@ -1517,7 +1556,7 @@
       </dl>
       <p>{$t("aprs_keys_more")}</p>
     </div>{/if}
-  {#if $aprsPickPosition}<div class="pickhint" class:err={pickError !== ""} role="status" data-testid="aprs-pick-hint">{pickError || $t("aprs_pick_hint")}</div>{/if}
+  {#if $aprsPickPosition}<div class="pickhint" class:err={pickError !== ""} role="status" data-testid="aprs-pick-hint">{pickError || $t("aprs_pick_hint")}</div>{:else if placing}<div class="pickhint" role="status" data-testid="aprs-place-hint">{$t("aprs_obj_place")}</div>{/if}
   {#if stem}<div class="emgstem" class:test={emgItem?.alert.kind === "Test"} style:left="{stem.x - 2}px" style:top="{stem.y}px" style:height="{stem.len}px"></div>{/if}
   {#if $emergencies.length}<AprsEmergency {own} top={emgTop} onheight={(h) => (emgH = h)} {onmessage} />{/if}
   <div class="mapbar" use:watchHeight={(h) => (barH = h)}>
@@ -1895,6 +1934,16 @@
   }
   .pickhint.err {
     background: var(--err);
+  }
+  .mapwrap :global(.aprs-own-ring) {
+    stroke: var(--accent);
+  }
+  .mapwrap :global(.aprs-draft) {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    border: 2px dashed var(--accent);
+    border-radius: 8px;
   }
   .picking .map {
     cursor: crosshair;

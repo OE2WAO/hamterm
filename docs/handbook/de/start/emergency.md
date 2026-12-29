@@ -48,5 +48,6 @@ Zeit, Text und Position stehen auch im [Logbuch](../contacts/log).
 
 - Fasse dich kurz: Wer, was, wo, wann, was wird gebraucht.
 - Geht es alle an, sende ein [Bulletin](../aprs/messages#bulletin-send). hamterm wiederholt es von selbst, bestätigt wird es nicht.
+- Sammelplatz, Gefahrenstelle oder Einsatzleitung markierst du mit einem [Objekt](../aprs/objects) auf der Karte aller.
 - Achte auf die [Bestätigung](../terminal/) und lass dir Wichtiges wiederholen.
 - Bricht eine Dateiübertragung ab, starte sie erneut. Mit [DIDADIT, YAPP oder im hamterm-Modus](../terminal/files#methods) geht sie dort weiter, wo sie war.

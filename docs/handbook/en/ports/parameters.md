@@ -26,12 +26,10 @@ They determine when and for how long the transmitter is switched on. They exist 
 | Field | Meaning | Default | Effect |
 |---|---|---|---|
 | [[po_tnc_txdelay]] | Wait time from switching on the transmitter to the data | 300 | **higher:** safer if the transmitter or receiver switches slowly<br>**lower:** faster, but the start of packets may be lost |
-| [[po_tnc_persist]] | How readily hamterm transmits on a free channel | 63 | **higher:** transmits sooner, more collisions<br>**lower:** waits more often, more considerate |
-| [[po_tnc_slottime]] | Pause before checking again whether it may transmit | 100 | **higher:** calmer<br>**lower:** reacts faster |
 | [[po_tnc_txtail]] | How long the transmitter stays on after the data | 10, sound card 50 | **higher:** the end of the packet is sent safely<br>**lower:** saves time |
 | [[po_tnc_duplex]] | Transmits without waiting for a free channel | off | see warning |
 
-Times range from 0 to 2550 ms, persistence from 0 to 255. The value 63 means: on a free channel, each check leads to a transmission with a probability of about 25 %.
+Times range from 0 to 2550 ms. You will find **[[po_tnc_persist]]** and **[[po_tnc_slottime]]** further down under [[po_advanced]], see [Channel access](#access).
 
 ::: warning [[po_tnc_duplex]] only with separate frequencies
 Only switch this on if you transmit on one frequency and receive on another. Otherwise you will transmit over other stations.
@@ -72,6 +70,27 @@ Expand the section at the end of the form. These values control how connections 
 | [[po_t3]] | After this much silence, hamterm asks whether the other station is still there | 180000 | from 10000 |
 
 **[[po_defaults]]** restores the default values.
+
+### Channel access: persistence and slot time {#access}
+
+These two values exist for KISS and sound card ports. With KISS they are locked at first: [[po_access_device]]
+
+> [[po_access_hint]]
+
+| Field | Meaning | Default | Effect |
+|---|---|---|---|
+| [[po_tnc_persist]] | How readily hamterm transmits on a free channel | 63 | **higher:** transmits sooner, more collisions<br>**lower:** waits more often, more considerate |
+| [[po_tnc_slottime]] | Pause before checking again whether it may transmit | 100 | **higher:** calmer<br>**lower:** reacts faster |
+
+A value of 63 means: on a free channel, each check leads to a transmission with a probability of about 25 %. 255 means: at once.
+
+| Use | Persistence | Slot time |
+|---|---|---|
+| APRS and access points with several stations | 63 | 100 ms |
+| quiet channel, few stations | 128 | 50 to 100 ms |
+| only you and one other station | 192 | 20 to 30 ms |
+
+hamterm does not adjust these values by itself. With a high persistence on a shared channel, stations talk over each other more often, and every retry costs more time than you gain.
 
 ### hamterm handles most of it itself
 

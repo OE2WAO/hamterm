@@ -1,5 +1,6 @@
 <script lang="ts">
   // Formular „Neues Bulletin“: Eingabe, Vorschau aus der Engine (genau das, was hinausgeht), Senden.
+  import "./aprsOwn.css";
   import { aprsBulletinPreview, aprsBulletinSend, type BulletinOutLine, type OwnBulletinKind } from "../../lib/api";
   import {
     addressOf,
@@ -80,7 +81,7 @@
   }
 </script>
 
-<div class="form" data-slot="aprs-bulletin-form">
+<div class="aprs-form" data-slot="aprs-bulletin-form">
   <h3>{$t(draft.edit === null ? "aprs_own_new" : "aprs_own_edit_title")}</h3>
   <div class="scroll">
     <div>
@@ -138,150 +139,3 @@
     <button type="button" data-testid="bln-cancel" onclick={() => bulletinDraft.set(null)}>{$t("cancel")}</button>
   </div>
 </div>
-
-<style>
-  .form {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-  }
-  h3 {
-    margin: 0;
-    padding: 9px 12px;
-    font-size: 14px;
-    border-bottom: 1px solid var(--line-soft);
-    flex: none;
-  }
-  .scroll {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 12px;
-  }
-  .scroll > * {
-    flex: none;
-  }
-  label,
-  .lbl {
-    display: block;
-    font-size: 12px;
-    color: var(--muted);
-    min-width: 0;
-  }
-  .lbl {
-    margin-bottom: 4px;
-  }
-  input[type="text"],
-  select,
-  textarea {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    margin-top: 4px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--surface-2);
-    color: var(--fg);
-    padding: 6px 9px;
-    font: inherit;
-    font-size: 13px;
-  }
-  textarea {
-    resize: vertical;
-    min-height: 74px;
-  }
-  .two {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
-    gap: 10px;
-  }
-  .check {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    font-size: 13px;
-    color: var(--fg);
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  .chips button {
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-    border-radius: 999px;
-    padding: 2px 10px;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .chips button[aria-pressed="true"] {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-  .preview {
-    border: 1px solid var(--line-soft);
-    background: var(--surface-2);
-    border-radius: 8px;
-    padding: 8px 10px;
-    font: 12.5px/1.5 var(--font-mono);
-    overflow-wrap: anywhere;
-  }
-  .preview div + div {
-    margin-top: 4px;
-  }
-  .preview b {
-    color: var(--accent);
-  }
-  .hint {
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .preview ~ .hint {
-    margin-top: 5px;
-  }
-  .note {
-    flex: 1 0 100%;
-  }
-  .bad {
-    font-size: 12px;
-    color: var(--err);
-    margin-top: 5px;
-  }
-  .err {
-    flex: none;
-    margin: 0;
-    padding: 6px 12px;
-  }
-  .acts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 9px 12px;
-    border-top: 1px solid var(--line);
-    flex: none;
-  }
-  .acts button {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    border-radius: 8px;
-    padding: 5px 14px;
-    font-weight: 600;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .acts .p {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-ink);
-  }
-</style>

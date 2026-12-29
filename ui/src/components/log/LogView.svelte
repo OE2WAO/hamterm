@@ -151,15 +151,18 @@
   /** Notfallmeldung über APRS: keine Verbindung, eigene Farbe. */
   const notfall = (e: LogEntry): boolean => e.end === "Emergency" || e.end === "TestAlarm";
 
-  /** Eigenes APRS-Bulletin: ebenfalls keine Verbindung. */
-  const ohneVerbindung = (e: LogEntry): boolean => notfall(e) || e.end === "Bulletin";
+  /** Eigenes APRS-Objekt gesetzt oder gelöscht. */
+  const objekt = (e: LogEntry): boolean => e.end === "Object" || e.end === "ObjectRemoved";
+
+  /** Eigene Bulletins und Objekte: ebenfalls keine Verbindung. */
+  const ohneVerbindung = (e: LogEntry): boolean => notfall(e) || objekt(e) || e.end === "Bulletin";
 
   function oeffnen(e: LogEntry): void {
     if (e.end === "Bulletin") {
       view.set("aprs");
       return;
     }
-    if (notfall(e)) {
+    if (notfall(e) || objekt(e)) {
       if (!e.pos) return;
       mapView.center = e.pos;
       mapView.zoom = 14;

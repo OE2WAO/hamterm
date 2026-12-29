@@ -47,6 +47,7 @@ import AprsMap from "./AprsMap.svelte";
 import { saveSettings, type Settings } from "../../lib/api";
 import { aprsDefaults, aprsPickPosition } from "../../lib/aprs";
 import { setLang } from "../../lib/i18n";
+import { newObjectDraft, objectDraft } from "../../lib/aprsObjects";
 import { loadSettings, settingsPanel, view } from "../../lib/stores";
 
 const einstellungen = {
@@ -98,6 +99,23 @@ describe("AprsMap: Position wählen", () => {
     expect(get(aprsPickPosition)).toBe(false);
     expect(get(view)).toBe("settings");
     expect(get(settingsPanel)).toBe("aprs");
+  });
+
+  it("Objektformular offen: Klick setzt die Position des Objekts, nicht die eigene", async () => {
+    unmount(c!);
+    objectDraft.set(newObjectDraft("rf"));
+    c = mount(AprsMap, {
+      target: document.body,
+      props: { stations: [], selected: null, own: null, onpick: () => {}, onclear: () => {}, placing: true },
+    });
+    flushSync();
+    expect(document.querySelector("[data-testid='aprs-place-hint']")).not.toBeNull();
+    // Eine Weltkopie weiter östlich.
+    k.handlers.click!({ latlng: { lat: 47.801712345, lng: 373.044834567 } });
+    await flush();
+    expect(get(objectDraft)!.content.pos).toEqual({ lat: 47.80171, lon: 13.04483 });
+    expect(saveSettings).not.toHaveBeenCalled();
+    objectDraft.set(null);
   });
 
   it("Speichern scheitert: bleibt auf der Karte und zeigt den Fehler", async () => {

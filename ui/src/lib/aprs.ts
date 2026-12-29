@@ -22,6 +22,7 @@ import {
   type Settings,
 } from "./api";
 import { loadOwnBulletins } from "./aprsOwnBulletins";
+import { loadOwnObjects } from "./aprsObjects";
 
 export type Position = AprsPosition;
 export type SortKey = "dist" | "time" | "call";
@@ -183,6 +184,7 @@ export async function loadAprs(): Promise<void> {
   }
   await loadAprsBeacon();
   await loadOwnBulletins();
+  await loadOwnObjects();
   // Umschalter: nach dem Einspielen gelten die der Sicherung.
   await loadAprsRoutes();
 }

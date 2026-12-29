@@ -48,5 +48,6 @@ Time, text and position are also in the [log](../contacts/log).
 
 - Keep it short: who, what, where, when, what is needed.
 - If it concerns everyone, send a [bulletin](../aprs/messages#bulletin-send). hamterm repeats it automatically, but nobody acknowledges it.
+- Mark an assembly point, a hazard or the command post with an [object](../aprs/objects) on everyone's map.
 - Watch for the [acknowledgement](../terminal/) and have important things read back.
 - If a file transfer breaks off, start it again. With [DIDADIT, YAPP or in hamterm mode](../terminal/files#methods) it continues where it stopped.

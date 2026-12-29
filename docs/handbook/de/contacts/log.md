@@ -34,6 +34,8 @@ Keine Verbindung, sondern ein über APRS empfangener [Notfall](../aprs/map#emerg
 
 **[[log_end_Bulletin]]** ist die erste Aussendung eines [eigenen Bulletins](../aprs/messages#bulletin-send), mit Adresse und Text.
 
+**[[log_end_Object]]** und **[[log_end_ObjectRemoved]]** gehören zu deinen [APRS-Objekten](../aprs/objects). Ein Klick zeigt die Stelle auf der Karte.
+
 ## Suchen und filtern
 
 Beim Öffnen siehst du die letzten 30 Tage. Oben änderst du Zeitraum, Richtung und eigenes Rufzeichen.

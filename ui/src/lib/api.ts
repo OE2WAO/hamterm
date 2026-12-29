@@ -231,6 +231,9 @@ export type EngineEvent =
   | { type: "AprsBulletins"; list: OwnBulletin[] }
   /** Eigenes Bulletin zum ersten Mal gesendet; steht im Logbuch. */
   | { type: "AprsBulletinSent" }
+  | { type: "AprsObjects"; list: OwnObject[] }
+  /** Eigenes Objekt gesetzt, geändert oder gelöscht; steht im Logbuch. */
+  | { type: "AprsObjectSent" }
   /** APRS-Gespräch gelöscht. */
   | { type: "AprsPeerDeleted"; own_call: string; peer: string }
   | { type: "Error"; message: string }
@@ -997,7 +1000,7 @@ export interface StationInfo {
   compass: string | null;
 }
 
-export type EndReason = "Local" | "Remote" | "Timeout" | "Refused" | "Rejected" | "Aborted" | "Shutdown" | "Emergency" | "TestAlarm" | "Bulletin" | "Unknown";
+export type EndReason = "Local" | "Remote" | "Timeout" | "Refused" | "Rejected" | "Aborted" | "Shutdown" | "Emergency" | "TestAlarm" | "Bulletin" | "Object" | "ObjectRemoved" | "Unknown";
 
 export interface LogEntry {
   id: number;
@@ -2133,6 +2136,50 @@ export const aprsOwnBulletins = (): Promise<OwnBulletin[]> => invoke("aprs_bulle
 /** `replace`: neuer Text für dieses laufende Bulletin. */
 export const aprsBulletinSend = (spec: BulletinSpec, replace: number | null): Promise<void> => invoke("aprs_bulletin_send", { spec, replace });
 export const aprsBulletinAction = (id: number, action: "now" | "resume" | "end"): Promise<void> => invoke("aprs_bulletin_action", { id, action });
+/** Inhalt eines eigenen Objekts (`item`: ohne Uhrzeit, für Dauerhaftes). */
+export interface ObjectContent {
+  kind: "object" | "item";
+  name: string;
+  /** Tabelle bzw. Überlagerung und Zeichen, z. B. `/o`. */
+  symbol: string;
+  pos: AprsPosition | null;
+  text: string;
+  exercise: boolean;
+}
+export interface ObjectSpec {
+  content: ObjectContent;
+  repeat: "once" | "min10" | "min30" | "always";
+  way: BulletinWay;
+}
+/** Ein eigenes Objekt; `held`: nach Neustart angehalten, `ending`: Löschmeldungen gehen noch hinaus. */
+export interface OwnObject {
+  id: number;
+  own_call: string;
+  spec: ObjectSpec;
+  name: string;
+  text: string;
+  state: "running" | "held" | "ending" | "done";
+  created_ms: number;
+  /** `null`: bis der Nutzer es beendet. */
+  until_ms: number | null;
+  next_ms: number;
+  last_ms: number | null;
+  sent_rf: boolean;
+  sent_net: boolean;
+  waiting: boolean;
+  kills: number;
+}
+export interface ObjectPreview {
+  info: string;
+  cut: boolean;
+}
+/** Infofeld, wie es hinausgeht; Ablehnung: `name`, `name_short`, `symbol` oder `position`. */
+export const aprsObjectPreview = (content: ObjectContent): Promise<ObjectPreview> => invoke("aprs_object_preview", { content });
+export const aprsOwnObjects = (): Promise<OwnObject[]> => invoke("aprs_objects");
+/** `replace`: neuer Inhalt für dieses Objekt (gleicher Name). */
+export const aprsObjectSend = (spec: ObjectSpec, replace: number | null): Promise<void> => invoke("aprs_object_send", { spec, replace });
+/** `end` löscht es auch bei den anderen Stationen. */
+export const aprsObjectAction = (id: number, action: "now" | "resume" | "end"): Promise<void> => invoke("aprs_object_action", { id, action });
 export const aprsMsgAction = (id: number, action: AprsMsgAction): Promise<void> =>
   invoke("aprs_msg_action", { id, action });
 /** `ownCall`: `own_call` der Zeilen des Gesprächs. */

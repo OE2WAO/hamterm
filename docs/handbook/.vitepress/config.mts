@@ -45,6 +45,7 @@ function sidebar(lang: Lang) {
         page(de ? "Einrichten" : "Setup", "aprs/setup"),
         page(de ? "Karte bedienen" : "Using the map", "aprs/map"),
         page(de ? "Nachrichten" : "Messages", "aprs/messages"),
+        page(de ? "Objekte setzen" : "Placing objects", "aprs/objects"),
         page(de ? "Kartenquellen" : "Map sources", "aprs/sources"),
       ],
     },

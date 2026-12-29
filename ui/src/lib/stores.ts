@@ -26,6 +26,7 @@ import { SoftwareScan } from "./stationSoftware";
 import { applyTraceEvent } from "./trace";
 import { beacon } from "./beacon";
 import { ownBulletins } from "./aprsOwnBulletins";
+import { ownObjects } from "./aprsObjects";
 import { applyMessage, applyStations, aprsBeacon, aprsOwnCall, loadAprs, loadAprsMessages, removeConversation } from "./aprs";
 import { forgetReading, readingData } from "./readQueue";
 import { forgetHistory, moveHistory } from "./history";
@@ -1466,7 +1467,11 @@ export function applyEvent(e: EngineEvent): void {
     case "AprsBulletins":
       ownBulletins.set(e.list);
       break;
+    case "AprsObjects":
+      ownObjects.set(e.list);
+      break;
     case "AprsBulletinSent":
+    case "AprsObjectSent":
       logTick.update((n) => n + 1);
       break;
     case "AprsPeerDeleted":

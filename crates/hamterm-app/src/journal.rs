@@ -282,6 +282,9 @@ impl Journal {
                 self.errors
                     .report("Bulletin", self.store.log_bulletin(sent));
             }
+            Event::AprsObjectSent { sent } => {
+                self.errors.report("Objekt", self.store.log_object(sent));
+            }
             Event::ShuttingDown => self.shutting_down = true,
             _ => {}
         }

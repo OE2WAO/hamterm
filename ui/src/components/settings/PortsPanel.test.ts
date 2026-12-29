@@ -1089,6 +1089,42 @@ describe("PortsPanel: Rufzeichen je Port", () => {
       unmount(c);
     });
 
+    it("Persistenz und Slot-Zeit stehen unter Erweitert und werden gespeichert", async () => {
+      mitPorts(karte(1, { tnc: { ...TNC, persist: 192, slottime_ms: 20 } }));
+      const c = mount(PortsPanel, { target: ziel });
+      (ziel.querySelector('[data-edit="1"]') as HTMLElement).click();
+      await warten();
+      const adv = ziel.querySelector("details.adv") as HTMLDetailsElement;
+      expect(adv.open).toBe(true);
+      expect(adv.querySelector<HTMLInputElement>("#p-persist")?.value).toBe("192");
+      expect(adv.querySelector("#p-slottime")).not.toBeNull();
+      expect(ziel.querySelector("#p-tnc #p-persist")).toBeNull();
+      tippen(ziel, "p-persist", "128");
+      tippen(ziel, "p-slottime", "50");
+      absenden(ziel);
+      await warten();
+      const p = vi.mocked(saveSettings).mock.calls[0][0].ports.find((x) => x.id === 1) as PortSettings;
+      expect(p.kind).toMatchObject({ tnc: { persist: 128, slottime_ms: 50, txdelay_ms: 300 } });
+      unmount(c);
+    });
+
+    it("KISS: gesperrt mit Hinweis, solange das Gerät die Werte vorgibt; AXUDP hat sie nicht", async () => {
+      const c = mount(PortsPanel, { target: ziel });
+      expect(da(ziel, "p-persist")).toBeNull();
+      art(ziel, "kiss_tcp");
+      await tick();
+      expect(da(ziel, "p-persist")?.disabled).toBe(true);
+      expect(ziel.querySelector("#p-access-hint")?.textContent).toContain("Parameter des Geräts verwenden");
+      da(ziel, "p-tnc-device")?.click();
+      await tick();
+      expect(da(ziel, "p-persist")?.disabled).toBe(false);
+      tippen(ziel, "p-persist", "200");
+      [...ziel.querySelectorAll<HTMLButtonElement>("details.adv button")].at(-1)?.click();
+      await tick();
+      expect(da(ziel, "p-persist")?.value).toBe("63");
+      unmount(c);
+    });
+
     it("saving builds soundcard kind with defaults", async () => {
       const c = mount(PortsPanel, { target: ziel });
       art(ziel, "soundcard");

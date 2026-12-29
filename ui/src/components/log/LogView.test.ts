@@ -86,6 +86,16 @@ describe("LogView", () => {
     expect(get(view)).toBe("aprs");
   });
 
+  it("eigenes Objekt: Name und Text, nicht als Notfall hinterlegt; Klick zeigt die Stelle", async () => {
+    vi.mocked(queryLog).mockResolvedValue([eintrag(1, { connected_ms: null, rx_bytes: 0, tx_bytes: 0, remote: "SAMMELPL", note: "Tor 2", end: "ObjectRemoved", pos: { lat: 47.85, lon: 13.16 } })]);
+    await oeffnen();
+    const zeile = ziel.querySelector<HTMLTableRowElement>("tbody tr")!;
+    expect(zeile.className).not.toContain("emg");
+    expect(zeile.cells[7]!.textContent).toBe("Objekt gelöscht");
+    zeile.click();
+    expect(get(view)).toBe("aprs");
+  });
+
   it("Notfallmeldung: hinterlegt, mit Text und Position; Klick zeigt sie auf der Karte", async () => {
     const extra = { connected_ms: null, rx_bytes: 0, tx_bytes: 0, incoming: true, note: "Fuss gebrochen", pos: { lat: 47.85, lon: 13.16 } };
     vi.mocked(queryLog).mockResolvedValue([

@@ -33,6 +33,7 @@ use super::aprs_bulletin::AprsBulletinRun;
 use super::aprs_emergency::AprsEmergencyRun;
 use super::aprs_msg::AprsMsgState;
 use super::aprs_net::AprsNetRun;
+use super::aprs_object::AprsObjectRun;
 use super::aprs_query::AprsQueryRun;
 use super::state::{Engine, NO_PORT};
 use super::Event;
@@ -76,6 +77,8 @@ pub(super) struct AprsState {
     pub(super) msgs: AprsMsgState,
     /// Eigene Bulletins.
     pub(super) bulletins: AprsBulletinRun,
+    /// Eigene Objekte und Items.
+    pub(super) objects: AprsObjectRun,
     /// NET (APRS-IS): Client und Zustand.
     pub(super) net: AprsNetRun,
     /// Antworten auf Anfragen: Bremse und geplante Antworten.
@@ -597,6 +600,7 @@ impl Engine {
             self.aprs_beacon_deadline(),
             self.aprs_msgs_deadline(),
             self.aprs_bulletins_deadline(),
+            self.aprs_objects_deadline(),
             self.aprs_net_deadline(),
             self.aprs_queries_deadline(),
         ]
@@ -609,6 +613,7 @@ impl Engine {
         self.aprs_beacon_tick(now);
         self.aprs_msgs_tick(now);
         self.aprs_bulletins_tick(now);
+        self.aprs_objects_tick(now);
         self.aprs_net_tick(now);
         self.aprs_queries_tick(now);
         if self.aprs.flush_at.is_some_and(|d| d <= now) {
@@ -631,6 +636,7 @@ impl Engine {
         let removed = self.aprs.table.purge(before);
         self.aprs_changed(removed);
         self.aprs_bulletins_purge();
+        self.aprs_objects_purge();
     }
 
     /// Programmstart: bei eingeschaltetem APRS die Tabelle aus der Ablage
@@ -642,6 +648,7 @@ impl Engine {
         }
         self.aprs_msgs_reload();
         self.aprs_bulletins_reload();
+        self.aprs_objects_reload();
         self.aprs_beacon_update();
         self.aprs_net_update(false);
     }
@@ -665,6 +672,7 @@ impl Engine {
         }
         self.aprs_msgs_reload();
         self.aprs_bulletins_reload();
+        self.aprs_objects_reload();
         self.aprs_beacon_settings(old);
         self.aprs_net_update(false);
     }
@@ -744,7 +752,7 @@ pub(super) mod testkit {
     use super::super::state::Port;
     use super::*;
     use crate::aprs_is::{NetCmd, NetConfig, NetEvent, NetHandle};
-    use crate::engine::OwnBulletin;
+    use crate::engine::{OwnBulletin, OwnObject};
     use crate::settings::{PortKind, PortSettings, Settings};
     use crate::store::aprs::{AprsFrameRow, AprsMsgRow, AprsRoute};
 
@@ -763,6 +771,8 @@ pub(super) mod testkit {
         pub routes: Arc<Mutex<Vec<(String, String, AprsRoute)>>>,
         /// Eigene Bulletins.
         pub own: Arc<Mutex<Vec<OwnBulletin>>>,
+        /// Eigene Objekte.
+        pub objects: Arc<Mutex<Vec<OwnObject>>>,
     }
 
     impl AprsStore for Fake {
@@ -886,6 +896,27 @@ pub(super) mod testkit {
         }
         fn own_bulletin_delete(&self, id: i64) -> Result<(), String> {
             self.own.lock().unwrap().retain(|b| b.id != id);
+            Ok(())
+        }
+        fn own_objects(&self, own_call: &str) -> Result<Vec<OwnObject>, String> {
+            let v = self.objects.lock().unwrap();
+            Ok(v.iter()
+                .filter(|o| o.own_call == own_call)
+                .cloned()
+                .collect())
+        }
+        fn own_object_save(&self, o: &OwnObject) -> Result<i64, String> {
+            let mut v = self.objects.lock().unwrap();
+            if let Some(x) = v.iter_mut().find(|x| x.id == o.id) {
+                *x = o.clone();
+                return Ok(o.id);
+            }
+            let id = v.iter().map(|x| x.id).max().unwrap_or(0) + 1;
+            v.push(OwnObject { id, ..o.clone() });
+            Ok(id)
+        }
+        fn own_object_delete(&self, id: i64) -> Result<(), String> {
+            self.objects.lock().unwrap().retain(|o| o.id != id);
             Ok(())
         }
         fn routes(&self, own_call: &str) -> Result<Vec<(String, AprsRoute)>, String> {

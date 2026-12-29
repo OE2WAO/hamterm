@@ -417,6 +417,8 @@
 
   /** TNC-Werte gelten (Soundkarte: immer, sonst nur ohne „Parameter des Geräts verwenden“). */
   let tncAktiv = $derived(istTon(f.kind) || !f.tncDevice);
+  /** Persistenz und Slot-Zeit (unter „Erweitert“); ein weiteres Modem nutzt die des Grundports. */
+  let mitKanalzugriff = $derived(f.kind === "kiss_tcp" || f.kind === "kiss_serial" || f.kind === "soundcard");
 
   /** Modem aus dem Formular; Töne bzw. Scrambler des anderen Verfahrens bleiben gespeichert. */
   function modemAusFormular(): ModemSettings {
@@ -651,6 +653,10 @@
     f.t1min = STANDARD.t1_min_ms;
     f.t1max = STANDARD.t1_max_ms;
     f.t3 = STANDARD.t3_ms;
+    if (mitKanalzugriff && tncAktiv) {
+      f.persist = TNC_STANDARD.persist;
+      f.slottime = TNC_STANDARD.slottime_ms;
+    }
   }
 
   /** AX.25-Parameter weichen von den Voreinstellungen ab (ohne Funk-Datenrate). */
@@ -969,7 +975,9 @@
       t1max: p.link.t1_max_ms,
       t3: p.link.t3_ms,
     };
-    erweitert = abweichend(p.link);
+    erweitert =
+      abweichend(p.link) ||
+      (mitKanalzugriff && tncAktiv && (f.persist !== TNC_STANDARD.persist || f.slottime !== TNC_STANDARD.slottime_ms));
     await tick();
     formular?.scrollIntoView?.({ block: "nearest" });
   }
@@ -1791,29 +1799,6 @@
               bind:value={f.txdelay}
             /></label
           >
-          {#if f.kind !== "soundcard_modem"}<label class="field"
-            ><span>{$t("po_tnc_persist")}</span><input
-              type="number"
-              id="p-persist"
-              class="mono"
-              min="0"
-              max="255"
-              disabled={!tncAktiv}
-              bind:value={f.persist}
-            /></label
-          >
-          <label class="field"
-            ><span>{$t("po_tnc_slottime")}</span><input
-              type="number"
-              id="p-slottime"
-              class="mono"
-              min="0"
-              max={TNC_ZEIT_MAX}
-              step="10"
-              disabled={!tncAktiv}
-              bind:value={f.slottime}
-            /></label
-          >{/if}
           <label class="field"
             ><span>{$t("po_tnc_txtail")}</span><input
               type="number"
@@ -1868,6 +1853,32 @@
         <label class="field"
           ><span>{$t("po_t3")}</span><input type="number" id="p-t3" class="mono" bind:value={f.t3} /></label
         >
+      {/if}
+      {#if mitKanalzugriff}
+        <label class="field"
+          ><span>{$t("po_tnc_persist")}</span><input
+            type="number"
+            id="p-persist"
+            class="mono"
+            min="0"
+            max="255"
+            disabled={!tncAktiv}
+            bind:value={f.persist}
+          /></label
+        >
+        <label class="field"
+          ><span>{$t("po_tnc_slottime")}</span><input
+            type="number"
+            id="p-slottime"
+            class="mono"
+            min="0"
+            max={TNC_ZEIT_MAX}
+            step="10"
+            disabled={!tncAktiv}
+            bind:value={f.slottime}
+          /></label
+        >
+        <small class="note full" id="p-access-hint">{$t(tncAktiv ? "po_access_hint" : "po_access_device")}</small>
       {/if}
     </div>
     <div class="actions" style="margin-top:12px">

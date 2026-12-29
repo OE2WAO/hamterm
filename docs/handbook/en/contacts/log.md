@@ -34,6 +34,8 @@ A line with a red background and **[[log_end_Emergency]]** is not a connection b
 
 **[[log_end_Bulletin]]** is the first transmission of [your own bulletin](../aprs/messages#bulletin-send), with address and text.
 
+**[[log_end_Object]]** and **[[log_end_ObjectRemoved]]** belong to your [APRS objects](../aprs/objects). A click shows the place on the map.
+
 ## Searching and filtering
 
 When you open the log, you see the last 30 days. At the top you change the period, the direction and your own callsign.

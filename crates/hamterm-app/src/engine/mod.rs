@@ -32,6 +32,7 @@ mod aprs_bulletin;
 mod aprs_emergency;
 mod aprs_msg;
 mod aprs_net;
+mod aprs_object;
 mod aprs_query;
 mod beacon;
 mod comp;
@@ -57,6 +58,9 @@ pub use aprs_bulletin::{
 pub use aprs_emergency::AprsEmergency;
 pub use aprs_msg::AprsMsgAction;
 pub use aprs_net::{AprsNetState, AprsNetStatus};
+pub use aprs_object::{
+    object_preview, ObjectPreview, ObjectRepeat, ObjectSent, ObjectSpec, ObjectState, OwnObject,
+};
 pub use beacon::{BeaconSpec, BeaconStatus, BEACON_MAX_BYTES};
 pub use hmode::{
     EncMethod, EncryptionInfo, HamtermInfo, HamtermNote, HamtermState, HamtermStats, SecurityInfo,
@@ -171,6 +175,17 @@ pub enum Command {
         replace: Option<i64>,
     },
     AprsBulletinAction {
+        id: i64,
+        action: BulletinAction,
+    },
+    /// Eigene Objekte; Antwort `CommandReply::AprsObjects`.
+    AprsObjects,
+    /// Objekt setzen; `replace`: neuer Inhalt für dieses.
+    AprsObjectSend {
+        spec: ObjectSpec,
+        replace: Option<i64>,
+    },
+    AprsObjectAction {
         id: i64,
         action: BulletinAction,
     },
@@ -555,6 +570,14 @@ pub enum Event {
     AprsBulletinSent {
         sent: BulletinSent,
     },
+    /// Eigene Objekte (bei jeder Änderung alle).
+    AprsObjects {
+        list: Vec<OwnObject>,
+    },
+    /// Eigenes Objekt gesetzt, geändert oder gelöscht (Logbuch).
+    AprsObjectSent {
+        sent: ObjectSent,
+    },
     /// Notfallkennzeichen empfangen (`first`: neu, sonst weitere Aussendung).
     AprsEmergency {
         alert: AprsEmergency,
@@ -718,6 +741,8 @@ pub enum CommandReply {
     AprsMsg(crate::store::aprs::AprsMsgRow),
     /// Eigene Bulletins (Antwort auf `AprsBulletins`).
     AprsBulletins(Vec<OwnBulletin>),
+    /// Eigene Objekte (Antwort auf `AprsObjects`).
+    AprsObjects(Vec<OwnObject>),
     /// Zustand der NET-Verbindung (Antwort auf `AprsNetStatus`).
     AprsNet(AprsNetStatus),
     /// Zustand der Bake (Antwort auf `AprsBeaconStatus`).

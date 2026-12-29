@@ -9,6 +9,7 @@ pub mod is;
 pub mod message;
 pub mod message_queue;
 pub mod mice;
+pub mod object;
 pub mod parse;
 pub mod passcode;
 pub mod position;

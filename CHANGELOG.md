@@ -4,8 +4,13 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ## Noch nicht veröffentlicht
 
+### Neu
+- **APRS-Objekte setzen:** „Objekt setzen“ im Bereich STATIONEN markiert Sammelplatz, Gefahrenstelle, Einsatzleitung, Relais und anderes auf der Karte aller. Vorlage wählen, in die Karte klicken, senden: einmal, alle 10 Minuten für 4 Stunden, alle 30 Minuten für 24 Stunden oder bis auf Widerruf, über Funk, NET oder beides. Vorher zeigt hamterm genau, was hinausgeht; ein Häkchen kennzeichnet Übungen, Namen anderer Stationen sind gesperrt. Ein Objekt ersetzt keinen Notruf.
+- **Eigene Objekte im Blick:** „Deine Objekte“ lassen sich ändern, verschieben, sofort senden und beenden. „Beenden“ löscht sie auch bei den anderen Stationen, zur Sicherheit mit drei Löschmeldungen. Nach einem Neustart sendet hamterm erst weiter, wenn du zustimmst. Setzen und Löschen stehen im LOGBUCH, und `?APRSO` nennt anfragenden Stationen deine Objekte.
+
 ### Geändert
-- **Ballone auf der APRS-Karte:** Ein Klick auf den Namen eines Ballons zeigt jetzt wie bei Stationen mit Linien, wer ihn gehört hat. Sendet ein Empfänger seinen Standort nicht, führt die Linie zu seinem Gateway mit demselben Rufzeichen; ist auch dieser unbekannt, steht er nur in der Liste.
+- **Bewegte Objekte auf der APRS-Karte:** Ein Klick auf den Namen eines Ballons zeigt jetzt wie bei Stationen mit Linien, wer ihn gehört hat. Dasselbe gilt für alle anderen Objekte, die mit Geschwindigkeit gemeldet werden, etwa Schiffe, Flugzeuge oder Paragleiter: Hier führen die Linien zu den Stationen, die sie melden. Sendet eine Station ihren Standort nicht, führt die Linie zu ihrem Gateway mit demselben Rufzeichen; ist auch dieser unbekannt, steht sie nur in der Liste.
+- **Persistenz und Slot-Zeit** stehen jetzt in OPTIONEN → PORTS unter „Erweitert (AX.25-Parameter)“, mit empfohlenen Werten. „Standardwerte“ setzt sie mit zurück. Bei KISS sind sie einstellbar, wenn „Parameter des Geräts verwenden“ ausgeschaltet ist.
 
 ### Behoben
 - **Windows-Installer:** Wählt man einen Ordner ohne Schreibrechte wie `Program Files`, erklärt der Installer das jetzt und bietet den üblichen Ordner an. Bisher kam „Fehler beim Überschreiben der Datei“, und nach „Ignorieren“ blieben eine Verknüpfung ohne Programm und ein Eintrag zurück, der sich nicht deinstallieren ließ. Einen solchen Eintrag räumt der neue Installer beim Start weg.

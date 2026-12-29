@@ -165,6 +165,14 @@ async fn receive_block_by_block() {
 #[tokio::test]
 async fn receive_with_odd_cuts() {
     let mut p = pair(27910, true, None).await;
+    // A beantwortet die Kennzeile von B mit der eigenen. Erst wenn sie durch
+    // ist senden, sonst gerät sie zwischen zwei Stücke der ersten Zeile.
+    let sb = p.sb;
+    p.b.until(
+        "Kennzeile bei B",
+        |e| matches!(e, Event::PeerDetected { id, .. } if *id == sb),
+    )
+    .await;
     let data = payload(3000);
     let w = wire("krumm.bin", &data);
     // Schnitte mitten in Zeile und Blöcken.

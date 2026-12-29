@@ -62,7 +62,7 @@ Other stations can query yours with short messages. hamterm answers by itself as
 | `?APRSD` | stations you heard directly over radio in the last 30 minutes |
 | `?APRSH OE0BBB-9` | whether and when you heard this station |
 | `?APRSM` | sends messages still open for the asking station once more right away; “No messages” if there are none, or the number of paused or given-up ones (“Messages on hold: 1”) |
-| `?APRSO` | your objects; hamterm does not send any and answers “No objects” |
+| `?APRSO` | the names of your [objects](./objects); without any, “No objects” |
 | `?WX?` or `?WX` | “No weather service active”, because hamterm does not send weather data |
 | `?IGATE?` or `?IGATE` | “No IGate service active”, because hamterm is not an IGate |
 | `?VER`, `?APRSV` or `?ABOUT` | program and version, for example “hamterm 0.10.0” |

@@ -42,4 +42,5 @@ Stationen verschwinden nach 24 Stunden ohne Lebenszeichen. Ändern kannst du das
 - [APRS einrichten](./setup): Position, Bake, Ports, NET
 - [Karte bedienen](./map): Spuren, Wetter, Tastenkürzel
 - [Nachrichten](./messages)
+- [Objekte setzen](./objects): Sammelplatz, Gefahrenstelle, Relais
 - [Kartenquellen](./sources): andere Karten, Betrieb ohne Internet
