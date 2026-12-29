@@ -361,6 +361,7 @@
   "po_t3": "T3 (ms, almeno 10000)",
   "po_access_hint": "Persistence e slot time decidono quando trasmettere su un canale libero. Sui canali con più stazioni lascia 63 e 100 ms; usa 192 e da 20 a 30 ms solo se sei solo con una stazione.",
   "po_access_device": "Persistence e slot time arrivano dal dispositivo. Per impostarli, disattiva sopra «Usare i parametri del dispositivo».",
+  "po_access_base": "Persistence e slot time valgono per tutta la scheda audio e si impostano nella porta base.",
   "po_defaults": "Predefiniti",
   "po_add": "Crea porta",
   "po_save": "Salva porta",

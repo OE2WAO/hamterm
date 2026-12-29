@@ -361,6 +361,7 @@
   "po_t3": "T3 (ms, at least 10000)",
   "po_access_hint": "Persistence and slot time decide when to transmit on a free channel. Keep 63 and 100 ms on channels with several stations; use 192 and 20 to 30 ms only if you are alone with one other station.",
   "po_access_device": "Persistence and slot time come from the device. To set them, switch off “Use the device's parameters” above.",
+  "po_access_base": "Persistence and slot time apply to the whole sound card and are set at the base port.",
   "po_defaults": "Defaults",
   "po_add": "Create port",
   "po_save": "Save port",

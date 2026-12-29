@@ -361,6 +361,7 @@
   "po_t3": "T3 (ms, mindestens 10000)",
   "po_access_hint": "Persistenz und Slot-Zeit bestimmen, wann auf einem freien Kanal gesendet wird. Auf Kanälen mit mehreren Stationen 63 und 100 ms lassen; 192 und 20 bis 30 ms nur, wenn du mit einer Gegenstelle allein bist.",
   "po_access_device": "Persistenz und Slot-Zeit kommen vom Gerät. Zum Einstellen oben „Parameter des Geräts verwenden“ ausschalten.",
+  "po_access_base": "Persistenz und Slot-Zeit gelten für die ganze Soundkarte und stehen beim Grundport.",
   "po_defaults": "Standardwerte",
   "po_add": "Port anlegen",
   "po_save": "Port speichern",

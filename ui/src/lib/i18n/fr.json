@@ -361,6 +361,7 @@
   "po_t3": "T3 (ms, au moins 10000)",
   "po_access_hint": "La persistance et le temps de slot décident quand émettre sur un canal libre. Garde 63 et 100 ms sur les canaux à plusieurs stations ; 192 et 20 à 30 ms seulement si tu es seul avec une station.",
   "po_access_device": "La persistance et le temps de slot viennent de l'appareil. Pour les régler, désactive « Utiliser les paramètres de l'appareil » ci-dessus.",
+  "po_access_base": "La persistance et le temps de slot valent pour toute la carte son et se règlent sur le port de base.",
   "po_defaults": "Valeurs par défaut",
   "po_add": "Créer le port",
   "po_save": "Enregistrer le port",

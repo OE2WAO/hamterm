@@ -10,7 +10,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ### Geändert
 - **Bewegte Objekte auf der APRS-Karte:** Ein Klick auf den Namen eines Ballons zeigt jetzt wie bei Stationen mit Linien, wer ihn gehört hat. Dasselbe gilt für alle anderen Objekte, die mit Geschwindigkeit gemeldet werden, etwa Schiffe, Flugzeuge oder Paragleiter: Hier führen die Linien zu den Stationen, die sie melden. Sendet eine Station ihren Standort nicht, führt die Linie zu ihrem Gateway mit demselben Rufzeichen; ist auch dieser unbekannt, steht sie nur in der Liste.
-- **Persistenz und Slot-Zeit** stehen jetzt in OPTIONEN → PORTS unter „Erweitert (AX.25-Parameter)“, mit empfohlenen Werten. „Standardwerte“ setzt sie mit zurück. Bei KISS sind sie einstellbar, wenn „Parameter des Geräts verwenden“ ausgeschaltet ist.
+- **Persistenz und Slot-Zeit** stehen jetzt in OPTIONEN → PORTS unter „Erweitert (AX.25-Parameter)“, mit empfohlenen Werten. „Standardwerte“ setzt sie mit zurück. Bei KISS sind sie einstellbar, wenn „Parameter des Geräts verwenden“ ausgeschaltet ist, bei weiteren Modems einer Soundkarte gelten die Werte des Grundports.
 
 ### Behoben
 - **Windows-Installer:** Wählt man einen Ordner ohne Schreibrechte wie `Program Files`, erklärt der Installer das jetzt und bietet den üblichen Ordner an. Bisher kam „Fehler beim Überschreiben der Datei“, und nach „Ignorieren“ blieben eine Verknüpfung ohne Programm und ein Eintrag zurück, der sich nicht deinstallieren ließ. Einen solchen Eintrag räumt der neue Installer beim Start weg.

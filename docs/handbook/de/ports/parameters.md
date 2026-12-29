@@ -75,6 +75,8 @@ Klappe den Abschnitt am Ende des Formulars auf. Diese Werte steuern, wie Verbind
 
 Diese beiden Werte gibt es bei KISS und Soundkarte. Bei KISS sind sie anfangs gesperrt: [[po_access_device]]
 
+Bei weiteren Modems einer Soundkarte fehlen die Felder: [[po_access_base]]
+
 > [[po_access_hint]]
 
 | Feld | Bedeutung | Vorgabe | Wirkung |

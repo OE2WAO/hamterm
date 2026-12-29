@@ -361,6 +361,7 @@
   "po_t3": "T3 (ms, al menos 10000)",
   "po_access_hint": "La persistencia y el tiempo de slot deciden cuándo se transmite en un canal libre. En canales con varias estaciones deja 63 y 100 ms; usa 192 y de 20 a 30 ms solo si estás a solas con una estación.",
   "po_access_device": "La persistencia y el tiempo de slot vienen del equipo. Para ajustarlos, desactiva arriba «Usar los parámetros del equipo».",
+  "po_access_base": "La persistencia y el tiempo de slot valen para toda la tarjeta de sonido y se ajustan en el puerto base.",
   "po_defaults": "Valores por defecto",
   "po_add": "Crear puerto",
   "po_save": "Guardar puerto",

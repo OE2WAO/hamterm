@@ -75,6 +75,8 @@ Expand the section at the end of the form. These values control how connections 
 
 These two values exist for KISS and sound card ports. With KISS they are locked at first: [[po_access_device]]
 
+Further modems of a sound card do not have these fields: [[po_access_base]]
+
 > [[po_access_hint]]
 
 | Field | Meaning | Default | Effect |

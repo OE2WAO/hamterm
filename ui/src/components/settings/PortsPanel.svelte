@@ -1879,6 +1879,8 @@
           /></label
         >
         <small class="note full" id="p-access-hint">{$t(tncAktiv ? "po_access_hint" : "po_access_device")}</small>
+      {:else if f.kind === "soundcard_modem"}
+        <small class="note full" id="p-access-hint">{$t("po_access_base")}</small>
       {/if}
     </div>
     <div class="actions" style="margin-top:12px">

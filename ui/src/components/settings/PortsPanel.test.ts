@@ -1596,6 +1596,7 @@ describe("PortsPanel: Rufzeichen je Port", () => {
         expect(da(ziel, "p-sc-ptt")).toBeNull();
         expect(da(ziel, "p-persist")).toBeNull();
         expect(da(ziel, "p-slottime")).toBeNull();
+        expect(ziel.querySelector("details.adv #p-access-hint")?.textContent).toContain("beim Grundport");
         expect(da(ziel, "p-tnc-device")).toBeNull();
         expect(da(ziel, "p-sc-level")).not.toBeNull();
         expect(da(ziel, "p-txdelay")?.disabled).toBe(false);
