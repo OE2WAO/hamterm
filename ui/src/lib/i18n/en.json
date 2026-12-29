@@ -2032,7 +2032,7 @@
   "aps_preview_none": "No beacon without a position",
   "aps_beacon_note": "The beacon starts automatically (first transmission after a random wait of 10–60 s). “Pause” in the APRS footer holds it until resumed or until the program ends.",
   "aps_queries": "Answer queries",
-  "aps_queries_sub": "Automatically answers APRS queries from other stations (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?VER, ?APRS?). Only if sending is set up.",
+  "aps_queries_sub": "Automatically answers APRS queries from other stations (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?VER, ?WX?, ?IGATE?, ?APRS?). Only if sending is set up.",
   "aps_emergency": "Emergency warning",
   "aps_emergency_sub": "When a station reports an emergency (Mic-E “Emergency”, symbol \\!, !EMERGENCY!, !EM!), hamterm opens the map at its position, with a message and a sound until you acknowledge it. !TESTALARM! is shown as a test alarm. A message to you with such a keyword counts too. Via NET, beacons count only within the set radius. The log records every reception, even without this warning.",
   "aps_ports": "Ports",

@@ -57,12 +57,14 @@ Other stations can query yours with short messages. hamterm answers by itself as
 | Query | Answer |
 |---|---|
 | `?APRSP` or `?APRS?` | your position, as a beacon and as a message to the station asking |
-| `?APRSS` | your status: program version and comment |
+| `?APRSS` | your status: program version and comment, to everyone and as a message to the station asking |
 | `?APRST` or `?PING?` | the path on which the query arrived |
 | `?APRSD` | stations you heard directly over radio in the last 30 minutes |
 | `?APRSH OE0BBB-9` | whether and when you heard this station |
-| `?APRSM` | sends messages still open for the asking station once more right away |
+| `?APRSM` | sends messages still open for the asking station once more right away; “No messages” if there are none, or the number of paused or given-up ones (“Messages on hold: 1”) |
 | `?APRSO` | your objects; hamterm does not send any and answers “No objects” |
+| `?WX?` or `?WX` | “No weather service active”, because hamterm does not send weather data |
+| `?IGATE?` or `?IGATE` | “No IGate service active”, because hamterm is not an IGate |
 | `?VER`, `?APRSV` or `?ABOUT` | program and version, for example “hamterm 0.10.0” |
 | `?APRS?` to everyone | your position, over radio only and after a few seconds |
 

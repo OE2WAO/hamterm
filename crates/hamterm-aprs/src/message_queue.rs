@@ -288,6 +288,26 @@ impl MessageQueue {
         }
     }
 
+    /// Unquittierte Nachrichten an `peer`: (gehen noch von selbst hinaus,
+    /// liegen angehalten oder nach allen Versuchen). Eigene Anfragen zählen
+    /// nicht.
+    pub fn pending(&self, peer: &str) -> (usize, usize) {
+        let (mut open, mut held) = (0, 0);
+        for m in &self.msgs {
+            if m.number.is_none() || !m.to.eq_ignore_ascii_case(peer) {
+                continue;
+            }
+            match m.state {
+                OutState::Queued | OutState::Waiting if m.tries < MAX_TRIES => open += 1,
+                OutState::Queued | OutState::Waiting | OutState::Paused | OutState::GaveUp => {
+                    held += 1;
+                }
+                OutState::Acked | OutState::Rejected | OutState::Sent => {}
+            }
+        }
+        (open, held)
+    }
+
     pub fn discard(&mut self, id: i64) {
         self.msgs.retain(|m| m.id != id);
     }
@@ -350,6 +370,8 @@ mod tests {
         q.push(msg(2, "OE5XYZ", "02"));
         q.push(msg(3, "OE2ABC", "03"));
         q.pause(3);
+        assert_eq!(q.pending("oe2abc"), (1, 1));
+        assert_eq!(q.pending("OE9ZZZ"), (0, 0));
         let mut t = 0;
         let mut sent = 0;
         for _ in 0..40 {
@@ -363,6 +385,7 @@ mod tests {
         assert_eq!(q.get(1).unwrap().tries, MAX_TRIES);
         assert_eq!(q.get(3).unwrap().state, OutState::Paused);
         assert_eq!(q.get(2).unwrap().tries, 0);
+        assert_eq!(q.pending("OE2ABC"), (0, 2));
         // Nach der letzten Wartezeit gilt die Nachricht als aufgegeben.
         t += RETRY_MAX_S;
         q.make_due("OE2ABC");

@@ -57,12 +57,14 @@ Andere Stationen können deine Station mit kurzen Nachrichten abfragen. hamterm 
 | Anfrage | Antwort |
 |---|---|
 | `?APRSP` oder `?APRS?` | deine Position, als Bake und als Nachricht an den Fragenden |
-| `?APRSS` | dein Status: Programmversion und Kommentar |
+| `?APRSS` | dein Status: Programmversion und Kommentar, für alle und als Nachricht an den Fragenden |
 | `?APRST` oder `?PING?` | der Weg, auf dem die Anfrage ankam |
 | `?APRSD` | Stationen, die du in den letzten 30 Minuten direkt über Funk gehört hast |
 | `?APRSH OE0BBB-9` | ob und wann du diese Station gehört hast |
-| `?APRSM` | sendet noch offene Nachrichten an den Fragenden gleich noch einmal |
+| `?APRSM` | sendet noch offene Nachrichten an den Fragenden gleich noch einmal; ohne offene Nachrichten „No messages“, bei angehaltenen oder aufgegebenen deren Anzahl („Messages on hold: 1“) |
 | `?APRSO` | deine Objekte; hamterm sendet keine und antwortet „No objects“ |
+| `?WX?` oder `?WX` | „No weather service active“, denn hamterm sendet keine Wetterdaten |
+| `?IGATE?` oder `?IGATE` | „No IGate service active“, denn hamterm ist kein IGate |
 | `?VER`, `?APRSV` oder `?ABOUT` | Programm und Version, zum Beispiel „hamterm 0.10.0“ |
 | `?APRS?` an alle | deine Position, nur über Funk und nach einigen Sekunden |
 

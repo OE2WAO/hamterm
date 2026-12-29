@@ -486,12 +486,14 @@ impl Engine {
     }
 
     /// Offene, nicht angehaltene Nachrichten an `peer` sofort wieder fällig
-    /// (Anfrage `?APRSM`), ohne die Versuchsgrenze anzutasten.
-    pub(super) fn aprs_msgs_due_peer(&mut self, peer: &str) {
-        if let Some(q) = self.aprs.msgs.queue.as_mut() {
-            q.make_due(peer);
-        }
+    /// (Anfrage `?APRSM`), ohne die Versuchsgrenze anzutasten. Liefert wie
+    /// `MessageQueue::pending`, was offen ist und was liegen bleibt.
+    pub(super) fn aprs_msgs_due_peer(&mut self, peer: &str) -> (usize, usize) {
         self.aprs.msgs.retry_at = None;
+        self.aprs.msgs.queue.as_mut().map_or((0, 0), |q| {
+            q.make_due(peer);
+            q.pending(peer)
+        })
     }
 
     /// `Command::AprsDeletePeer`: offene Nachrichten an `peer` aus der

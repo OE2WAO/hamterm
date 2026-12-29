@@ -135,18 +135,20 @@ impl Engine {
                 encode::position_text(pos)
             }
             Query::Status => {
-                let status = format!(
-                    ">hamterm {} {}",
-                    env!("CARGO_PKG_VERSION"),
-                    self.aprs_comment(&tx)
-                );
-                self.aprs_query_send(&tx, from, status.trim_end());
-                return;
+                // Wie bei der Position: Status für alle und Nachricht an ihn.
+                let comment = self.aprs_comment(&tx);
+                let status = format!("hamterm {} {comment}", env!("CARGO_PKG_VERSION"));
+                let status = status.trim_end();
+                self.aprs_query_send(&tx, from, &format!(">{status}"));
+                status.to_string()
             }
-            Query::Messages => {
-                self.aprs_msgs_due_peer(&to);
-                return;
-            }
+            Query::Messages => match self.aprs_msgs_due_peer(&to) {
+                (0, 0) => "No messages".to_string(),
+                // Nicht „keine“ behaupten, wenn noch etwas liegt.
+                (0, held) => format!("Messages on hold: {held}"),
+                // Die Nachrichten selbst sind die Antwort.
+                _ => return,
+            },
             Query::Path => {
                 let way = tnc2(&pkt.src, &pkt.dest, &pkt.path, b"");
                 format!("PATH= {}", way.trim_end_matches(':'))
@@ -155,6 +157,8 @@ impl Engine {
             Query::Heard(call) => self.aprs_heard(call),
             Query::Objects => "No objects".to_string(),
             Query::Version => format!("hamterm {}", env!("CARGO_PKG_VERSION")),
+            Query::Weather => "No weather service active".to_string(),
+            Query::Igate => "No IGate service active".to_string(),
         };
         self.aprs_query_send(&tx, from, &encode::message(&to, &text, None, None));
     }
@@ -374,7 +378,9 @@ mod tests {
         assert_eq!(
             infos(&mut t.wire1),
             [
+                // Status für alle, dazu als Nachricht an den Fragenden.
                 format!(">hamterm {version} hamterm"),
+                to_abc(&format!("hamterm {version} hamterm")),
                 to_abc("PATH= OE2ABC>APRS,OE2XZR-10*,WIDE2-1"),
                 to_abc("No objects"),
             ]
@@ -479,6 +485,58 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn messages_query_without_open_ones_says_so() {
+        let mut t = tx_engine();
+        t.e.aprs_start();
+        t.e.aprs_beacon_pause(true);
+        // Eine Nachricht an jemand anderen geht den Fragenden nichts an.
+        t.e.aprs_send("OE5XYZ", "andere").unwrap();
+        run_in(&mut t.e, 1_000).await;
+        infos(&mut t.wire1);
+        ask(&mut t.e, "?APRSM{4");
+        assert_eq!(infos(&mut t.wire1), [to_abc("ack4"), to_abc("No messages")]);
+        assert_eq!(shown(&mut t).0, 1, "Anfrage nicht im Verlauf");
+        // Angehalten: nicht senden, aber auch nicht „keine“ behaupten.
+        t.e.aprs_send("OE2ABC", "offen").unwrap();
+        let id = t.fake.msgs.lock().unwrap().last().unwrap().id;
+        t.e.aprs_msg_action(id, super::super::aprs_msg::AprsMsgAction::Pause)
+            .unwrap();
+        run_in(&mut t.e, 11_000).await;
+        infos(&mut t.wire1);
+        ask(&mut t.e, "?APRSM{5");
+        assert_eq!(
+            infos(&mut t.wire1),
+            [to_abc("ack5"), to_abc("Messages on hold: 1")]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn weather_and_igate_queries_answered_as_not_active() {
+        let mut t = tx_engine();
+        ask(&mut t.e, "?WX?{1");
+        ask(&mut t.e, "?igate?{2");
+        assert_eq!(
+            infos(&mut t.wire1),
+            [
+                to_abc("ack1"),
+                to_abc("No weather service active"),
+                to_abc("ack2"),
+                to_abc("No IGate service active"),
+            ]
+        );
+        assert_eq!(shown(&mut t), (0, 0));
+        // Andere Schreibweise, dieselbe Anfrage: Bremse greift.
+        ask(&mut t.e, "?WX");
+        ask(&mut t.e, "?IGATE");
+        assert!(infos(&mut t.wire1).is_empty());
+        // An alle gerichtet: niemand antwortet mit „nicht aktiv“.
+        rx(&mut t.e, P1, &aprs_frame("OE2ABC", &[], "?WX?"));
+        rx(&mut t.e, P1, &aprs_frame("OE2ABC", &[], "?IGATE?"));
+        run_in(&mut t.e, 20_000).await;
+        assert!(infos(&mut t.wire1).is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn same_query_every_ten_seconds_but_always_acked() {
         let mut t = tx_engine();
         ask(&mut t.e, "?APRSO{1");
@@ -534,7 +592,7 @@ mod tests {
         assert_eq!(shown(&mut t), (1, 1));
         // Unbekannte Anfrage und andere SSID.
         let mut t = tx_engine();
-        ask(&mut t.e, "?WX?");
+        ask(&mut t.e, "?CPU");
         rx(
             &mut t.e,
             P1,

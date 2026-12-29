@@ -2032,7 +2032,7 @@
   "aps_preview_none": "Ohne Position keine Bake",
   "aps_beacon_note": "Die Bake startet automatisch (erste Aussendung nach 10–60 s Zufallswartezeit). „Pause“ in der Fußleiste von APRS hält sie bis zum Fortsetzen oder Programmende an.",
   "aps_queries": "Anfragen beantworten",
-  "aps_queries_sub": "Antwortet selbsttätig auf APRS-Anfragen anderer Stationen (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?VER, ?APRS?). Nur, wenn das Senden eingerichtet ist.",
+  "aps_queries_sub": "Antwortet selbsttätig auf APRS-Anfragen anderer Stationen (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?VER, ?WX?, ?IGATE?, ?APRS?). Nur, wenn das Senden eingerichtet ist.",
   "aps_emergency": "Notfallwarnung",
   "aps_emergency_sub": "Meldet eine Station einen Notfall (Mic-E „Emergency“, Symbol \\!, !EMERGENCY!, !EM!), öffnet hamterm die Karte bei ihr, mit Meldung und Ton bis zum Quittieren. !TESTALARM! erscheint als Probealarm. Auch eine Nachricht an dich mit einer solchen Kennung zählt. Über NET gelten Baken nur im eingestellten Umkreis. Im Logbuch steht jeder Empfang, auch ohne diese Warnung.",
   "aps_ports": "Ports",

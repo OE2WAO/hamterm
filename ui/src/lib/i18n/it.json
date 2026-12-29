@@ -2032,7 +2032,7 @@
   "aps_preview_none": "Nessun beacon senza posizione",
   "aps_beacon_note": "Il beacon parte automaticamente (prima trasmissione dopo un'attesa casuale di 10–60 s). «Pausa» nella barra inferiore di APRS lo sospende fino alla ripresa o alla chiusura del programma.",
   "aps_queries": "Rispondi alle richieste",
-  "aps_queries_sub": "Risponde automaticamente alle richieste APRS di altre stazioni (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?VER, ?APRS?). Solo se la trasmissione è configurata.",
+  "aps_queries_sub": "Risponde automaticamente alle richieste APRS di altre stazioni (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?VER, ?WX?, ?IGATE?, ?APRS?). Solo se la trasmissione è configurata.",
   "aps_emergency": "Avviso di emergenza",
   "aps_emergency_sub": "Se una stazione segnala un'emergenza (Mic-E “Emergency”, simbolo \\!, !EMERGENCY!, !EM!), hamterm apre la mappa sulla sua posizione, con avviso e suono fino alla conferma. !TESTALARM! appare come allarme di prova. Conta anche un messaggio a te con una di queste parole chiave. Via NET i beacon contano solo entro il raggio impostato. Il registro riporta ogni ricezione, anche senza questo avviso.",
   "aps_ports": "Porte",

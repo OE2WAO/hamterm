@@ -2032,7 +2032,7 @@
   "aps_preview_none": "Sin posición no hay baliza",
   "aps_beacon_note": "La baliza arranca automáticamente (primera emisión tras una espera aleatoria de 10–60 s). «Pausa» en el pie de APRS la retiene hasta que se reanude o hasta que termine el programa.",
   "aps_queries": "Responder consultas",
-  "aps_queries_sub": "Responde automáticamente a las consultas APRS de otras estaciones (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?VER, ?APRS?). Solo si la emisión está configurada.",
+  "aps_queries_sub": "Responde automáticamente a las consultas APRS de otras estaciones (?APRSP, ?APRSS, ?APRST, ?APRSD, ?APRSH, ?APRSM, ?APRSO, ?VER, ?WX?, ?IGATE?, ?APRS?). Solo si la emisión está configurada.",
   "aps_emergency": "Aviso de emergencia",
   "aps_emergency_sub": "Si una estación comunica una emergencia (Mic-E «Emergency», símbolo \\!, !EMERGENCY!, !EM!), hamterm abre el mapa en su posición, con un aviso y sonido hasta confirmarlo. !TESTALARM! aparece como alarma de prueba. También cuenta un mensaje dirigido a ti con esa palabra clave. Por NET, las balizas solo cuentan dentro del radio configurado. El registro anota cada recepción, también sin este aviso.",
   "aps_ports": "Puertos",

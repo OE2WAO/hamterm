@@ -2,7 +2,7 @@
 //!
 //! Gerichtete Anfragen kommen als Nachricht (`?APRSP`), allgemeine als
 //! eigenes Paket (`?APRS?`, wahlweise mit Gebiet). Was hier nicht erkannt
-//! wird (`?IGATE?`, `?WX?`, Unbekanntes), bleibt eine gewöhnliche Nachricht.
+//! wird (`?CPU`, `?DX`, Unbekanntes), bleibt eine gewöhnliche Nachricht.
 
 use crate::geo::distance_km;
 use crate::types::Position;
@@ -30,6 +30,10 @@ pub enum Query {
     /// `?VER`, `?APRSV`, `?ABOUT`: Programm und Version (nicht in APRS
     /// 1.0.1, aber verbreitet)
     Version,
+    /// `?WX?`: Wetterdaten der Station
+    Weather,
+    /// `?IGATE?`: Angaben zum IGate
+    Igate,
 }
 
 /// Gebiet einer allgemeinen Anfrage.
@@ -64,6 +68,9 @@ pub fn directed(text: &str) -> Option<Query> {
         ("?APRSS", None) => Some(Query::Status),
         ("?APRST" | "?PING?" | "?PING", None) => Some(Query::Path),
         ("?VER" | "?VER?" | "?APRSV" | "?ABOUT", None) => Some(Query::Version),
+        // Der Standard kennt beide nur an alle; gezielt gefragt wird trotzdem.
+        ("?WX?" | "?WX", None) => Some(Query::Weather),
+        ("?IGATE?" | "?IGATE", None) => Some(Query::Igate),
         ("?APRSD", None) => Some(Query::Directs),
         ("?APRSM", None) => Some(Query::Messages),
         ("?APRSO", None) => Some(Query::Objects),
@@ -80,9 +87,7 @@ pub fn directed(text: &str) -> Option<Query> {
 /// Anfragen, die hamterm selbst nicht beantwortet.
 pub fn outgoing(text: &str) -> Option<String> {
     /// Bekannte Anfragen, die `directed` nicht erkennt.
-    const OTHERS: [&str; 9] = [
-        "?APRSB", "?APRSL", "?CPU", "?DX", "?IGATE", "?IGATE?", "?WX", "?WX?", "?ABOUT?",
-    ];
+    const OTHERS: [&str; 5] = ["?APRSB", "?APRSL", "?CPU", "?DX", "?ABOUT?"];
     let up = text.trim().to_ascii_uppercase();
     (directed(&up).is_some() || OTHERS.contains(&up.as_str())).then_some(up)
 }
@@ -138,6 +143,10 @@ mod tests {
             ("?ver?", Query::Version),
             ("?APRSV", Query::Version),
             ("?ABOUT", Query::Version),
+            ("?WX?", Query::Weather),
+            ("?wx", Query::Weather),
+            ("?IGATE?", Query::Igate),
+            ("?igate", Query::Igate),
         ] {
             assert_eq!(directed(text), Some(want), "{text}");
         }
@@ -155,8 +164,8 @@ mod tests {
             "?APRSH A B",
             "?APRSH ZULANGESRUFZEICHEN",
             "?APRSX",
-            "?IGATE?",
-            "?WX?",
+            "?CPU",
+            "?WX? Wien",
         ] {
             assert_eq!(directed(text), None, "{text}");
         }
@@ -171,6 +180,7 @@ mod tests {
             ("?APRSL", "?APRSL"),
             ("?aprs?", "?APRS?"),
             ("?WX?", "?WX?"),
+            ("?igate", "?IGATE"),
             ("?cpu", "?CPU"),
         ] {
             assert_eq!(outgoing(text).as_deref(), Some(want), "{text}");
