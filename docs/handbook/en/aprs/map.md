@@ -7,7 +7,7 @@
 | Drag | move the map |
 | Mouse wheel | zoom |
 | Click a symbol | select the station. If several are at the same place, another click selects the next one. |
-| Click a callsign | shows with lines who heard the station |
+| Click a callsign | shows with lines who heard the station or balloon |
 | Click a track | zooms to this track |
 | Click a point of the selected track | marks it and shows its packet on the right |
 | Click an empty spot | clears the selection |

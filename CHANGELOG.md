@@ -4,6 +4,9 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ## Noch nicht veröffentlicht
 
+### Geändert
+- **Ballone auf der APRS-Karte:** Ein Klick auf den Namen eines Ballons zeigt jetzt wie bei Stationen mit Linien, wer ihn gehört hat. Sendet ein Empfänger seinen Standort nicht, führt die Linie zu seinem Gateway mit demselben Rufzeichen; ist auch dieser unbekannt, steht er nur in der Liste.
+
 ### Behoben
 - **Windows-Installer:** Wählt man einen Ordner ohne Schreibrechte wie `Program Files`, erklärt der Installer das jetzt und bietet den üblichen Ordner an. Bisher kam „Fehler beim Überschreiben der Datei“, und nach „Ignorieren“ blieben eine Verknüpfung ohne Programm und ein Eintrag zurück, der sich nicht deinstallieren ließ. Einen solchen Eintrag räumt der neue Installer beim Start weg.
 

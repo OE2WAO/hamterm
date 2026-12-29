@@ -3258,7 +3258,10 @@ pub async fn aprs_heard_paths(
     key: String,
 ) -> Result<Vec<hamterm_app::aprs_rf::HeardPath>, String> {
     db_call(&state, move |s| {
-        let rows = s.aprs_frames_naming(0, &key)?;
+        let name = key
+            .strip_prefix(hamterm_aprs::stations::OBJECT_KEY_PREFIX)
+            .unwrap_or(&key);
+        let rows = s.aprs_frames_naming(0, name)?;
         Ok(hamterm_app::aprs_rf::heard_paths(&rows, &key))
     })
     .await

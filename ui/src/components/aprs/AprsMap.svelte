@@ -792,6 +792,9 @@
   let rfNames = $derived(new Set(rfNamesSig ? rfNamesSig.split(",") : []));
   let rfSig = $derived(rf ? JSON.stringify(rf.segments) : "[]");
 
+  /** Ballone melden ihre Empfänger als Objekt: Der Absender hat sie gehört (`aprs_rf.rs`). */
+  const isBalloon = (s: AprsStation) => s.symbol?.table === "/" && s.symbol.code === "O";
+
   /** Station, auf deren Gesamtbild gezoomt wird, sobald ihre Funkwege geladen sind. */
   let rfFit: string | null = null;
 
@@ -1504,7 +1507,7 @@
         <div class="r">
           <span class="c">{h.name ?? $t("aprs_rf_own")}</span><span>{h.count}×</span><span>{h.km === null ? $t("aprs_rf_nopos") : fmtDist(h.km, $lang, $units.dist)}</span>
         </div>
-      {:else}<div class="n">{$t(rfStation.kind.type === "Station" ? "aprs_rf_none" : "aprs_rf_object")}</div>{/each}
+      {:else}<div class="n">{$t(rfStation.kind.type === "Station" || isBalloon(rfStation) ? "aprs_rf_none" : "aprs_rf_object")}</div>{/each}
     </div>{/if}
   {#if wxShow && selStation}<WxGraphs station={selStation} onclose={() => (wxClosedFor = selStation?.key ?? null)} />{/if}
   {#if keysOpen}<div class="keys" role="dialog" aria-label={$t("aprs_keys_title")} data-testid="aprs-keys">

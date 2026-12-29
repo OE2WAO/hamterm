@@ -2185,7 +2185,7 @@ export const aprsWxHistory = (key: string): Promise<{ ts_ms: number; weather: st
 /** Funkwege einer Station: wer hat welche gemeldete Position gehört (`gate` `null` = eigene Station). */
 export const aprsHeardPaths = (
   key: string,
-): Promise<{ pos: AprsPosition; digis: string[]; gate: string | null; count: number; last_ms: number }[]> => invoke("aprs_heard_paths", { key });
+): Promise<{ pos: AprsPosition; digis: string[]; gate: string | null; near?: string; count: number; last_ms: number }[]> => invoke("aprs_heard_paths", { key });
 /** Kartenausschnitt `[Süd, West, Nord, Ost]` zusätzlich aus NET empfangen; `null` beendet das. */
 export const aprsNetView = (area: [number, number, number, number] | null): Promise<void> => invoke("aprs_net_view", { area });
 /** Ordner der Kachelablage und der Höhendaten (`.hgt`), Zahl der `.hgt`-Dateien. */

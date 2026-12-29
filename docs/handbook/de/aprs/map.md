@@ -7,7 +7,7 @@
 | Ziehen | Karte verschieben |
 | Mausrad | zoomen |
 | Klick auf ein Symbol | Station wählen. Stehen mehrere am selben Ort, wählt ein weiterer Klick die nächste. |
-| Klick auf ein Rufzeichen | zeigt mit Linien, wer die Station gehört hat |
+| Klick auf ein Rufzeichen | zeigt mit Linien, wer die Station oder den Ballon gehört hat |
 | Klick auf eine Spur | zoomt auf diese Spur |
 | Klick auf einen Punkt der gewählten Spur | markiert ihn und zeigt rechts das Paket dazu |
 | Klick auf eine freie Stelle | hebt die Auswahl auf |

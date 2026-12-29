@@ -28,6 +28,17 @@ describe("Funkwege", () => {
     expect(v.hearers).toEqual([{ name: "NIX", count: 1, km: null }]);
   });
 
+  it("Ballon: Empfänger ohne eigenen Standort steht am Gateway desselben Rufzeichens", () => {
+    const v = rfView([{ ...p(A, [], "NIX-12", 2), near: "IG1" }, { ...p(A, [], "DIGI"), near: "IG1" }], locate, [A]);
+    expect(v.segments).toEqual([
+      { from: A, to: orte.IG1, relay: false, count: 2 },
+      { from: A, to: orte.DIGI, relay: false, count: 1 },
+    ]);
+    expect(v.hearers.map((h) => h.name)).toEqual(["NIX-12", "DIGI"]);
+    expect(v.hearers[0]!.km).toBeCloseTo(22.2, 0);
+    expect(v.names).toEqual(["NIX-12", "IG1", "DIGI"]);
+  });
+
   it("verworfene Positionen (nicht auf der Karte) bekommen keine Linie", () => {
     expect(rfView([p(B, [], "IG1")], locate, [A])).toEqual({ segments: [], hearers: [], names: [] });
   });

@@ -9,6 +9,8 @@ export interface HeardPath {
   pos: Position;
   digis: string[];
   gate: string | null;
+  /** Ballon: Gateway desselben Rufzeichens, falls der Empfänger seinen Standort nicht sendet. */
+  near?: string;
   count: number;
   last_ms: number;
 }
@@ -53,8 +55,12 @@ export function rfView(paths: HeardPath[], locate: (name: string | null) => Posi
     let from = p.pos;
     let relay = false;
     chain.forEach((name, i) => {
-      const to = locate(name);
+      let to = locate(name);
       if (name !== null) names.add(name);
+      if (!to && p.near) {
+        to = locate(p.near);
+        names.add(p.near);
+      }
       if (i === 0) {
         const h = hearers.get(name) ?? { name, count: 0, km: null };
         h.count += p.count;
