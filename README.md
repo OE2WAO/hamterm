@@ -10,7 +10,7 @@ hamterm is a platform for reliable digital communication in amateur radio: messa
 
 **Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed); in addition, connections over an external ARDOP or VARA modem (ardopcf, VARA HF/FM). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
 
-> **Status:** under development, but usable. Current release: **0.10.1**. The user interface is available in English, German, Italian, Spanish and French.
+> **Status:** under development, but usable. Current release: **0.10.2**. The user interface is available in English, German, Italian, Spanish and French.
 
 ## Download
 
@@ -35,6 +35,7 @@ What helps when other means fail, and is available today:
 
 - **Works without the internet:** directly over radio or over HAMNET; mail, contacts, log and map tiles already loaded are stored locally
 - **APRS emergency alert:** opens the map at the station, with a message and a sound until you acknowledge it; every emergency is recorded in the log
+- **APRS objects:** mark an assembly point, a hazard or the command post on everyone's map, also as an exercise
 - **Practice:** `!TESTALARM!` triggers the same alert as a test alarm
 - **Interrupted links:** file transfers continue where they stopped (DIDADIT, YAPP and between hamterm stations)
 - **Sensitive data:** signed messages and, for emergencies and disasters, emergency encryption after a legal notice
@@ -117,7 +118,7 @@ hamterm ist eine Plattform für verlässliche digitale Kommunikation im Amateurf
 
 **Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC); außerdem Verbindungen über ein externes ARDOP- oder VARA-Modem (ardopcf, VARA HF/FM). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
 
-> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.10.1**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
+> **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.10.2**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
 
 ## Download
 
@@ -142,6 +143,7 @@ Was hilft, wenn andere Wege ausfallen, und heute schon vorhanden ist:
 
 - **Betrieb ohne Internet:** direkt über Funk oder über HAMNET; Mails, Kontakte, Logbuch und schon geladene Kartenkacheln liegen lokal
 - **APRS-Notfallwarnung:** öffnet die Karte bei der Station, mit Meldung und Ton bis zum Quittieren; jeder Notfall steht im Logbuch
+- **APRS-Objekte:** Sammelplatz, Gefahrenstelle oder Einsatzleitung auf der Karte aller markieren, auch als Übung
 - **Üben:** `!TESTALARM!` löst dieselbe Warnung als Probealarm aus
 - **Abgerissene Verbindungen:** Dateien gehen dort weiter, wo sie stehen geblieben sind (DIDADIT, YAPP und zwischen hamterm-Stationen)
 - **Sensible Daten:** signierte Nachrichten und für den Not- und Katastrophenfall die Notfall-Verschlüsselung nach Rechtshinweis

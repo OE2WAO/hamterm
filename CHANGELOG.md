@@ -2,7 +2,7 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
-## Noch nicht veröffentlicht
+## [0.10.2] – 2026-12-29
 
 ### Neu
 - **APRS-Objekte setzen:** „Objekt setzen“ im Bereich STATIONEN markiert Sammelplatz, Gefahrenstelle, Einsatzleitung, Relais und anderes auf der Karte aller. Vorlage wählen, in die Karte klicken, senden: einmal, alle 10 Minuten für 4 Stunden, alle 30 Minuten für 24 Stunden oder bis auf Widerruf, über Funk, NET oder beides. Vorher zeigt hamterm genau, was hinausgeht; ein Häkchen kennzeichnet Übungen, Namen anderer Stationen sind gesperrt. Ein Objekt ersetzt keinen Notruf.
