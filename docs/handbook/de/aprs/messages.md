@@ -56,7 +56,7 @@ Andere Stationen können deine Station mit kurzen Nachrichten abfragen. hamterm 
 
 | Anfrage | Antwort |
 |---|---|
-| `?APRSP` oder `?APRS?` | deine Position |
+| `?APRSP` oder `?APRS?` | deine Position, als Bake und als Nachricht an den Fragenden |
 | `?APRSS` | dein Status: Programmversion und Kommentar |
 | `?APRST` oder `?PING?` | der Weg, auf dem die Anfrage ankam |
 | `?APRSD` | Stationen, die du in den letzten 30 Minuten direkt über Funk gehört hast |
@@ -71,7 +71,7 @@ Andere Stationen können deine Station mit kurzen Nachrichten abfragen. hamterm 
 - Dieselbe Anfrage einer Station beantwortet hamterm höchstens alle zehn Sekunden, wortgleich ohne Nummer höchstens alle 30 Sekunden. Insgesamt gibt es höchstens zehn Antworten in einer Minute.
 - Hältst du die Bake mit **[[aprs_bc_pause]]** an, nennt hamterm auch auf Anfrage keine Position.
 
-Selbst fragen kannst du genauso: Schicke der Station zum Beispiel `?APRST` als Nachricht. Bekannte Anfragen sendet hamterm genau einmal und ohne Nummer, wie es der APRS-Standard vorsieht. Kommt keine Antwort, frage einfach noch einmal. Die Antwort auf `?APRSP` ist keine Nachricht: Die Position der Station erscheint auf der Karte.
+Selbst fragen kannst du genauso: Schicke der Station zum Beispiel `?APRST` als Nachricht. Bekannte Anfragen sendet hamterm genau einmal und ohne Nummer, wie es der APRS-Standard vorsieht. Kommt keine Antwort, frage einfach noch einmal. Auf `?APRSP` senden manche Programme keine Nachricht: Die Position der Station erscheint dann nur auf der Karte.
 
 ## Empfangen
 

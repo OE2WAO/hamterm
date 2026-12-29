@@ -124,10 +124,15 @@ impl Engine {
         }
         let text = match q {
             Query::Position => {
+                // Die Bake sieht der Fragende nur auf der Karte, und über NET nur,
+                // wenn sie zu seinem Filter passt: dazu eine Nachricht an ihn.
                 if let Some((tx, info)) = self.aprs_beacon_info() {
                     self.aprs_query_send(&tx, from, &info);
                 }
-                return;
+                let Some(pos) = self.settings.aprs.position() else {
+                    return;
+                };
+                encode::position_text(pos)
             }
             Query::Status => {
                 let status = format!(
@@ -346,7 +351,15 @@ mod tests {
     async fn position_query_acked_answered_and_hidden() {
         let mut t = tx_engine();
         ask(&mut t.e, "?APRSP{7");
-        assert_eq!(infos(&mut t.wire1), [to_abc("ack7"), POS.to_string()]);
+        // Position als Bake für alle, dazu als Nachricht an den Fragenden.
+        assert_eq!(
+            infos(&mut t.wire1),
+            [
+                to_abc("ack7"),
+                POS.to_string(),
+                to_abc("4748.10N/01302.69E")
+            ]
+        );
         assert!(sent(&mut t.wire2).is_empty());
         assert_eq!(shown(&mut t), (0, 0));
     }

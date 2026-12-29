@@ -66,6 +66,18 @@ pub fn position(pos: Position, symbol: Symbol, comment: &str) -> String {
     )
 }
 
+/// Position als Text einer Nachricht: `DDMM.mmN/DDDMM.mmE`.
+pub fn position_text(pos: Position) -> String {
+    let symbol = Symbol {
+        table: '/',
+        code: '-',
+    };
+    // Ohne `=` am Anfang und Symbol am Ende.
+    position(pos, symbol, "")
+        .trim_matches(['=', '-'])
+        .to_string()
+}
+
 /// Adressatenfeld: Großbuchstaben, nur druckbares ASCII ohne `:`, auf 9 Zeichen gekürzt/aufgefüllt.
 fn addressee_field(addressee: &str) -> String {
     let a: String = ascii(addressee)

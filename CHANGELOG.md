@@ -11,6 +11,9 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **TNC2 mit TheFirmware:** Neues Profil unter OPTIONEN → PORTS → „KISS seriell“ → „Einschaltfolge“: hamterm schaltet den TNC beim Öffnen selbst in den KISS-Modus. Mit echter Hardware noch nicht erprobt, Rückmeldungen sind willkommen.
 - **Handbuch:** Neuer Abschnitt, wie die Adressen von APRS-Bulletins aufgebaut sind (`BLN1`, `BLNA`, `BLN0FRA`).
 
+### Geändert
+- **APRS-Anfrage `?APRSP`:** hamterm sendet als Antwort weiterhin die Position als Bake und zusätzlich eine kurze Nachricht mit den Koordinaten an die fragende Station. Bisher erschien die Antwort dort nur auf der Karte.
+
 ## [0.10.0] – 2026-12-28
 
 ### Neu

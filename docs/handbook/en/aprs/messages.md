@@ -56,7 +56,7 @@ Other stations can query yours with short messages. hamterm answers by itself as
 
 | Query | Answer |
 |---|---|
-| `?APRSP` or `?APRS?` | your position |
+| `?APRSP` or `?APRS?` | your position, as a beacon and as a message to the station asking |
 | `?APRSS` | your status: program version and comment |
 | `?APRST` or `?PING?` | the path on which the query arrived |
 | `?APRSD` | stations you heard directly over radio in the last 30 minutes |
@@ -71,7 +71,7 @@ Other stations can query yours with short messages. hamterm answers by itself as
 - hamterm answers the same query from one station at most every ten seconds, and at most every 30 seconds if it is identical and has no number. Overall there are at most ten answers a minute.
 - If you hold the beacon with **[[aprs_bc_pause]]**, hamterm does not give your position on request either.
 
-You can ask in the same way: send the station `?APRST` as a message, for example. hamterm sends known queries exactly once and without a number, as the APRS standard requires. If no answer comes, simply ask again. The answer to `?APRSP` is not a message: the position of the station appears on the map.
+You can ask in the same way: send the station `?APRST` as a message, for example. hamterm sends known queries exactly once and without a number, as the APRS standard requires. If no answer comes, simply ask again. Some programs do not send a message in reply to `?APRSP`: the position of the station then only appears on the map.
 
 ## Receiving
 
