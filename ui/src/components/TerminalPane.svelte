@@ -15,6 +15,7 @@
   import { encName } from "../lib/encryption";
   import { markEmoji } from "../lib/emojiLine";
   import { listRows, markRows } from "../lib/boxListView";
+  import type { ListRow } from "../lib/boxList";
   import { readSelection, toggleRead } from "../lib/readQueue";
   import { engineText, errText } from "../lib/engineText";
   import { focusComposer } from "../lib/focus";
@@ -59,22 +60,42 @@
    * Einträge zur Anzeige: aufeinanderfolgende Ausgabeblöcke mit gleicher Kennzeichnung (nur
    * wegen der Blockgröße getrennt) stehen in einem Element. Sonst entstünde an der Grenze
    * im Messenger-Stil eine Lücke und beim Kopieren eine Leerzeile. `i`: Index in `eintraege`.
+   * Unveränderte Zeilen und Gruppen bleiben dieselben Objekte: So baut ein neues Paket nur den
+   * letzten Block neu auf und nicht den ganzen Verlauf (sonst hinkt die Anzeige dem Funk nach).
    */
+  type Zeile = { e: Entry; i: number; rows: ListRow[] };
+  const KEINE: ListRow[] = [];
+  let anzeigeVorher: Zeile[][] = [];
   let anzeige = $derived.by(() => {
-    const g: { e: Entry; i: number }[][] = [];
+    const alt = anzeigeVorher;
+    const altZeile = new Map<Entry, Zeile>();
+    for (const l of alt) for (const z of l) altZeile.set(z.e, z);
+    const g: Zeile[][] = [];
     eintraege.forEach((e, i) => {
+      const rows = listen[i]?.length ? listen[i] : KEINE;
+      const v = altZeile.get(e);
+      const z = v && v.i === i && v.rows === rows ? v : { e, i, rows };
       const letzte = g[g.length - 1];
-      if (letzte && sameOutBlock(letzte[letzte.length - 1].e, e)) letzte.push({ e, i });
-      else g.push([{ e, i }]);
+      if (letzte && sameOutBlock(letzte[letzte.length - 1].e, e)) letzte.push(z);
+      else g.push([z]);
     });
-    return g;
+    anzeigeVorher = g.map((l, n) => (alt[n]?.length === l.length && l.every((z, k) => z === alt[n][k]) ? alt[n] : l));
+    return anzeigeVorher;
   });
   /**
    * Lesemarke: Eintrag und Zeichen, vor dem der neue Text beginnt. Sie steht als leeres
    * Element im Text; Strich und Uhrzeit (`an`: Ankunft des ersten neuen Texts) liegen
    * außerhalb des Textflusses und verschieben nichts.
    */
+  type Marke = { i: number; off: number; an: string | undefined } | null;
+  let markeVorher: Marke = null;
   let marke = $derived.by(() => {
+    const m = markeSuchen();
+    const v = markeVorher;
+    // Gleiche Marke, gleiches Objekt: sonst würde jede Zeile neu aufgebaut.
+    return (markeVorher = v && m && v.i === m.i && v.off === m.off && v.an === m.an ? v : m);
+  });
+  function markeSuchen(): Marke {
     const i = eintraege.findIndex((e) => e.read !== undefined);
     if (i < 0) return null;
     const e = eintraege[i];
@@ -84,16 +105,15 @@
     if (e.k === "out" && (e.read ?? 0) < e.text.length) return { i, off: e.read ?? 0, an: hat(e, e.read ?? 0) ? undefined : an };
     if (i + 1 >= eintraege.length) return null;
     return { i: i + 1, off: 0, an: hat(eintraege[i + 1], 0) ? undefined : an };
-  });
+  }
   /** Uhrzeiten aller Zeilen (Knopf in der Leiste, gilt für alle Tabs). */
   let zeiten = $derived($settings?.ui?.term_times !== false);
   function zeitenUmschalten(): void {
     void changeSettings((s) => ({ ...s, ui: { ...s.ui, term_times: s.ui.term_times === false } }));
   }
   /** Teilt empfangenen Text an den Stellen, an denen eine Uhrzeit steht. */
-  function nachZeit(text: string, i: number, off: number): { off: number; text: string; time?: string }[] {
-    const e = eintraege[i];
-    if (!zeiten || e?.k !== "out") return [{ off, text }];
+  function nachZeit(text: string, e: Entry, off: number): { off: number; text: string; time?: string }[] {
+    if (!zeiten || e.k !== "out") return [{ off, text }];
     const l: { off: number; text: string; time?: string }[] = [];
     let ab = 0;
     let time: string | undefined;
@@ -106,6 +126,11 @@
     }
     l.push({ off: off + ab, text: text.slice(ab), time });
     return l;
+  }
+  /** Block `n` der Gruppe beginnt und endet an einer Zeilengrenze und ist nicht der letzte: eigener Absatz. */
+  function ganzeZeilen(g: Zeile[], n: number): boolean {
+    const endet = (z: Zeile | undefined) => z?.e.k === "out" && z.e.text.endsWith("\n");
+    return n < g.length - 1 && endet(g[n]) && (n === 0 || endet(g[n - 1]));
   }
   let scroller: HTMLDivElement | undefined = $state();
   let verbindet = $state(false);
@@ -173,10 +198,12 @@
   function eintragText(e: Entry): string {
     return e.k === "sys" ? sysText(e) : e.k === "img" ? "" : e.text;
   }
+  /** Ohne Suche immer dasselbe Objekt, unabhängig vom Verlauf. */
+  const OHNE_SUCHE = { je: [] as { base: number; ranges: [number, number][] }[], total: 0, liste: [] as Entry[] };
   let treffer = $derived.by(() => {
     const q = sucheOffen ? suchText : "";
     const je: { base: number; ranges: [number, number][] }[] = [];
-    if (!q) return { je, total: 0, liste: eintraege };
+    if (!q) return OHNE_SUCHE;
     let n = 0;
     for (const e of eintraege) {
       const ranges = q ? findMatches(eintragText(e), q) : [];
@@ -558,7 +585,7 @@
     </div>
   {/if}
 
-  {#snippet mk(text: string, i: number, off: number)}{#each nachZeit(text, i, off) as s (s.off)}{#if s.time}<span class="line-time" data-time={s.time}></span>{/if}{@render ml(s.text, i, s.off)}{/each}{/snippet}
+  {#snippet mk(text: string, e: Entry, i: number, off: number)}{#each nachZeit(text, e, off) as s (s.off)}{#if s.time}<span class="line-time" data-time={s.time}></span>{/if}{@render ml(s.text, i, s.off)}{/each}{/snippet}
   {#snippet ml(text: string, i: number, off: number)}{#if marke && marke.i === i && marke.off >= off && marke.off < off + text.length}{@render mt(text.slice(0, marke.off - off), i, off)}<span class="read-mark" data-testid="read-mark" data-time={marke.an}></span>{@render mt(text.slice(marke.off - off), i, marke.off)}{:else}{@render mt(text, i, off)}{/if}{/snippet}
   {#snippet mt(text: string, i: number, off: number)}{#if text && treffer.je[i]?.ranges.length}{#each segments(text, off, treffer.je[i].ranges, treffer.je[i].base) as g, k (k)}{#if g.hit >= 0}<mark class="hit" class:cur={g.hit === aktuellerTreffer}>{g.text}</mark>{:else}{g.text}{/if}{/each}{:else}{text}{/if}{/snippet}
 
@@ -572,21 +599,21 @@
       {#if e.k === "sys"}
         <div class="e-sys" class:warn={e.warn} data-i={i}>
           <Icon name="info" small /><span
-            >{@render mk(sysText(e), i, 0)}{#if e.reveal}{@const pfad = e.reveal}
+            >{@render mk(sysText(e), e, i, 0)}{#if e.reveal}{@const pfad = e.reveal}
               <span class="lnk" role="link" tabindex="0" data-action="reveal" title={pfad} onclick={(ev) => { ev.stopPropagation(); ordnerOeffnen(pfad); }} onkeydown={(ev) => beiTaste(ev, () => ordnerOeffnen(pfad))}>{$t("xfer_open_folder")}</span>{/if}</span
           ><time>{zeit(e.time)}</time>
         </div>
       {:else if e.k === "img"}
         <ImageCard uid={e.uid} info={e.info} />
       {:else if e.k === "out"}
-        <div class="e-out" data-i={i} class:unverified={e.unverified} class:enc={!!e.enc} class:unenc={e.unenc}>{#each g as { e: x, i: xi } (xi)}{#if x.k === "out"}{@const teile = markRows(x.text, markEmoji(x.text, linkify(x.text)), listen[xi] ?? [])}{@const offs = offsets(teile)}{#each teile as p, j (j)}{#if p.kind === "url"}<span class="lnk" role="link" tabindex="0" title={p.value} onclick={() => linkOeffnen(p.value)} onkeydown={(ev) => beiTaste(ev, () => linkOeffnen(p.value))}>{@render mk(p.value, xi, offs[j])}</span>{:else if p.kind === "call"}<span class="cs" role="link" tabindex="0" onclick={(ev) => { ev.stopPropagation(); rufzeichen(p.value, ev); }} onkeydown={(ev) => beiTaste(ev, () => rufzeichen(p.value, ev))}>{@render mk(p.value, xi, offs[j])}</span>{:else if p.kind === "emoji"}<span class="emo" class:solo={p.allein}>{@render mk(p.value, xi, offs[j])}</span>{:else if p.kind === "msg"}<span class="msgno" class:sel={gewaehlt.has(p.row.cmd)} role="checkbox" aria-checked={gewaehlt.has(p.row.cmd)} tabindex="0" data-cmd={p.row.cmd} title={$t(p.row.binary ? "read_pick_bin" : "read_pick")} onclick={(ev) => { ev.stopPropagation(); toggleRead(session.id, p.row); }} onkeydown={(ev) => beiTaste(ev, () => toggleRead(session.id, p.row))}>{@render mk(p.value, xi, offs[j])}</span>{:else}{@render mk(p.value, xi, offs[j])}{/if}{/each}{/if}{/each}{#if e.unverified}<span class="unv" data-testid="unverified-mark">{$t("term_unverified")}</span>{/if}{#if e.enc}<span class="encm" data-testid="enc-mark">{fill($t("enc_mark"), { key: encName($t, e.enc) })}</span>{/if}{#if e.unenc}<span class="unencm" data-testid="unenc-mark">{$t("enc_unencrypted")}</span>{/if}</div>
+        <div class="e-out" data-i={i} class:unverified={e.unverified} class:enc={!!e.enc} class:unenc={e.unenc}>{#each g as z, zi (z.i)}{@const x = z.e}{@const xi = z.i}{#if x.k === "out"}{@const teile = markRows(x.text, markEmoji(x.text, linkify(x.text)), z.rows)}{@const offs = offsets(teile)}<span class:blk={ganzeZeilen(g, zi)}>{#each teile as p, j (j)}{#if p.kind === "url"}<span class="lnk" role="link" tabindex="0" title={p.value} onclick={() => linkOeffnen(p.value)} onkeydown={(ev) => beiTaste(ev, () => linkOeffnen(p.value))}>{@render mk(p.value, x, xi, offs[j])}</span>{:else if p.kind === "call"}<span class="cs" role="link" tabindex="0" onclick={(ev) => { ev.stopPropagation(); rufzeichen(p.value, ev); }} onkeydown={(ev) => beiTaste(ev, () => rufzeichen(p.value, ev))}>{@render mk(p.value, x, xi, offs[j])}</span>{:else if p.kind === "emoji"}<span class="emo" class:solo={p.allein}>{@render mk(p.value, x, xi, offs[j])}</span>{:else if p.kind === "msg"}<span class="msgno" class:sel={gewaehlt.has(p.row.cmd)} role="checkbox" aria-checked={gewaehlt.has(p.row.cmd)} tabindex="0" data-cmd={p.row.cmd} title={$t(p.row.binary ? "read_pick_bin" : "read_pick")} onclick={(ev) => { ev.stopPropagation(); toggleRead(session.id, p.row); }} onkeydown={(ev) => beiTaste(ev, () => toggleRead(session.id, p.row))}>{@render mk(p.value, x, xi, offs[j])}</span>{:else}{@render mk(p.value, x, xi, offs[j])}{/if}{/each}</span>{/if}{/each}{#if e.unverified}<span class="unv" data-testid="unverified-mark">{$t("term_unverified")}</span>{/if}{#if e.enc}<span class="encm" data-testid="enc-mark">{fill($t("enc_mark"), { key: encName($t, e.enc) })}</span>{/if}{#if e.unenc}<span class="unencm" data-testid="unenc-mark">{$t("enc_unencrypted")}</span>{/if}</div>
       {:else}
         {@const ok = e.acked ?? (e.send !== null && $delivered[`${session.id}:${e.send}`] === true)}
         {@const offen = !ok && !e.failed && e.acked === undefined}
         {@const wdh = offen && (session.stats?.tries ?? 0) > 0}
         {@const ackText = e.failed ? $t("ack_failed") : ok ? $t("ack_ok") : wdh ? fill($t("ack_retry"), { n: String(session.stats?.tries ?? 0) }) : offen ? $t("ack_pending") : $t("ack_unconfirmed")}
         <div class="e-cmd" data-i={i}>
-          <span class="pr">›</span>{#if e.greeting || e.reply}<span class="grt">{$t(e.reply ? "term_auto_reply" : "term_greeting")}</span>{/if}{#if e.text === ""}<span class="txt leer" title={$t("cmd_empty_line")} aria-label={$t("cmd_empty_line")}>↵</span>{:else}{@const eigen = sichtbar(e.text)}{@const teile = markEmoji(eigen, [{ kind: "text", value: eigen }])}{@const offs = offsets(teile)}<span class="txt">{#each teile as p, j (j)}{#if p.kind === "emoji"}<span class="emo" class:solo={p.allein}>{@render mk(p.value, i, offs[j])}</span>{:else}{@render mk(p.value, i, offs[j])}{/if}{/each}</span>{/if}
+          <span class="pr">›</span>{#if e.greeting || e.reply}<span class="grt">{$t(e.reply ? "term_auto_reply" : "term_greeting")}</span>{/if}{#if e.text === ""}<span class="txt leer" title={$t("cmd_empty_line")} aria-label={$t("cmd_empty_line")}>↵</span>{:else}{@const eigen = sichtbar(e.text)}{@const teile = markEmoji(eigen, [{ kind: "text", value: eigen }])}{@const offs = offsets(teile)}<span class="txt">{#each teile as p, j (j)}{#if p.kind === "emoji"}<span class="emo" class:solo={p.allein}>{@render mk(p.value, e, i, offs[j])}</span>{:else}{@render mk(p.value, e, i, offs[j])}{/if}{/each}</span>{/if}
           <span class="meta">
             <span class="ack" class:ok class:pend={offen} class:retry={wdh} class:bad={e.failed} data-testid="ack" title={ackText} aria-label={ackText}>
               {#if e.failed}!{:else if ok}<Icon name="check" small />{:else if offen}<Icon name="clock" small />{:else}–{/if}

@@ -12,6 +12,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Später dazugekommene können bald mitlesen:** Im hamterm-Modus beginnt das Packen jetzt nach 15 Minuten neu, sobald wieder Text gesendet wird. Wer erst später zuhört oder ein Paket verpasst hat, sieht den Text im MONITOR damit spätestens dann statt erst nach rund 16.000 Zeichen. Entscheidend ist die Version der sendenden Station; ältere Versionen verstehen das ohne Änderung.
 
 ### Behoben
+- **TERMINAL hinkt bei viel Text nicht mehr nach:** Bei langen Verläufen brauchte die Anzeige für jedes Paket immer länger (bei 560.000 Zeichen fast eine Sekunde) und zeigte Empfangenes erst lange nach der Übertragung. Jetzt wird nur noch der neue Text aufbereitet, das geht in diesem Fall mehr als zehnmal so schnell.
 - **Falscher Klartext im MONITOR:** Verpasste ein Port beim Mithören einer Verbindung im hamterm-Modus ein Paket, zeigte der MONITOR (und TRACE) danach oft Kauderwelsch als Klartext. Jetzt steht dort, dass der Text noch nicht lesbar ist, bis der Sender neu beginnt. Kommt das fehlende Paket noch, erscheint sein Text samt den wartenden.
 - **Karte unter Windows:** Eine veraltete Kachel wurde manchmal nicht erneuert, wenn sie im selben Moment gelesen wurde. hamterm versucht es jetzt gleich noch einmal.
 

@@ -13,6 +13,12 @@ vi.mock("../lib/api", async (orig) => ({
   winlinkAbort: vi.fn(() => Promise.resolve()),
 }));
 
+const aufbereitet = vi.hoisted(() => ({ texte: [] as string[] }));
+vi.mock("../lib/linkify", async (orig) => {
+  const echt = await orig<typeof import("../lib/linkify")>();
+  return { ...echt, linkify: (t: string) => (aufbereitet.texte.push(t), echt.linkify(t)) };
+});
+
 import TerminalPane from "./TerminalPane.svelte";
 import { connect, mailRadioAbort, revealFile, send, winlinkAbort, type MailStatus, type WinlinkStatus } from "../lib/api";
 import { mailState, winlinkStates } from "../lib/mail";
@@ -962,5 +968,58 @@ describe("TerminalPane: Uhrzeit nach Einstellung", () => {
     for (const z of zeiten) expect(z).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     unmount(app);
     system.mockRestore();
+  });
+});
+
+describe("TerminalPane: langer Verlauf", () => {
+  beforeEach(() => {
+    setLang("de");
+    resetTerminal();
+    document.body.innerHTML = "";
+    einstellungen();
+  });
+
+  // Sonst wächst die Arbeit je Paket mit dem Verlauf, und die Anzeige hinkt dem Funk minutenlang nach.
+  it("ein neues Paket bereitet nur den letzten Block neu auf", async () => {
+    const s = oeffne();
+    const paket = (n: number) => applyEvent({ type: "SessionData", id: 1, text: `${n} OE0AAA > OE0BBB ${"x".repeat(200)}\n` });
+    for (let n = 0; n < 200; n++) paket(n);
+    addCommand(1, "eigene Zeile");
+    for (let n = 200; n < 400; n++) paket(n);
+    const { target, app } = einhaengen(s);
+    await warten();
+    expect(get(transcripts)[1].length).toBeGreaterThan(15);
+    aufbereitet.texte.length = 0;
+    const vorher = target.querySelector(".e-out")!.firstElementChild;
+    for (let n = 400; n < 403; n++) {
+      paket(n);
+      await warten();
+    }
+    expect(aufbereitet.texte.length).toBeLessThanOrEqual(6);
+    expect(target.textContent).toContain("402 OE0AAA");
+    expect(target.querySelector(".e-out")!.firstElementChild).toBe(vorher);
+    unmount(app);
+  });
+
+  // Ein Absatz mitten in einer Zeile ergäbe einen Umbruch, den niemand gesendet hat.
+  it("nur Blöcke aus ganzen Zeilen sind eigene Absätze", async () => {
+    const s = oeffne();
+    // Drei Blöcke: 1 endet mitten in der Zeile, 2 beendet sie, 3 und 4 beginnen am Zeilenanfang.
+    const zeile = `${"y".repeat(99)}\n`;
+    const text = ["x".repeat(4000), `${"x".repeat(99)}\n${zeile.repeat(39)}`, zeile.repeat(40), "Ende"];
+    for (const t of text) applyEvent({ type: "SessionData", id: 1, text: t });
+    const { target, app } = einhaengen(s);
+    await warten();
+    const bloecke = [...target.querySelectorAll<HTMLElement>(".e-out > span")];
+    expect(bloecke.map((b) => b.textContent).join("")).toBe(text.join(""));
+    for (const [n, b] of bloecke.entries()) {
+      if (!b.classList.contains("blk")) continue;
+      expect(b.textContent!.endsWith("\n")).toBe(true);
+      expect(n === 0 || bloecke[n - 1].textContent!.endsWith("\n")).toBe(true);
+    }
+    expect(bloecke[0].classList.contains("blk")).toBe(false);
+    expect(bloecke[1].classList.contains("blk")).toBe(false);
+    expect(bloecke[2].classList.contains("blk")).toBe(true);
+    unmount(app);
   });
 });
