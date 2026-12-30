@@ -7,6 +7,9 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 ### Neu
 - **Handbuch auf Italienisch:** Alle Seiten gibt es jetzt auch auf Italienisch, mit Bildern der italienischen Oberfläche. Der Hilfe-Knopf und „Handbuch“ in der Programm-Info öffnen es, wenn hamterm auf Italienisch eingestellt ist.
 
+### Behoben
+- **Installation auf Raspberry Pi OS 32-Bit „Trixie“:** Das Paket ließ sich dort nicht installieren („libgtk-3-0 ist nicht installierbar“). Für diese Ausgabe (Debian 13) gibt es jetzt ein eigenes Paket mit der Endung `_armhf-trixie.deb`; für „Bookworm“ (Debian 12) bleibt `_armhf.deb`.
+
 ## [0.10.3] – 2026-12-30
 
 ### Geändert
