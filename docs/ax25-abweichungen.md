@@ -59,6 +59,7 @@ Folge: Lange Frames über langsame Strecken oder mehrere Digipeater führen nich
 ### 5.2 Karn-Regel mit Backoff
 - Über **wiederholte** Frames wird **nicht gemessen** (Karn).
 - Bei Wiederholungen verdoppelt sich T1 je Versuch: `min(T1 × 2^(n−1), t1_max)`. Die erreichte Verdopplung **bleibt in Kraft**, bis wieder eine gültige Messung kommt.
+- Meldet die Soundkarte einen belegten Kanal (DCD), ruht T1: während einer einzelnen Belegung höchstens 20 s, über mehrere Belegungen zusammen nur etwa seine eigene Dauer. Samt Ruhen dauert T1 nie länger als 30 s.
 
 ### 5.3 T2 und T3
 - **T2 (verzögerte Bestätigung): 200 ms** nach einem I-Frame in Folge.

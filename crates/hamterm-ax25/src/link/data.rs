@@ -1052,6 +1052,64 @@ mod tests {
         assert_eq!(tx(&l.tick(2500)), vec![Control::RR { nr: 0, pf: true }]);
     }
 
+    /// Fremder Verkehr belegt den Kanal immer wieder: T1 ruht in Summe nur
+    /// etwa seine eigene Dauer, sonst käme die Abfrage bei vollem Kanal ewig
+    /// nicht.
+    #[test]
+    fn t1_rest_is_limited_over_many_busy_periods() {
+        let mut l = connected_link();
+        l.send(b"x", 0);
+        let mut polls = Vec::new();
+        for now in (0..12_000).step_by(50) {
+            // Je 400 ms belegt, 100 ms frei; T1 = 1000 ms.
+            match now % 500 {
+                0 => l.channel_busy(true, now),
+                400 => l.channel_busy(false, now),
+                _ => {}
+            }
+            if !tx(&l.tick(now)).is_empty() {
+                polls.push(now);
+            }
+        }
+        // 1000 ms + drei Belegungen zu 400 ms, nicht 5000 ms.
+        assert_eq!(polls[0], 2200, "{polls:?}");
+        // Auch die folgenden Abfragen ruhen wieder nur begrenzt.
+        assert!(polls[1] <= 2200 + 2 * 1000 + 400, "{polls:?}");
+        assert!(polls[2] <= polls[1] + 2 * 2000 + 400, "{polls:?}");
+    }
+
+    /// Samt Ruhen wartet T1 nie länger als 30 s, gleich wie der Kanal
+    /// belegt ist und wie lang T1 selbst ist.
+    #[test]
+    fn t1_never_exceeds_30_s_including_rest() {
+        for t1 in [3_000, 10_000, 20_000, 30_000] {
+            for (busy, free) in [(400, 100), (2_000, 500), (12_000, 500), (60_000, 0)] {
+                let mut l = connected_link();
+                let p = LinkParams {
+                    t1_init_ms: t1,
+                    t1_min_ms: t1,
+                    t1_max_ms: t1,
+                    ..l.params.clone()
+                };
+                l.set_params(p, 0);
+                l.send(b"x", 0);
+                let first = (0..90_000).step_by(50).find(|&now| {
+                    match now % (busy + free) {
+                        0 => l.channel_busy(true, now),
+                        r if r == busy => l.channel_busy(false, now),
+                        _ => {}
+                    }
+                    !tx(&l.tick(now)).is_empty()
+                });
+                let first = first.expect("keine Abfrage");
+                assert!(
+                    (t1..=30_000).contains(&first),
+                    "T1 {t1}, {busy}/{free}: {first}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn t1_rest_counts_from_its_start_within_busy_channel() {
         let mut l = connected_link();

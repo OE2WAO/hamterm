@@ -110,7 +110,7 @@ hamterm regelt diese Werte nicht selbst nach. Mit hoher Persistenz auf einem get
 
 ### Das meiste regelt hamterm selbst
 
-- **Wartezeit T1:** hamterm misst, wie lange Antworten dauern, und passt die Wartezeit laufend an. Der Startwert gilt nur für die ersten Pakete.
+- **Wartezeit T1:** hamterm misst, wie lange Antworten dauern, und passt die Wartezeit laufend an. Der Startwert gilt nur für die ersten Pakete. Bei der Soundkarte steht die Wartezeit still, solange der Kanal belegt ist; fremder Verkehr verlängert sie höchstens auf etwa das Doppelte. Länger als 30 Sekunden wird sie nie.
 - **Zahl der Pakete:** Gehen Pakete verloren, sendet hamterm weniger auf einmal und steigert sich danach wieder bis **MAXFRAME**.
 
 ### Empfehlungen

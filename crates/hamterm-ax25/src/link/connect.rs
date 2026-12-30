@@ -164,6 +164,8 @@ impl Link {
         };
         self.t1 = Some(now.saturating_add(ms));
         self.t1_started = now;
+        self.t1_len = ms;
+        self.t1_rested = 0;
     }
 
     pub(super) fn start_t3(&mut self, now: u64) {

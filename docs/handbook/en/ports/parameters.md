@@ -110,7 +110,7 @@ hamterm does not adjust these values by itself. With a high persistence on a sha
 
 ### hamterm handles most of it itself
 
-- **Wait time T1:** hamterm measures how long replies take and keeps adjusting the wait time. The start value only applies to the first packets.
+- **Wait time T1:** hamterm measures how long replies take and keeps adjusting the wait time. The start value only applies to the first packets. With a sound card, the wait time pauses while the channel is busy; other stations' traffic extends it to about twice its length at most. It never exceeds 30 seconds.
 - **Number of packets:** if packets are lost, hamterm sends fewer at once and then works its way back up to **MAXFRAME**.
 
 ### Recommendations

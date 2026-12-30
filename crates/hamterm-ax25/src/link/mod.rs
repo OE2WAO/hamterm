@@ -18,6 +18,10 @@ pub use data::T2_MS;
 /// längsten Sendung der Soundkarte. Bei Dauerträger (Rauschen, offene
 /// Rauschsperre) läuft T1 danach wieder, sonst hinge die Verbindung.
 pub const DCD_HOLD_MAX_MS: u64 = 20_000;
+
+/// Längste Wartezeit T1 samt Ruhen bei belegtem Kanal, gleich dem höchsten
+/// einstellbaren `t1_max_ms`.
+const T1_TOTAL_MAX_MS: u64 = 30_000;
 mod rtt;
 
 /// Einstellbare Link-Parameter.
@@ -188,6 +192,9 @@ pub struct Link {
     t1: Option<u64>,
     /// Startzeitpunkt des laufenden T1.
     t1_started: u64,
+    /// Dauer des laufenden T1 und wie lange er schon ruhte (belegter Kanal).
+    t1_len: u64,
+    t1_rested: u64,
     /// Kanal belegt (DCD) seit; T1 ruht währenddessen (`channel_busy`).
     dcd_since: Option<u64>,
     /// Ablaufzeitpunkt T3 (Leerlauf-Abfrage), falls aktiv.
@@ -285,6 +292,8 @@ impl Link {
             va: 0,
             t1: None,
             t1_started: 0,
+            t1_len: 0,
+            t1_rested: 0,
             dcd_since: None,
             t3: None,
             tries: 0,
@@ -353,7 +362,10 @@ impl Link {
         let max = self.max_window();
         self.cwnd = if open { max } else { self.cwnd.min(max) };
         if let Some(t) = self.t1 {
-            self.t1 = Some(t.min(self.t1_started.saturating_add(self.params.t1_max_ms)));
+            let max = self.params.t1_max_ms;
+            self.t1_len = self.t1_len.min(max);
+            let latest = self.t1_started.saturating_add(self.t1_rested);
+            self.t1 = Some(t.min(latest.saturating_add(max)));
         }
         if let Some(t) = self.t3 {
             let since = t.saturating_sub(old_t3);
@@ -487,6 +499,7 @@ impl Link {
     /// ruht T1, höchstens [`DCD_HOLD_MAX_MS`] ab Beginn der Belegung: Die
     /// Gegenstelle sendet gerade (meist die Antwort), eine Abfrage käme
     /// ohnehin erst danach hinaus und erhöhte nur Versuche und Backoff.
+    /// Über viele Belegungen zusammen begrenzt (`t1_rest`).
     pub fn channel_busy(&mut self, busy: bool, now_ms: u64) {
         if busy {
             self.dcd_since.get_or_insert(now_ms);
@@ -496,17 +509,27 @@ impl Link {
             return;
         };
         if let Some(t1) = self.t1 {
-            self.t1 = Some(t1.saturating_add(self.t1_rest(since, now_ms)));
+            let rest = self.t1_rest(since, now_ms);
+            self.t1 = Some(t1.saturating_add(rest));
+            self.t1_rested = self.t1_rested.saturating_add(rest);
         }
     }
 
     /// Ruhezeit des laufenden T1 in der Belegung ab `since` bis `until`:
     /// ab dem späteren von Belegung und T1-Start, höchstens bis
-    /// `since + DCD_HOLD_MAX_MS`.
+    /// `since + DCD_HOLD_MAX_MS`. Ruhte T1 über mehrere Belegungen schon so
+    /// lange, wie er dauert, ruht er nicht weiter: Das ist fremder Verkehr,
+    /// nicht die Antwort. Samt Ruhen dauert T1 nie länger als
+    /// `T1_TOTAL_MAX_MS`.
     fn t1_rest(&self, since: u64, until: u64) -> u64 {
+        if self.t1_rested >= self.t1_len {
+            return 0;
+        }
         let from = since.max(self.t1_started);
         let end = until.min(since.saturating_add(DCD_HOLD_MAX_MS));
-        end.saturating_sub(from)
+        let latest = self.t1_started.saturating_add(T1_TOTAL_MAX_MS);
+        let left = latest.saturating_sub(self.t1.unwrap_or(latest));
+        end.saturating_sub(from).min(left)
     }
 
     /// Wirksamer Ablaufzeitpunkt von T1: bei belegtem Kanal um die
