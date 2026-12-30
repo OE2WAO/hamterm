@@ -5,7 +5,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 ## Noch nicht veröffentlicht
 
 ### Geändert
-- **Dezimalgrad wie in Kartendiensten:** Koordinaten in Dezimalgrad stehen jetzt als `48.12345, 13.12345`, Süd und West mit Minuszeichen. So lassen sie sich direkt in Kartendienste einfügen. Die anderen Formate behalten N, S, E und W; eingeben kannst du beide Schreibweisen.
+- **Dezimalgrad wie in Kartendiensten:** Koordinaten in Dezimalgrad stehen jetzt als `48.12345, 13.12345`, Süd und West mit Minuszeichen. So lassen sie sich direkt in Kartendienste einfügen, auch mit „Position kopieren“ in der Notfallwarnung. Die anderen Formate behalten N, S, E und W; eingeben kannst du beide Schreibweisen.
 - **Emojis im Terminal besser erkennbar:** Ein Emoji mitten im Text erscheint jetzt so groß wie bisher ein einzelnes, und ein Emoji allein in seiner Zeile noch etwas größer.
 - **Port-Parameter bei laufender Verbindung ändern:** PACLEN, MAXFRAME, N2, T1 und T3 gelten nach dem Speichern sofort auch für offene Verbindungen; schon eingereihte Daten gehen noch in der bisherigen Paketlänge hinaus. Persistenz, Slot-Zeit, TX-Delay, TX-Tail und Sendepegel gelten ab der nächsten Aussendung. Bisher startete der Port dabei neu und trennte alles, bei der Soundkarte samt allen weiteren Modems. Neu gestartet wird nur noch, wenn du Gerät, PTT, Adresse oder Modem änderst oder bei KISS zu den Werten des Geräts zurückkehrst; hamterm warnt dann vor dem Trennen.
 - **Antworten auf Fernsteuerbefehle richtig bezeichnet:** Vor diesen automatisch gesendeten Texten steht im TERMINAL jetzt „Automatische Antwort“ statt „Begrüßung“.

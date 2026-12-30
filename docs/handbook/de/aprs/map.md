@@ -53,7 +53,7 @@ Meldet eine Station einen Notfall, öffnet hamterm von selbst die Karte, zeigt d
 ![Notfallmeldung über der Karte](/shots/de/aprs-emergency.png)
 
 ::: warning hamterm alarmiert niemanden
-Die Meldung siehst nur du. Ist Hilfe nötig, ruf den Notruf, in Europa 112. Die Position übernimmst du mit **[[aprs_emg_copy]]**.
+Die Meldung siehst nur du. Ist Hilfe nötig, ruf den Notruf, in Europa 112. Die Position übernimmst du mit **[[aprs_emg_copy]]**. In Dezimalgrad lässt sie sich direkt in einen Kartendienst einfügen.
 :::
 
 | Knopf | Wirkung |

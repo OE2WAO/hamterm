@@ -53,7 +53,7 @@ When a station reports an emergency, hamterm opens the map by itself, shows the 
 ![Emergency message above the map](/shots/en/aprs-emergency.png)
 
 ::: warning hamterm does not alert anyone
-Only you see the message. If help is needed, call the emergency services, 112 in Europe. **[[aprs_emg_copy]]** copies the position for you.
+Only you see the message. If help is needed, call the emergency services, 112 in Europe. **[[aprs_emg_copy]]** copies the position for you. In decimal degrees you can paste it straight into a map service.
 :::
 
 | Button | Effect |

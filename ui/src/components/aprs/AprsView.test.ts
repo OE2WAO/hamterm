@@ -206,6 +206,24 @@ describe("AprsView", () => {
     flushSync();
   };
 
+  it.each([
+    ["dd", "47.85000, 13.06000"],
+    ["loc", "JN67MU"],
+    ["dm", "47°51.000 N 13°03.600 E JN67MU"],
+  ] as const)("Notfall: „Position kopieren“ im Format %s", async (format, text) => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const s = einstellungen();
+    loadSettings({ ...s, ui: { ...s.ui, coord_format: format } });
+    applyEmergency(alarm("OE0BBB-9"));
+    const c = mount(AprsView, { target: ziel });
+    onTestFinished(() => void unmount(c));
+    await setzen();
+    [...qa("aprs-emergency")!.querySelectorAll("button")].find((b) => b.textContent === "Position kopieren")!.click();
+    expect(writeText).toHaveBeenCalledWith(text);
+  });
+
   it("Notfall: Karte auf die Station, Fokus auf der Meldung, Rahmen; Quittieren lässt eine Zeile", async () => {
     loadSettings(einstellungen());
     applyEmergency(alarm("OE0BBB-9"));

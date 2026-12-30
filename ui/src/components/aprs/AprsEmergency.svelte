@@ -70,8 +70,11 @@
   function copy(): void {
     if (!pos || !a) return;
     const key = a.key;
+    // Dezimalgrad ohne Zusatz, damit Kartendienste die Position annehmen.
+    const coord = fmtCoord(pos, $units.coord);
+    const text = $units.coord === "dd" || $units.coord === "loc" ? coord : `${coord} ${toLocator(pos)}`;
     void navigator.clipboard
-      ?.writeText(`${fmtCoord(pos, $units.coord)} ${toLocator(pos)}`)
+      ?.writeText(text)
       .then(() => (copied = key))
       .catch(() => {});
   }
