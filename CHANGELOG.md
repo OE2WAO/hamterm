@@ -2,7 +2,7 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
-## Noch nicht veröffentlicht
+## [0.10.3] – 2026-12-30
 
 ### Geändert
 - **Dezimalgrad wie in Kartendiensten:** Koordinaten in Dezimalgrad stehen jetzt als `48.12345, 13.12345`, Süd und West mit Minuszeichen. So lassen sie sich direkt in Kartendienste einfügen, auch mit „Position kopieren“ in der Notfallwarnung. Die anderen Formate behalten N, S, E und W; eingeben kannst du beide Schreibweisen.

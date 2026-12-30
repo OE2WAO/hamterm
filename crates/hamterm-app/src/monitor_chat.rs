@@ -367,12 +367,12 @@ mod tests {
         let mut zp = ChatZ::new();
         w.observe(
             P,
-            &fr("OE2WAO", "OE5DXL", Control::SABM { p: true }, vec![]),
+            &fr("OE2WAO", "OE0BBB", Control::SABM { p: true }, vec![]),
         );
         let a = z(&mut zp, "Hallo Rudi, wie geht es dir heute?\r");
         let b = z(&mut zp, "Hallo Rudi, das Wetter ist schön heute.\r");
-        let f0 = fr("OE2WAO", "OE5DXL", i(0), a);
-        let f1 = fr("OE2WAO", "OE5DXL", i(1), b);
+        let f0 = fr("OE2WAO", "OE0BBB", i(0), a);
+        let f1 = fr("OE2WAO", "OE0BBB", i(1), b);
         assert_eq!(
             w.observe(P, &f0),
             Some(Plain::Text("Hallo Rudi, wie geht es dir heute?\n".into()))
@@ -390,7 +390,7 @@ mod tests {
         );
         // Andere Richtung unabhängig, Klartext-Frame ohne Ergebnis.
         assert_eq!(
-            w.observe(P, &fr("OE5DXL", "OE2WAO", i(0), b"73\r".to_vec())),
+            w.observe(P, &fr("OE0BBB", "OE2WAO", i(0), b"73\r".to_vec())),
             None
         );
     }
@@ -401,7 +401,7 @@ mod tests {
         let mut zp = ChatZ::new();
         w.observe(
             P,
-            &fr("OE2WAO", "OE5DXL", Control::SABM { p: true }, vec![]),
+            &fr("OE2WAO", "OE0BBB", Control::SABM { p: true }, vec![]),
         );
         let Packed::Z(mut payload) = zp.pack(b"Gruss aus Salzburg\r") else {
             panic!()
@@ -414,7 +414,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            w.observe(P, &fr("OE2WAO", "OE5DXL", i(0), info)),
+            w.observe(P, &fr("OE2WAO", "OE0BBB", i(0), info)),
             Some(Plain::Text("Gruss aus Salzburg\n".into()))
         );
     }
@@ -427,7 +427,7 @@ mod tests {
         let _missed = z(&mut zp, "erste Zeile die keiner hört\r");
         let b = z(&mut zp, "zweite Zeile die keiner hört\r");
         assert_eq!(
-            w.observe(P, &fr("OE2WAO", "OE5DXL", i(3), b)),
+            w.observe(P, &fr("OE2WAO", "OE0BBB", i(3), b)),
             Some(Plain::Missing)
         );
         // Neuvorladen (RESET): ab hier lesbar.
@@ -443,7 +443,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            w.observe(P, &fr("OE2WAO", "OE5DXL", i(4), info)),
+            w.observe(P, &fr("OE2WAO", "OE0BBB", i(4), info)),
             Some(Plain::Text("neu vorgeladen\n".into()))
         );
     }
@@ -453,21 +453,21 @@ mod tests {
         let mut w = ChatWatch::new();
         w.observe(
             P,
-            &fr("OE2WAO", "OE5DXL", Control::SABM { p: true }, vec![]),
+            &fr("OE2WAO", "OE0BBB", Control::SABM { p: true }, vec![]),
         );
         // Erster Modus, dann neuer Modusbeginn auf demselben Link.
         let mut z1 = ChatZ::new();
         let a = z(&mut z1, "Text im ersten Modus, der lange genug ist\r");
         assert!(matches!(
-            w.observe(P, &fr("OE2WAO", "OE5DXL", i(0), a)),
+            w.observe(P, &fr("OE2WAO", "OE0BBB", i(0), a)),
             Some(Plain::Text(_))
         ));
         let accept = format!("{}2]\r", crate::peer::MODE_ACCEPT_PREFIX);
-        w.observe(P, &fr("OE5DXL", "OE2WAO", i(0), accept.into_bytes()));
+        w.observe(P, &fr("OE0BBB", "OE2WAO", i(0), accept.into_bytes()));
         let mut z2 = ChatZ::new();
         let b = z(&mut z2, "Text im zweiten Modus, wieder ab Wörterbuch\r");
         assert_eq!(
-            w.observe(P, &fr("OE2WAO", "OE5DXL", i(1), b)),
+            w.observe(P, &fr("OE2WAO", "OE0BBB", i(1), b)),
             Some(Plain::Text(
                 "Text im zweiten Modus, wieder ab Wörterbuch\n".into()
             ))
@@ -493,7 +493,7 @@ mod tests {
         let mut w = ChatWatch::new();
         w.observe(
             P,
-            &fr("OE2WAO", "OE5DXL", Control::SABM { p: true }, vec![]),
+            &fr("OE2WAO", "OE0BBB", Control::SABM { p: true }, vec![]),
         );
         w
     }
@@ -510,7 +510,7 @@ mod tests {
                         continue;
                     }
                     let ns = (k % 8) as u8;
-                    let got = w.observe(P, &fr("OE2WAO", "OE5DXL", i(ns), info));
+                    let got = w.observe(P, &fr("OE2WAO", "OE0BBB", i(ns), info));
                     let want = if k < lost {
                         Plain::Text(text)
                     } else {
@@ -518,7 +518,7 @@ mod tests {
                     };
                     assert_eq!(got, Some(want), "verpasst {lost}, Frame {k}");
                     if acks {
-                        w.observe(P, &fr("OE5DXL", "OE2WAO", nr((ns + 1) & 7), vec![]));
+                        w.observe(P, &fr("OE0BBB", "OE2WAO", nr((ns + 1) & 7), vec![]));
                     }
                 }
             }
@@ -531,7 +531,7 @@ mod tests {
     fn late_frame_fills_the_gap() {
         let t = talk(6);
         let mut w = link_up();
-        let mut at = |k: usize| w.observe(P, &fr("OE2WAO", "OE5DXL", i(k as u8), t[k].0.clone()));
+        let mut at = |k: usize| w.observe(P, &fr("OE2WAO", "OE0BBB", i(k as u8), t[k].0.clone()));
         let text = |k: usize| Some(Plain::Text(t[k].1.clone()));
         assert_eq!(at(0), text(0));
         assert_eq!(at(2), Some(Plain::Missing));
@@ -553,14 +553,14 @@ mod tests {
         for (k, (info, text)) in talk(60).into_iter().enumerate() {
             let ns = (k % 8) as u8;
             assert_eq!(
-                w.observe(P, &fr("OE2WAO", "OE5DXL", i(ns), info)),
+                w.observe(P, &fr("OE2WAO", "OE0BBB", i(ns), info)),
                 Some(Plain::Text(text)),
                 "Frame {k}"
             );
             // Je vier Frames eine Bestätigung, danach eine Kopie der vorigen.
             if k % 4 == 3 {
-                w.observe(P, &fr("OE5DXL", "OE2WAO", nr((ns + 1) & 7), vec![]));
-                w.observe(P, &fr("OE5DXL", "OE2WAO", nr((ns + 5) & 7), vec![]));
+                w.observe(P, &fr("OE0BBB", "OE2WAO", nr((ns + 1) & 7), vec![]));
+                w.observe(P, &fr("OE0BBB", "OE2WAO", nr((ns + 5) & 7), vec![]));
             }
         }
     }
@@ -570,12 +570,12 @@ mod tests {
     fn ack_beyond_heard_frames_reveals_loss() {
         let t = talk(12);
         let mut w = link_up();
-        let got = w.observe(P, &fr("OE2WAO", "OE5DXL", i(0), t[0].0.clone()));
+        let got = w.observe(P, &fr("OE2WAO", "OE0BBB", i(0), t[0].0.clone()));
         assert!(matches!(got, Some(Plain::Text(_))));
-        w.observe(P, &fr("OE5DXL", "OE2WAO", nr(1), vec![]));
+        w.observe(P, &fr("OE0BBB", "OE2WAO", nr(1), vec![]));
         // 1 bis 8 nicht gehört, aber die Bestätigung von 1 und 2.
-        w.observe(P, &fr("OE5DXL", "OE2WAO", nr(3), vec![]));
-        let got = w.observe(P, &fr("OE2WAO", "OE5DXL", i(1), t[9].0.clone()));
+        w.observe(P, &fr("OE0BBB", "OE2WAO", nr(3), vec![]));
+        let got = w.observe(P, &fr("OE2WAO", "OE0BBB", i(1), t[9].0.clone()));
         assert_eq!(got, Some(Plain::Missing));
     }
 
@@ -597,7 +597,7 @@ mod tests {
         while acked < total {
             let mut got = acked;
             for (k, (info, text)) in t.iter().enumerate().skip(acked).take(window) {
-                let f = fr("OE2WAO", "OE5DXL", i((k % 8) as u8), info.clone());
+                let f = fr("OE2WAO", "OE0BBB", i((k % 8) as u8), info.clone());
                 for copy in 0..2 {
                     if (copy == 1 && !chance(30)) || chance(miss) {
                         continue;
@@ -615,7 +615,7 @@ mod tests {
             }
             acked = got;
             if !chance(miss) {
-                w.observe(P, &fr("OE5DXL", "OE2WAO", nr((acked % 8) as u8), vec![]));
+                w.observe(P, &fr("OE0BBB", "OE2WAO", nr((acked % 8) as u8), vec![]));
             }
         }
         (ok, missing, wrong)

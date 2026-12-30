@@ -941,10 +941,10 @@ async fn apply_settings_restarts_changed_port_and_drops_its_sessions() {
 #[tokio::test]
 async fn link_parameters_apply_to_running_session() {
     let mut a = Eng::start(settings("OE2WAO", 1, 27878, 27879));
-    let mut b = Eng::start(settings("OE5DXL", 0, 27879, 27878));
+    let mut b = Eng::start(settings("OE0BBB", 0, 27879, 27878));
     a.wait_up().await;
     b.wait_up().await;
-    let sa = a.connect("OE5DXL");
+    let sa = a.connect("OE0BBB");
     a.wait_state(sa, LinkState::Connected).await;
     let mut s = settings("OE2WAO", 1, 27878, 27879);
     s.ports[0].link.paclen = 20;
