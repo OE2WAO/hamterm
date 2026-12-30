@@ -169,6 +169,11 @@ jobs:
           else
             suffixed=""
             for l in $libs; do suffixed="$suffixed $l:$ARCH"; done
+            # noble: libglib2.0-dev:armhf verlangt python3 oder qemu-user-static.
+            # Ohne qemu käme python3:armhf mit und ließe sich nicht einrichten.
+            if [ "$release" = noble ]; then
+              apt-get install -y --no-install-recommends qemu-user-static
+            fi
             # libc6 ist Multi-Arch: same – die Fremdarchitektur braucht genau
             # die Version des Runners. Sonst scheitert die Installation, wenn
             # ports.ubuntu.com schon eine neuere Sicherheitsversion hat als
