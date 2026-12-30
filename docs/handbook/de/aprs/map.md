@@ -20,7 +20,7 @@ Unter der Karte stehen Koordinaten, Locator und die Entfernung vom gewählten Or
 
 - **[[aprs_view]]** wechselt die Karte und stellt die Helligkeit ein.
 - **[[aprs_reload]]** holt den sichtbaren Ausschnitt neu von der Kartenquelle.
-- **[[aprs_tracks]]** und **[[aprs_names]]** blenden Spuren und Rufzeichen ein und aus.
+- **[[aprs_tracks]]** und **[[aprs_names]]** blenden Spuren und Rufzeichen ein und aus. Eine Spur beginnt mit der ersten Meldung, die du empfangen hast. Über NET sind das nur Meldungen aus dem eingestellten Umkreis.
 - **[[aprs_me]]** springt zu deiner Position.
 - Das Suchfeld findet Stationen in der Liste.
 

@@ -5,6 +5,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 ## Noch nicht veröffentlicht
 
 ### Geändert
+- **Dezimalgrad wie in Kartendiensten:** Koordinaten in Dezimalgrad stehen jetzt als `48.12345, 13.12345`, Süd und West mit Minuszeichen. So lassen sie sich direkt in Kartendienste einfügen. Die anderen Formate behalten N, S, E und W; eingeben kannst du beide Schreibweisen.
 - **Emojis im Terminal besser erkennbar:** Ein Emoji mitten im Text erscheint jetzt so groß wie bisher ein einzelnes, und ein Emoji allein in seiner Zeile noch etwas größer.
 - **Port-Parameter bei laufender Verbindung ändern:** PACLEN, MAXFRAME, N2, T1 und T3 gelten nach dem Speichern sofort auch für offene Verbindungen; schon eingereihte Daten gehen noch in der bisherigen Paketlänge hinaus. Persistenz, Slot-Zeit, TX-Delay, TX-Tail und Sendepegel gelten ab der nächsten Aussendung. Bisher startete der Port dabei neu und trennte alles, bei der Soundkarte samt allen weiteren Modems. Neu gestartet wird nur noch, wenn du Gerät, PTT, Adresse oder Modem änderst oder bei KISS zu den Werten des Geräts zurückkehrst; hamterm warnt dann vor dem Trennen.
 - **Antworten auf Fernsteuerbefehle richtig bezeichnet:** Vor diesen automatisch gesendeten Texten steht im TERMINAL jetzt „Automatische Antwort“ statt „Begrüßung“.
@@ -12,6 +13,8 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Später dazugekommene können bald mitlesen:** Im hamterm-Modus beginnt das Packen jetzt nach 15 Minuten neu, sobald wieder Text gesendet wird. Wer erst später zuhört oder ein Paket verpasst hat, sieht den Text im MONITOR damit spätestens dann statt erst nach rund 16.000 Zeichen. Entscheidend ist die Version der sendenden Station; ältere Versionen verstehen das ohne Änderung.
 
 ### Behoben
+- **APRS-Spuren ganz sichtbar:** Bei häufig gemeldeten Objekten wie Wettersonden fehlte der Anfang der Spur, weil nur die letzten 500 Punkte blieben. Jetzt bleibt die Spur von der ersten empfangenen Meldung an, ältere Abschnitte werden gröber.
+- **APRS-Objekt verschwindet nicht mehr kurz:** Meldeten zwei Stationen ein Objekt innerhalb einer Sekunde, galt die Position als „unplausibel“, und Objekt samt Spur fehlten bis zur nächsten Meldung auf der Karte.
 - **TERMINAL hinkt bei viel Text nicht mehr nach:** Bei langen Verläufen brauchte die Anzeige für jedes Paket immer länger (bei 560.000 Zeichen fast eine Sekunde) und zeigte Empfangenes erst lange nach der Übertragung. Jetzt wird nur noch der neue Text aufbereitet, das geht in diesem Fall mehr als zehnmal so schnell.
 - **Falscher Klartext im MONITOR:** Verpasste ein Port beim Mithören einer Verbindung im hamterm-Modus ein Paket, zeigte der MONITOR (und TRACE) danach oft Kauderwelsch als Klartext. Jetzt steht dort, dass der Text noch nicht lesbar ist, bis der Sender neu beginnt. Kommt das fehlende Paket noch, erscheint sein Text samt den wartenden.
 - **Karte unter Windows:** Eine veraltete Kachel wurde manchmal nicht erneuert, wenn sie im selben Moment gelesen wurde. hamterm versucht es jetzt gleich noch einmal.

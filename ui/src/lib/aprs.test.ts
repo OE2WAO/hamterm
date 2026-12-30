@@ -334,6 +334,8 @@ describe("parseLatLon", () => {
     expect(parseLatLon(" -33.5 -70.25 ")).toEqual({ lat: -33.5, lon: -70.25 });
   });
   it("Dezimalgrad mit Himmelsrichtung, wie angezeigt", () => {
+    expect(parseLatLon("47.85883, 13.10967")).toEqual({ lat: 47.85883, lon: 13.10967 });
+    expect(parseLatLon("-33.50000, -70.25000")).toEqual({ lat: -33.5, lon: -70.25 });
     expect(parseLatLon("47.85883 N 13.10967 E")).toEqual({ lat: 47.85883, lon: 13.10967 });
     expect(parseLatLon("33.5 S, 70.25 W")).toEqual({ lat: -33.5, lon: -70.25 });
     expect(parseLatLon("-33.5 S 70.25 W")).toBeNull();

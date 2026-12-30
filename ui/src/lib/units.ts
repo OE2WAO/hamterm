@@ -90,14 +90,19 @@ export function toLocator(p: { lat: number; lon: number }): string {
 
 /**
  * Position im gewählten Format: Grad/Minuten „47°51.530 N 13°06.580 E“, Dezimalgrad
- * „47.85883 N 13.10967 E“, Grad/Minuten/Sekunden „47°42'52" N 13°06'35" E“,
- * Locator „JN67MW“. Die Himmelsrichtungen sind in jeder Sprache N/S/E/W.
+ * „47.85883, 13.10967“, Grad/Minuten/Sekunden „47°42'52" N 13°06'35" E“,
+ * Locator „JN67MW“. Die Himmelsrichtungen sind in jeder Sprache N/S/E/W;
+ * Dezimalgrad stehen ohne sie, Süd und West negativ, wie Kartendienste sie annehmen.
  */
 export function fmtCoord(p: { lat: number; lon: number }, f: CoordFormat): string {
   if (f === "loc") return toLocator(p);
+  if (f === "dd") {
+    // `+ 0`: aus „-0“ (knapp unter null) wird „0“.
+    const grad = (v: number) => (Math.round(v * 1e5) / 1e5 + 0).toFixed(5);
+    return `${grad(p.lat)}, ${grad(p.lon)}`;
+  }
   const ns = p.lat < 0 ? "S" : "N";
   const ew = p.lon < 0 ? "W" : "E";
-  if (f === "dd") return `${Math.abs(p.lat).toFixed(5)} ${ns} ${Math.abs(p.lon).toFixed(5)} ${ew}`;
   if (f === "dms") {
     const teil = (v: number) => {
       let s = Math.round(Math.abs(v) * 3600);

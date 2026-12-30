@@ -35,10 +35,12 @@ describe("Einheiten der Anzeige", () => {
   it("Koordinaten in vier Formaten, Buchstaben immer N/S/E/W", () => {
     const p = { lat: 47.858833, lon: 13.109667 };
     expect(fmtCoord(p, "dm")).toBe("47°51.530 N 13°06.580 E");
-    expect(fmtCoord(p, "dd")).toBe("47.85883 N 13.10967 E");
+    expect(fmtCoord(p, "dd")).toBe("47.85883, 13.10967");
     expect(fmtCoord({ lat: 47.714444, lon: 13.109722 }, "dms")).toBe(`47°42'52" N 13°06'35" E`);
     expect(fmtCoord(p, "loc")).toBe("JN67NU");
-    expect(fmtCoord({ lat: -33.5, lon: -70.25 }, "dd")).toBe("33.50000 S 70.25000 W");
+    expect(fmtCoord({ lat: -33.5, lon: -70.25 }, "dd")).toBe("-33.50000, -70.25000");
+    expect(fmtCoord({ lat: 47.5, lon: -70.25 }, "dd")).toBe("47.50000, -70.25000");
+    expect(fmtCoord({ lat: -0.000001, lon: 0 }, "dd")).toBe("0.00000, 0.00000");
     expect(fmtCoord({ lat: -33.9, lon: -70.65 }, "dm")).toBe("33°54.000 S 70°39.000 W");
   });
 

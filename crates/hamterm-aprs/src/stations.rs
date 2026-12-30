@@ -9,7 +9,7 @@ use crate::types::{PosReport, Position, Symbol};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Längste gespeicherte Spur je Station.
+/// Höchstzahl gespeicherter Spurpunkte je Station; ältere werden ausgedünnt.
 pub const TRACK_MAX: usize = 500;
 /// Größte plausible Geschwindigkeit zwischen zwei Spurpunkten.
 pub const MAX_SPEED_KMH: f64 = 1000.0;
@@ -214,11 +214,12 @@ fn path_string(pkt: &Packet) -> String {
     parts.join(",")
 }
 
-/// Weg von `a` nach `b` mit höchstens `MAX_SPEED_KMH` und mindestens 1 s
-/// Abstand möglich?
+/// Weg von `a` nach `b` mit höchstens `MAX_SPEED_KMH` möglich? Gerechnet
+/// wird mit mindestens 1 s: Mehrere Empfänger melden dasselbe Objekt oft
+/// fast gleichzeitig.
 fn plausible(a: &TrackPoint, b: &TrackPoint) -> bool {
-    let dt_s = (b.ms - a.ms) as f64 / 1000.0;
-    dt_s >= 1.0 && distance_km(a.pos, b.pos) / dt_s * 3600.0 <= MAX_SPEED_KMH
+    let dt_s = ((b.ms - a.ms) as f64 / 1000.0).max(1.0);
+    distance_km(a.pos, b.pos) / dt_s * 3600.0 <= MAX_SPEED_KMH
 }
 
 impl Station {
@@ -333,8 +334,13 @@ impl Station {
     fn push_point(&mut self, point: TrackPoint) {
         self.track.push(point);
         if self.track.len() > TRACK_MAX {
-            let over = self.track.len() - TRACK_MAX;
-            self.track.drain(..over);
+            // Statt den Anfang zu verlieren: im älteren Teil den Punkt weglassen,
+            // dessen Nachbarn zeitlich am nächsten beisammen liegen. So wird
+            // er gleichmäßig gröber, das letzte Viertel bleibt vollständig.
+            let old = self.track.len() - TRACK_MAX / 4;
+            if let Some(i) = (1..old).min_by_key(|&i| self.track[i + 1].ms - self.track[i - 1].ms) {
+                self.track.remove(i);
+            }
         }
     }
 
@@ -1064,5 +1070,45 @@ mod tests {
             Some("OE2XZR-10")
         );
         assert_eq!(t.note_echo("NIX", "X", 0), None);
+    }
+
+    fn sonde(min_e: &str) -> Packet {
+        let info = format!(";X1234567 *225235h4814.80N/011{min_e}EO090/039/A=009789");
+        parse("OE0AAA-11", "APRS", &[], info.as_bytes())
+    }
+
+    /// Mehrere Empfänger melden dieselbe Sonde kurz hintereinander: Weniger
+    /// als 1 s zwischen zwei Meldungen ist kein Sprung.
+    #[test]
+    fn reports_within_a_second_are_plausible() {
+        let mut t = StationTable::new();
+        t.apply(&sonde("39.24"), NET_PORT, 0);
+        t.apply(&sonde("39.30"), NET_PORT, 600);
+        t.apply(&sonde("39.31"), NET_PORT, 600);
+        let s = t.get("obj:X1234567").unwrap();
+        assert!(!s.pos_implausible);
+        assert_eq!(s.track.len(), 3);
+        // Ein weiter Sprung bleibt auch dann unplausibel.
+        t.apply(&sonde("59.00"), NET_PORT, 900);
+        assert!(t.get("obj:X1234567").unwrap().pos_implausible);
+    }
+
+    /// Lange Spuren behalten ihren Anfang: Ältere Punkte werden ausgedünnt.
+    #[test]
+    fn long_track_keeps_its_start() {
+        let mut t = StationTable::new();
+        for i in 0..3000_i64 {
+            let min = format!("{:05.2}", i as f64 * 0.019);
+            t.apply(&sonde(&min), NET_PORT, i * 5_000);
+        }
+        let tr = &t.get("obj:X1234567").unwrap().track;
+        assert!(tr.len() <= TRACK_MAX);
+        assert_eq!(tr[0].ms, 0, "Anfang bleibt");
+        assert!(tr.last().unwrap().ms >= 2_990 * 5_000);
+        assert!(tr.windows(2).all(|w| w[0].ms < w[1].ms));
+        // Das Neueste bleibt vollständig, nach hinten wird es gröber.
+        let gap = |w: &[TrackPoint]| w[1].ms - w[0].ms;
+        assert!(tr[tr.len() - 100..].windows(2).all(|w| gap(w) <= 10_000));
+        assert!(tr.windows(2).all(|w| gap(w) <= 90_000));
     }
 }

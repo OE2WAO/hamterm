@@ -20,7 +20,7 @@ Below the map you see the coordinates, the locator and the distance from the sel
 
 - **[[aprs_view]]** changes the map and sets the brightness.
 - **[[aprs_reload]]** fetches the visible area from the map source again.
-- **[[aprs_tracks]]** and **[[aprs_names]]** show and hide tracks and callsigns.
+- **[[aprs_tracks]]** and **[[aprs_names]]** show and hide tracks and callsigns. A track starts with the first report you received. Over NET, these are only reports from within the radius you set.
 - **[[aprs_me]]** jumps to your position.
 - The search field finds stations in the list.
 
