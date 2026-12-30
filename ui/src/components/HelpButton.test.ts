@@ -28,19 +28,20 @@ describe("Hilfe-Knopf", () => {
     monitorTab.set(null);
   });
 
-  it.each([...new Set(alle)])("Seite und Sprungmarke gibt es in beiden Sprachen: %s", (page) => {
+  it.each([...new Set(alle)])("Seite und Sprungmarke gibt es in allen Sprachen des Handbuchs: %s", (page) => {
     const [path, anchor] = page.split("#");
-    for (const l of ["de", "en"]) {
+    for (const l of ["de", "en", "it"]) {
       const datei = resolve("../docs/handbook", l, path.endsWith("/") ? `${path}index.md` : `${path}.md`);
       expect(existsSync(datei), datei).toBe(true);
       if (anchor) expect(readFileSync(datei, "utf8")).toContain(`{#${anchor}}`);
     }
   });
 
-  it("Adresse: Deutsch deutsch, alle anderen Sprachen englisch", () => {
+  it("Adresse: jede Handbuchsprache ihre eigene, alle anderen englisch", () => {
     expect(helpUrl("ports/", "de")).toBe("https://oe2wao.github.io/hamterm/de/ports/");
     expect(helpUrl("ports/modems#second", "en")).toBe("https://oe2wao.github.io/hamterm/en/ports/modems.html#second");
-    for (const l of ["it", "es", "fr"] as const) expect(helpUrl("contacts/log", l)).toBe("https://oe2wao.github.io/hamterm/en/contacts/log.html");
+    expect(helpUrl("contacts/log", "it")).toBe("https://oe2wao.github.io/hamterm/it/contacts/log.html");
+    for (const l of ["es", "fr"] as const) expect(helpUrl("contacts/log", l)).toBe("https://oe2wao.github.io/hamterm/en/contacts/log.html");
   });
 
   it("Seite zur Ansicht und zur Port-Art", () => {

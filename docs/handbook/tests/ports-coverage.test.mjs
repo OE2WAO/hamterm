@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { pages, read } from "./pages.mjs";
+import { LANGS, pages, read } from "./pages.mjs";
 
 const EXCLUDED = [
   /^po_later/, // geplant, wird nicht beschrieben
@@ -15,7 +15,7 @@ const EXCLUDED = [
 const labels = JSON.parse(readFileSync(new URL("../../../ui/src/lib/i18n/de.json", import.meta.url), "utf8"));
 const wanted = Object.keys(labels).filter((k) => k.startsWith("po_") && !EXCLUDED.some((r) => r.test(k)));
 
-for (const lang of ["de", "en"])
+for (const lang of LANGS)
   test(`${lang}: Port-Formular vollständig beschrieben`, () => {
     const text = pages(lang)
       .filter((p) => p.startsWith("ports/"))

@@ -73,7 +73,7 @@ hamterm is no substitute for emergency calls or official alerting. How to prepar
 
 **Interface:** light/dark, adjustable colours and font sizes, English, German, Italian, Spanish, French; further languages via translation files
 
-**Handbook:** [oe2wao.github.io/hamterm](https://oe2wao.github.io/hamterm/en/) – installation, ports, terminal, mail, APRS and more, in English and German.
+**Handbook:** [oe2wao.github.io/hamterm](https://oe2wao.github.io/hamterm/en/) – installation, ports, terminal, mail, APRS and more, in English, German and Italian.
 
 Changes per version: [CHANGELOG.md](CHANGELOG.md) (German). Known limitations: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
@@ -181,7 +181,7 @@ hamterm ist kein Ersatz für Notruf oder behördliche Alarmierung. Wie du dich v
 
 **Oberfläche:** Hell/Dunkel, einstellbare Farben und Schriftgrößen, Deutsch, Englisch, Italienisch, Spanisch, Französisch; weitere Sprachen über Übersetzungsdateien
 
-**Handbuch:** [oe2wao.github.io/hamterm](https://oe2wao.github.io/hamterm/de/) – Installation, Ports, Terminal, Mail, APRS und mehr, auf Deutsch und Englisch.
+**Handbuch:** [oe2wao.github.io/hamterm](https://oe2wao.github.io/hamterm/de/) – Installation, Ports, Terminal, Mail, APRS und mehr, auf Deutsch, Englisch und Italienisch.
 
 Was sich je Version geändert hat: [CHANGELOG.md](CHANGELOG.md). Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 

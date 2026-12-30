@@ -68,7 +68,7 @@ Nein, das ist auch nicht nötig: Mehrere Verbindungen und Ports laufen in einem 
 
 ### Wie bekomme ich eine neue Version?
 
-Von der [Download-Seite](https://github.com/OE2WAO/hamterm/releases). hamterm sucht nicht selbst nach neuen Versionen. Installiere die neue einfach über die alte, deine Daten bleiben erhalten.
+Von der [Download-Seite](https://github.com/OE2WAO/hamterm/releases). Auf Wunsch weist dich hamterm auf eine neue Version hin, siehe [Aktualisieren](../start/installation#update). Installiere die neue einfach über die alte, deine Daten bleiben erhalten.
 
 ### Wie nehme ich alles auf einen neuen Rechner mit?
 

@@ -1,5 +1,7 @@
 // Beispieldaten für Mail und APRS: erfundene Stationen (OE0, nicht vergeben) und Orte.
 const NOW = Date.now();
+/** Text der Sprache aus den drei Fassungen. */
+export const pick = (lang) => (de, en, it) => ({ de, en, it })[lang];
 const MIN = 60_000;
 
 const mailSettings = {
@@ -21,23 +23,21 @@ const mail = (id, o) => ({
   body: null, unread: false, delete_pending: false, gone: false, error: null, created_ms: NOW, held: false, has_raw: false, ...o,
 });
 
-function mails(de) {
+function mails(t) {
   return [
-    mail(1, { subject: de ? "Treffen am Samstag" : "Meeting on Saturday", unread: true }),
-    mail(2, { subject: de ? "Foto der neuen Antenne" : "Photo of the new antenna", unread: true, has_attachment: true }),
-    mail(3, { subject: de ? "Re: Skedzeit am Abend" : "Re: Evening sked" }),
-    mail(4, { from_addr: "OE0XBB@OE0XBB", subject: de ? "Willkommen in der Mailbox" : "Welcome to the mailbox" }),
+    mail(1, { subject: t("Treffen am Samstag", "Meeting on Saturday", "Incontro di sabato"), unread: true }),
+    mail(2, { subject: t("Foto der neuen Antenne", "Photo of the new antenna", "Foto della nuova antenna"), unread: true, has_attachment: true }),
+    mail(3, { subject: t("Re: Skedzeit am Abend", "Re: Evening sked", "Re: Sked della sera") }),
+    mail(4, { from_addr: "OE0XBB@OE0XBB", subject: t("Willkommen in der Mailbox", "Welcome to the mailbox", "Benvenuto nella BBS") }),
   ];
 }
 
 const route = (state, last) => ({ configured: true, enabled: true, state, detail: null, last_ok_ms: last });
 
 export function mailData(lang) {
-  const de = lang === "de";
-  const list = mails(de);
-  const body = de
-    ? "Hallo Max,\n\nwir treffen uns am Samstag um 14 Uhr beim Klubheim.\nBring bitte dein Handfunkgerät mit, wir probieren\ndie neue Strecke zu OE0XBB-8 aus.\n\n73 de Anna, OE0BBB\n"
-    : "Hello Max,\n\nwe meet on Saturday at 2 pm at the club house.\nPlease bring your handheld, we are going to try\nthe new path to OE0XBB-8.\n\n73 de Anna, OE0BBB\n";
+  const t = pick(lang);
+  const list = mails(t);
+  const body = t("Hallo Max,\n\nwir treffen uns am Samstag um 14 Uhr beim Klubheim.\nBring bitte dein Handfunkgerät mit, wir probieren\ndie neue Strecke zu OE0XBB-8 aus.\n\n73 de Anna, OE0BBB\n", "Hello Max,\n\nwe meet on Saturday at 2 pm at the club house.\nPlease bring your handheld, we are going to try\nthe new path to OE0XBB-8.\n\n73 de Anna, OE0BBB\n", "Ciao Max,\n\nci vediamo sabato alle 14 in sezione.\nPorta per favore il tuo portatile, proviamo\nil nuovo percorso verso OE0XBB-8.\n\n73 de Anna, OE0BBB\n");
   return {
     commands: {
       mail_status: {
@@ -83,12 +83,12 @@ const net = (age) => ({ port: 4294967295, via: { type: "Net" }, last_rf_ms: null
 const track = (points) => points.map(([n, e], i) => ({ pos: at(n, e), ms: NOW - (points.length - i) * 4 * MIN }));
 
 export function aprsData(lang) {
-  const de = lang === "de";
+  const t = pick(lang);
   const car = track([[-0.09, -0.16], [-0.07, -0.12], [-0.055, -0.07], [-0.03, -0.045], [-0.012, 0.01], [0.02, 0.035], [0.045, 0.06], [0.05, 0.11]]);
   const stations = [
     station("OE0AAA", "/-", at(0, 0), 6, { comment: "hamterm", echo_by: "OE0XBB-10" }),
-    station("OE0BBB-9", "/>", car.at(-1).pos, 2, { track: car, speed_kmh: 62, comment: de ? "Anna unterwegs" : "Anna on the road", via: { type: "Digi", call: "OE0XBB-10" } }),
-    station("OE0BBB-7", "/[", at(-0.06, 0.09), 14, { comment: de ? "Wanderung" : "Hiking" }),
+    station("OE0BBB-9", "/>", car.at(-1).pos, 2, { track: car, speed_kmh: 62, comment: t("Anna unterwegs", "Anna on the road", "Anna in viaggio"), via: { type: "Digi", call: "OE0XBB-10" } }),
+    station("OE0BBB-7", "/[", at(-0.06, 0.09), 14, { comment: t("Wanderung", "Hiking", "Escursione") }),
     station("OE0XBB-10", "/#", at(0.085, -0.1), 9, { comment: "Digipeater" }),
     station("OE0XBB-6", "/_", at(-0.05, -0.2), 5, { weather: wx(4, "270/008"), ...net(5) }),
     station("OE0XBB-13", "/_", at(0.06, 0.21), 7, { weather: wx(-2, "310/014"), ...net(7) }),
@@ -102,9 +102,9 @@ export function aprsData(lang) {
     commands: {
       aprs_stations: stations,
       aprs_messages: [
-        msg(1, true, de ? "Hallo Anna, wann bist du da?" : "Hi Anna, when will you arrive?", 21),
-        msg(2, false, de ? "In etwa 20 Minuten" : "In about 20 minutes", 18),
-        msg(3, true, de ? "Gut, ich warte beim Klubheim" : "Good, I am waiting at the club house", 2, { state: "waiting", tries: 2, done_ms: null }),
+        msg(1, true, t("Hallo Anna, wann bist du da?", "Hi Anna, when will you arrive?", "Ciao Anna, quando arrivi?"), 21),
+        msg(2, false, t("In etwa 20 Minuten", "In about 20 minutes", "Tra circa 20 minuti"), 18),
+        msg(3, true, t("Gut, ich warte beim Klubheim", "Good, I am waiting at the club house", "Bene, ti aspetto in sezione"), 2, { state: "waiting", tries: 2, done_ms: null }),
       ],
       aprs_bulletins_read: null,
       aprs_bulletins: [],
@@ -150,7 +150,7 @@ export const mapSettings = (attribution = "© OpenStreetMap-Mitwirkende") => ({
 
 /** Kontakte, Schlüssel und Logbuch. */
 export function contactsData(lang) {
-  const de = lang === "de";
+  const t = pick(lang);
   const contact = (call, kind, name, qth, locator, o = {}) => ({
     call, kind, name, qth, locator, email: "", website: "", notes: "", preferred_port: 2, path: "", login_user: "", login_method: "none", login_auto: true, ...o,
   });
@@ -162,7 +162,7 @@ export function contactsData(lang) {
   });
   return {
     list_stations: [
-      contact("OE0BBB", "User", "Anna", de ? "Musterdorf" : "Sampleville", "JN68", { notes: de ? "Meist abends ab 19 Uhr erreichbar" : "Usually on the air after 7 pm" }),
+      contact("OE0BBB", "User", "Anna", t("Musterdorf", "Sampleville", "Borgo Esempio"), "JN68", { notes: t("Meist abends ab 19 Uhr erreichbar", "Usually on the air after 7 pm", "Di solito in aria dopo le 19") }),
       contact("OE0XBB-8", "Mailbox", "Testbox", "", "JN68", { path: "V OE0XBB-10" }),
       contact("OE0XBB-10", "Digi", "Digipeater", "", "JN68"),
     ],
@@ -185,8 +185,8 @@ export function contactsData(lang) {
 
 /** Formular „Neues Bulletin“: Eingabe, Antwort der Vorschau und ein schon laufendes eigenes. */
 export function ownBulletin(lang) {
-  const de = lang === "de";
-  const text = de ? ["Übungsrunde heute ab 19 Uhr auf 145,500 MHz.", "Treffpunkt ist das Klubheim."] : ["Practice net today from 7 pm on 145.500 MHz.", "Meet at the club house."];
+  const t = pick(lang);
+  const text = t(["Übungsrunde heute ab 19 Uhr auf 145,500 MHz.", "Treffpunkt ist das Klubheim."], ["Practice net today from 7 pm on 145.500 MHz.", "Meet at the club house."], ["Ruota di esercitazione oggi dalle 19 su 145,500 MHz.", "Ritrovo in sezione."]);
   const lines = ["BLN0CLUB", "BLN1CLUB"].map((addr, i) => ({ addr, text: `UEBUNG: ${text[i].replace("Ü", "Ue")}` }));
   const spec = { content: { kind: "group", group: "CLUB", first: "0", text: text.join("\n"), exercise: true }, repeat: "min20", way: "both" };
   return {
@@ -198,18 +198,18 @@ export function ownBulletin(lang) {
 
 /** Bulletins: Warnung, Rundspruch mit geänderter Zeile, Ankündigung, Gruppe (alle Rufzeichen erfunden). */
 export function aprsBulletins(lang) {
-  const de = lang === "de";
+  const t = pick(lang);
   const bln = (id, peer, text, age, o = {}) => ({
     id, own_call: "OE0AAA", peer, outgoing: false, text, number: null, state: null, tries: 0,
     created_ms: NOW - age * MIN, last_tx_ms: null, done_ms: NOW - Math.min(age, 9) * MIN, port: 2, read: true, bulletin: true, ...o,
   });
   return [
-    bln(101, "BLN1WXN/OE0XBB-10", de ? "Sturmböen bis 22:00" : "Storm gusts until 22:00", 9, { read: false }),
-    bln(102, "BLN1WXS/OE0XBB-10", de ? "Schneefall bis morgen 06:00" : "Snowfall until 06:00 tomorrow", 40),
-    bln(103, "BLN1/OE0AAA", de ? "Funkrunde heute 19:00 auf 145,500" : "Radio net today 19:00 on 145.500", 90, { done_ms: NOW - 60 * MIN }),
-    bln(104, "BLN1/OE0AAA", de ? "Funkrunde heute 20:00 auf 145,500" : "Radio net today 20:00 on 145.500", 12, { read: false }),
-    bln(105, "BLN2/OE0AAA", de ? "Danach Technikabend im Klubheim" : "Then a technical evening at the club house", 90),
-    bln(106, "BLNA/OE0XBB-10", de ? "Fieldday am Samstag, Aufbau ab 9 Uhr" : "Field day on Saturday, set-up from 9", 300),
+    bln(101, "BLN1WXN/OE0XBB-10", t("Sturmböen bis 22:00", "Storm gusts until 22:00", "Raffiche fino alle 22:00"), 9, { read: false }),
+    bln(102, "BLN1WXS/OE0XBB-10", t("Schneefall bis morgen 06:00", "Snowfall until 06:00 tomorrow", "Neve fino a domani alle 06:00"), 40),
+    bln(103, "BLN1/OE0AAA", t("Funkrunde heute 19:00 auf 145,500", "Radio net today 19:00 on 145.500", "Ruota radio oggi 19:00 su 145,500"), 90, { done_ms: NOW - 60 * MIN }),
+    bln(104, "BLN1/OE0AAA", t("Funkrunde heute 20:00 auf 145,500", "Radio net today 20:00 on 145.500", "Ruota radio oggi 20:00 su 145,500"), 12, { read: false }),
+    bln(105, "BLN2/OE0AAA", t("Danach Technikabend im Klubheim", "Then a technical evening at the club house", "Poi serata tecnica in sezione"), 90),
+    bln(106, "BLNA/OE0XBB-10", t("Fieldday am Samstag, Aufbau ab 9 Uhr", "Field day on Saturday, set-up from 9", "Field day sabato, montaggio dalle 9"), 300),
     bln(107, "BLN1EQ/OE0XBB-6", "EQ 15:39Z ML 3.0", 20),
   ];
 }

@@ -13,11 +13,14 @@ const VIEWS: Record<Exclude<View, "settings">, string> = pages.views;
 const SETTINGS: Record<SettingsPanel, string> = pages.settings;
 const PORTS: Record<PortKindType, string> = pages.ports;
 
+/** Sprachen mit eigener Fassung des Handbuchs. */
+const HANDBOOK_LANGS: readonly Lang[] = ["de", "en", "it"];
+
 /** Seite in der Sprache der Oberfläche (leer: Startseite); ohne eigene Fassung die englische. */
 export function helpUrl(page: string, lang: Lang): string {
   const [path, anchor] = page.split("#");
   const file = path === "" || path.endsWith("/") ? path : `${path}.html`;
-  return `${HANDBOOK_URL}${lang === "de" ? "de" : "en"}/${file}${anchor ? `#${anchor}` : ""}`;
+  return `${HANDBOOK_URL}${HANDBOOK_LANGS.includes(lang) ? lang : "en"}/${file}${anchor ? `#${anchor}` : ""}`;
 }
 
 /** Seite zur offenen Ansicht (`trace`: im MONITOR ist ein TRACE-Tab offen). */

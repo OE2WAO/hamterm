@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pages, read } from "./pages.mjs";
+import { LANGS, pages, read } from "./pages.mjs";
 
-const LANGS = ["de", "en"];
 // Nicht veröffentlichte oder nur geplante Funktionen und private Angaben.
 const FORBIDDEN = /winlink|agwpe|flexnet|192\.168\.|office@/i;
 // Beispielrufzeichen nur aus dem nicht vergebenen Block OE0.
 const FOREIGN_CALL = /\b(?!OE0(?:AAA|BBB|XBB)\b|OE2WAO\b|G3RUH\b|EA5HVK\b)[A-Z]{1,2}\d[A-Z]{2,3}\b/;
 
 test("jede Seite gibt es in allen Sprachen", () => {
-  assert.deepEqual(pages("en"), pages("de"));
+  for (const lang of LANGS) assert.deepEqual(pages(lang), pages("de"), lang);
 });
 
 for (const lang of LANGS)
@@ -23,8 +22,10 @@ const keysIn = (lang, p) => [...read(lang, p).matchAll(/\[\[([a-z]\w*)\]\]/g)].m
 const anchorsIn = (lang, p) => [...read(lang, p).matchAll(/\{#([\w-]+)\}/g)].map((m) => m[1]);
 
 for (const p of pages("de"))
-  test(`${p}: gleiche Bezeichnungen und Sprungziele in beiden Sprachen`, () => {
-    assert.ok(pages("en").includes(p), `en/${p} fehlt`);
-    assert.deepEqual(keysIn("en", p), keysIn("de", p));
-    assert.deepEqual(anchorsIn("en", p), anchorsIn("de", p));
+  test(`${p}: gleiche Bezeichnungen und Sprungziele in allen Sprachen`, () => {
+    for (const lang of LANGS) {
+      assert.ok(pages(lang).includes(p), `${lang}/${p} fehlt`);
+      assert.deepEqual(keysIn(lang, p), keysIn("de", p), lang);
+      assert.deepEqual(anchorsIn(lang, p), anchorsIn("de", p), lang);
+    }
   });

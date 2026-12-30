@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Handbook · Handbuch
+title: Handbook · Handbuch · Manuale
 search: false
 ---
 
@@ -9,7 +9,8 @@ import { onMounted } from "vue";
 import { withBase } from "vitepress";
 
 onMounted(() => {
-  const lang = navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
+  const own = navigator.language.slice(0, 2).toLowerCase();
+  const lang = ["de", "it"].includes(own) ? own : "en";
   // Ersetzen statt weiterleiten: „Zurück“ führt sonst wieder hierher.
   location.replace(withBase(`/${lang}/`));
 });
@@ -19,4 +20,5 @@ onMounted(() => {
   <p>hamterm</p>
   <p><a :href="withBase('/de/')">Handbuch auf Deutsch</a></p>
   <p><a :href="withBase('/en/')">Handbook in English</a></p>
+  <p><a :href="withBase('/it/')">Manuale in italiano</a></p>
 </div>

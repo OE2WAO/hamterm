@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pages, read, ROOT } from "./pages.mjs";
+import { LANGS, pages, read, ROOT } from "./pages.mjs";
 
 const table = JSON.parse(readFileSync(join(ROOT, "../../ui/src/lib/helpPages.json"), "utf8"));
 const targets = [...new Set(Object.values(table).flatMap((v) => (typeof v === "string" ? [v] : Object.values(v))))];
 
-for (const lang of ["de", "en"])
+for (const lang of LANGS)
   for (const target of targets)
     test(`Hilfe-Knopf: ${lang}/${target}`, () => {
       const [path, anchor] = target.split("#");

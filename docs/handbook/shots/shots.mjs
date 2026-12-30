@@ -1,6 +1,6 @@
 // Liste der Bilder: `setup` bringt die Oberfläche in den gezeigten Zustand, `clip` (Element) oder `region` (Bereich) schneidet zu.
 
-import { aprsBulletins, aprsData, contactsData, mailData, mapSettings, ownBulletin } from "./examples.mjs";
+import { aprsBulletins, aprsData, contactsData, mailData, mapSettings, ownBulletin, pick } from "./examples.mjs";
 
 /** Beispieldaten für Mail in Antworten und Einstellungen eintragen. */
 function withMail(data, lang) {
@@ -13,7 +13,7 @@ function withAprs(data, lang) {
   const a = aprsData(lang);
   Object.assign(data, a.commands);
   data.get_settings.aprs = a.aprs;
-  data.get_settings.map = mapSettings(lang === "de" ? "Erfundene Beispielkarte" : "Invented sample map");
+  data.get_settings.map = mapSettings(pick(lang)("Erfundene Beispielkarte", "Invented sample map", "Mappa di esempio inventata"));
 }
 
 const T0 = new Date(2026, 11, 26, 18, 40, 5).getTime();
@@ -24,10 +24,10 @@ function frame(sec, dir, src, dst, kind, { ns = null, nr = null, pf = null, text
   const summary = { src, dst, via, kind, category, ns, nr, pf, pid: data ? 0xf0 : null, len: text.length };
   return { type: "Monitor", time_ms: T0 + sec * 1000, port: 2, dir, summary, text, raw: [] };
 }
-const TALK = (de) => (de ? ["Hallo Max, hörst du mich gut?", "Ja, sehr gut. Wie ist die neue Antenne?", "Besser als die alte!"] : ["Hello Max, do you hear me well?", "Yes, very well. How is the new antenna?", "Better than the old one!"]);
+const TALK = (lang) => pick(lang)(["Hallo Max, hörst du mich gut?", "Ja, sehr gut. Wie ist die neue Antenne?", "Besser als die alte!"], ["Hello Max, do you hear me well?", "Yes, very well. How is the new antenna?", "Better than the old one!"], ["Ciao Max, mi senti bene?", "Sì, benissimo. Com'è la nuova antenna?", "Meglio di quella vecchia!"]);
 /** Eigene Verbindung, eine fremde und eine Bake. */
 async function monitorTraffic(page, lang) {
-  const c = TALK(lang === "de");
+  const c = TALK(lang);
   const [a, b, me, box] = ["OE0BBB", "OE0BBB-7", "OE0AAA", "OE0XBB-8"];
   const list = [
     frame(0, "Rx", "OE0XBB-10", "BEACON", "UI", { text: "OE0XBB-10 Digipeater JN68" }),
@@ -47,7 +47,7 @@ async function monitorTraffic(page, lang) {
   await page.evaluate((l) => l.forEach((e) => window.__shots.emit("engine", e)), list);
 }
 function traceItems(lang) {
-  const c = TALK(lang === "de");
+  const c = TALK(lang);
   const [a, b] = ["OE0BBB", "OE0BBB-7"];
   return [
     { kind: "sys", time_ms: T0 + 9000, sys: "start", from: a },
@@ -132,6 +132,7 @@ Directory of OE0AAA:
 const CHAT = {
   de: ["Hallo Max, hörst du mich gut?\n", "Ja, sehr gut. Bei mir S9 am Digipeater.", "Fein, dann schicke ich dir das Bild der Antenne.\n"],
   en: ["Hello Max, can you hear me well?\n", "Yes, very well. S9 here at the digipeater.", "Great, then I will send you the picture of the antenna.\n"],
+  it: ["Ciao Max, mi senti bene?\n", "Sì, benissimo. Qui S9 al digipeater.", "Bene, allora ti mando la foto dell'antenna.\n"],
 };
 
 /** Neues Port-Formular mit Anbindung und Namen; `fields` füllt Felder (Kennung → Wert). */
@@ -330,8 +331,8 @@ export const SHOTS = [
       await openView(page, MAIL);
       await page.locator('[data-action="compose"]').click();
       await page.fill("#mc-to", "OE0BBB @ OE0XBB");
-      await page.fill("#mc-subject", lang === "de" ? "Treffen am Samstag" : "Meeting on Saturday");
-      await page.fill("#mc-body", lang === "de" ? "Hallo Anna,\n\nich komme gern und bringe das Funkgerät mit." : "Hello Anna,\n\nI will be there and bring the radio.");
+      await page.fill("#mc-subject", pick(lang)("Treffen am Samstag", "Meeting on Saturday", "Incontro di sabato"));
+      await page.fill("#mc-body", pick(lang)("Hallo Anna,\n\nich komme gern und bringe das Funkgerät mit.", "Hello Anna,\n\nI will be there and bring the radio.", "Ciao Anna,\n\nvengo volentieri e porto la radio."));
     },
   },
   {
@@ -386,7 +387,7 @@ export const SHOTS = [
             port_name: "Direwolf", via: "OE0XBB-10", local: "OE0AAA", time_ms: Date.now() - 8000, first: true,
           },
         });
-      }, lang === "de" ? "Fuss gebrochen, brauche Hilfe" : "Broken foot, need help");
+      }, pick(lang)("Fuss gebrochen, brauche Hilfe", "Broken foot, need help", "Piede rotto, serve aiuto"));
       await page.waitForSelector('[data-testid="aprs-emergency"]');
       await page.waitForLoadState("networkidle");
     },
@@ -459,8 +460,8 @@ export const SHOTS = [
     dock: false,
     adjust(data, lang) {
       withAprs(data, lang);
-      const de = lang === "de";
-      data.aprs_object_preview = { info: `;${de ? "SAMMELPL " : "ASSEMBLY "}*251200z4751.22N\\01307.14E?UEBUNG: ${de ? "Tor 2" : "Gate 2"}`, cut: false };
+      const t = pick(lang);
+      data.aprs_object_preview = { info: `;${t("SAMMELPL ", "ASSEMBLY ", "RACCOLTA ")}*251200z4751.22N\\01307.14E?UEBUNG: ${t("Tor 2", "Gate 2", "Cancello 2")}`, cut: false };
     },
     async setup(page, lang) {
       await portsUp(page);
@@ -469,7 +470,7 @@ export const SHOTS = [
       await page.locator('[data-tpl="meet"]').click();
       const map = await page.locator(".mapwrap .map").boundingBox();
       await page.mouse.click(map.x + map.width * 0.62, map.y + map.height * 0.38);
-      await page.locator("#obj-text").fill(lang === "de" ? "Tor 2" : "Gate 2");
+      await page.locator("#obj-text").fill(pick(lang)("Tor 2", "Gate 2", "Cancello 2"));
       await page.locator("#obj-exercise").check();
       await page.waitForLoadState("networkidle");
     },

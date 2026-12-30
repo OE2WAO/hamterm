@@ -5,6 +5,9 @@ import { join } from "node:path";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
+/** Sprachen des Handbuchs; Deutsch ist das Original. */
+export const LANGS = ["de", "en", "it"];
+
 /** Alle Seiten einer Sprache, relativ zum Sprachordner, sortiert. */
 export function pages(lang) {
   return readdirSync(join(ROOT, lang), { recursive: true })

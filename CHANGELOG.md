@@ -2,6 +2,11 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
+## Noch nicht veröffentlicht
+
+### Neu
+- **Handbuch auf Italienisch:** Alle Seiten gibt es jetzt auch auf Italienisch, mit Bildern der italienischen Oberfläche. Der Hilfe-Knopf und „Handbuch“ in der Programm-Info öffnen es, wenn hamterm auf Italienisch eingestellt ist.
+
 ## [0.10.3] – 2026-12-30
 
 ### Geändert

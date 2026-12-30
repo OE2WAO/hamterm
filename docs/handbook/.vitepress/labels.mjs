@@ -3,9 +3,9 @@
 import { readFileSync } from "node:fs";
 
 const load = (lang) => JSON.parse(readFileSync(new URL(`../../../ui/src/lib/i18n/${lang}.json`, import.meta.url), "utf8"));
-const TABLES = { de: load("de"), en: load("en") };
+const TABLES = { de: load("de"), en: load("en"), it: load("it") };
 
-/** Sprache aus dem Pfad relativ zum Handbuch (`de/…`, `en/…`); sonst Englisch. */
+/** Sprache aus dem Pfad relativ zum Handbuch (`de/…`, `en/…`, `it/…`); sonst Englisch. */
 export function langOf(relativePath) {
   const first = relativePath.split("/")[0];
   return first in TABLES ? first : "en";

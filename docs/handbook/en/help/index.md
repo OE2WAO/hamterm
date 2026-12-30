@@ -68,7 +68,7 @@ No, and you do not need to: several connections and ports run side by side in on
 
 ### How do I get a new version?
 
-From the [download page](https://github.com/OE2WAO/hamterm/releases). hamterm does not look for new versions itself. Simply install the new one over the old one; your data is kept.
+From the [download page](https://github.com/OE2WAO/hamterm/releases). If you like, hamterm tells you when there is a new version, see [Updating](../start/installation#update). Simply install the new one over the old one; your data is kept.
 
 ### How do I take everything to a new computer?
 

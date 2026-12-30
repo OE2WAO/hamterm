@@ -15,5 +15,6 @@ test("unbekannter Schlüssel bricht mit Datei und Schlüssel ab", () => {
 test("Sprache kommt aus dem ersten Pfadteil", () => {
   assert.equal(langOf("de/ports/axudp.md"), "de");
   assert.equal(langOf("en/index.md"), "en");
+  assert.equal(langOf("it/index.md"), "it");
   assert.equal(langOf("index.md"), "en");
 });

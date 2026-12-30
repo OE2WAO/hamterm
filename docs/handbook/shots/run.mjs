@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { LANGS } from "../tests/pages.mjs";
 import { installBridge } from "./bridge.js";
 import { commands } from "./fixtures.mjs";
 import { SHOTS } from "./shots.mjs";
@@ -69,7 +70,7 @@ try {
       }
     }
   };
-  await Promise.all(["de", "en"].map(record));
+  await Promise.all(LANGS.map(record));
 } finally {
   await browser?.close();
   server.kill();
