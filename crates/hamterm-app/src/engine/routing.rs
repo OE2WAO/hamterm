@@ -95,7 +95,8 @@ impl Engine {
         let local = frame.addr.dest.clone();
         let remote = frame.addr.src.clone();
         let now = self.now_ms();
-        self.same_channel.heard(port, &raw, now);
+        let ui = matches!(frame.control, Control::UI { .. });
+        self.same_channel.heard(port, &raw, ui, now);
         // Laufende Sitzungen zuerst: auch nach einer Änderung des eigenen
         // Rufzeichens muss das UA auf unser DISC noch ankommen.
         if let Some(id) = self.live_session(&local, &remote, port) {
@@ -1093,6 +1094,64 @@ mod tests {
         // Das Ende dort beantwortet Port 2 selbst, auch die Wiederholung.
         t.e.on_frame(P2, from_peer(DISC));
         assert_eq!(controls(&mut w2).last(), Some(&Control::UA { f: true }));
+    }
+
+    /// Ein Knoten sendet dieselbe Bake über HAMNET und Funk: Das macht die
+    /// Wege nicht zum selben Kanal.
+    #[tokio::test(start_paused = true)]
+    async fn same_beacon_on_two_paths_does_not_silence_a_port() {
+        let (mut t, mut w2) = two_ports();
+        let beacon = Frame {
+            addr: Address {
+                dest: Callsign::parse("BEACON").unwrap(),
+                src: Callsign::parse("OE0XBB-8").unwrap(),
+                digis: vec![],
+                command: true,
+            },
+            control: Control::UI { pf: false },
+            pid: Some(0xF0),
+            info: b"Knoten".to_vec(),
+        }
+        .encode();
+        t.e.on_frame(P1, from_peer(SABM));
+        tokio::time::advance(Duration::from_secs(60)).await;
+        t.e.on_frame(P1, beacon.clone());
+        t.e.on_frame(P2, beacon);
+        t.e.on_frame(P2, from_peer(SABM));
+        assert_eq!(t.e.sessions.len(), 2);
+        assert_eq!(controls(&mut w2).first(), Some(&Control::UA { f: true }));
+    }
+
+    /// Hört der zuständige Port die Rufe nicht (Gerät umgestellt, Empfang
+    /// weg), übernimmt der andere, bevor die Gegenstelle aufgibt.
+    #[tokio::test(start_paused = true)]
+    async fn port_takes_over_when_the_other_hears_nothing() {
+        let (mut t, mut w2) = two_ports();
+        t.e.on_frame(P1, from_peer(SABM));
+        t.e.on_frame(P2, from_peer(SABM));
+        let mut answers = Vec::new();
+        for _ in 0..3 {
+            tokio::time::advance(Duration::from_secs(5)).await;
+            t.e.on_frame(P2, from_peer(SABM));
+            answers.push(controls(&mut w2).contains(&Control::UA { f: true }));
+        }
+        assert_eq!(answers, vec![false, false, true]);
+    }
+
+    /// Ein einzelner überhörter Frame ändert nichts.
+    #[tokio::test(start_paused = true)]
+    async fn one_missed_copy_keeps_the_other_port_silent() {
+        let (mut t, mut w2) = two_ports();
+        t.e.on_frame(P1, from_peer(SABM));
+        t.e.on_frame(P2, from_peer(SABM));
+        for both in [false, true, false, true, false, true] {
+            tokio::time::advance(Duration::from_secs(5)).await;
+            t.e.on_frame(P2, from_peer(SABM));
+            if both {
+                t.e.on_frame(P1, from_peer(SABM));
+            }
+            assert!(controls(&mut w2).is_empty());
+        }
     }
 
     /// Getrennte Wege: Ein DISC ohne Verbindung an diesem Port bekommt sein DM.
