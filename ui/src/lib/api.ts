@@ -13,6 +13,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { TrackSample } from "./trackGraph";
 
 export type { UnlistenFn };
 
@@ -2229,6 +2230,8 @@ export const aprsElevation = (lat: number, lon: number): Promise<number | null> 
 export const aprsElevations = (points: [number, number][]): Promise<(number | null)[]> => invoke("aprs_elevations", { points });
 /** Wetterberichte einer Station (Rufzeichen oder `obj:<Name>`) der letzten 24 Stunden. */
 export const aprsWxHistory = (key: string): Promise<{ ts_ms: number; weather: string }[]> => invoke("aprs_wx_history", { key });
+/** Höhe, Geschwindigkeit und Messwerte einer Station (Rufzeichen oder `obj:<Name>`) der letzten 24 Stunden. */
+export const aprsTrackHistory = (key: string): Promise<TrackSample[]> => invoke("aprs_track_history", { key });
 /** Funkwege einer Station: wer hat welche gemeldete Position gehört (`gate` `null` = eigene Station). */
 export const aprsHeardPaths = (
   key: string,

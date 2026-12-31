@@ -16,6 +16,7 @@ pub mod position;
 pub mod query;
 pub mod stations;
 pub mod symbol;
+pub mod telemetry;
 pub mod types;
 
 pub use emergency::{detect_text, Emergency, EmergencyKind, EmergencySign};

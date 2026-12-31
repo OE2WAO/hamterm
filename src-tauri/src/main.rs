@@ -457,6 +457,7 @@ fn main() {
             commands::aprs_elevation,
             commands::aprs_elevations,
             commands::aprs_wx_history,
+            commands::aprs_track_history,
             commands::aprs_heard_paths,
             commands::aprs_net_view,
             commands::map_folders,

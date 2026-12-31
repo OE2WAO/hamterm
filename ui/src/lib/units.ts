@@ -54,6 +54,15 @@ export function fmtHeight(m: number, u: DistUnit): string {
   return u === "imperial" ? `${Math.round(m * M_FT)} ft` : `${Math.round(m)} m`;
 }
 
+/** Höhe aus Metern in der gewählten Einheit (ungerundet). */
+export function heightValue(m: number, u: DistUnit): number {
+  return u === "imperial" ? m * M_FT : m;
+}
+
+export function heightUnitText(u: DistUnit): string {
+  return u === "imperial" ? "ft" : "m";
+}
+
 /** Temperatur aus °C in der gewählten Einheit (ungerundet). */
 export function tempValue(c: number, u: TempUnit): number {
   return u === "f" ? (c * 9) / 5 + 32 : c;

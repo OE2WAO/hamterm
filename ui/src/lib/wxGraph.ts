@@ -161,34 +161,34 @@ export interface WxChart {
 export const WX_MAX_STEPS = 12;
 
 /**
- * Ganzzahlige y-Achse, die `min` … `max` umschließt: 1000,5 … 1010,2 ergibt 1000, 1001 … 1011.
+ * y-Achse, die `min` … `max` umschließt, ohne Nachkommastellen: 1000,5 … 1010,2 ergibt 1000, 1001 … 1011.
  * Bei großer Spanne ganze Schritte 2, 5, 10, 20, 50 …; Anfang und Ende sind Vielfache davon.
+ * `minStep` (Zehnerpotenz) erlaubt feinere Schritte, z. B. 0,1 für Spannungen.
  */
-export function wxAxis(min: number, max: number, cap = Infinity): { min: number; max: number; ticks: number[] } {
-  for (let mag = 1; ; mag *= 10)
+export function wxAxis(min: number, max: number, cap = Infinity, minStep = 1): { min: number; max: number; ticks: number[] } {
+  // Rundung gegen Reste wie 0,30000000000000004.
+  const exact = (v: number) => Math.round(v * 1e6) / 1e6;
+  for (let mag = minStep; ; mag *= 10)
     for (const f of [1, 2, 5]) {
       const step = f * mag;
-      let lo = Math.floor(min / step);
-      let hi = Math.ceil(max / step);
+      let lo = Math.floor(exact(min / step));
+      let hi = Math.ceil(exact(max / step));
       if (lo === hi) {
-        // Nur ein ganzzahliger Wert: eine Stufe darüber, an der Obergrenze darunter.
+        // Nur ein Wert auf der Stufe: eine Stufe darüber, an der Obergrenze darunter.
         if ((hi + 1) * step > cap) lo--;
         else hi++;
       }
       if (hi - lo > WX_MAX_STEPS) continue;
-      const ticks = Array.from({ length: hi - lo + 1 }, (_, i) => (lo + i) * step);
-      return { min: lo * step, max: hi * step, ticks };
+      const ticks = Array.from({ length: hi - lo + 1 }, (_, i) => exact((lo + i) * step));
+      return { min: exact(lo * step), max: exact(hi * step), ticks };
     }
 }
 
-/**
- * Messwert zum Zeitpunkt `ts`: der zeitlich nächste, höchstens `WX_JOIN_MS` / 2 entfernt (sonst
- * liegt dort eine Lücke und es gibt keinen).
- */
-export function wxNearest(points: WxPoint[], ts: number): WxPoint | null {
-  let best: WxPoint | null = null;
+/** Zeitlich nächster Messwert zu `ts`, höchstens `within` ms entfernt (sonst `null`: Lücke). */
+export function nearestPoint<T extends { ts: number }>(points: T[], ts: number, within: number): T | null {
+  let best: T | null = null;
   for (const p of points) if (!best || Math.abs(p.ts - ts) < Math.abs(best.ts - ts)) best = p;
-  return best && Math.abs(best.ts - ts) <= WX_JOIN_MS / 2 ? best : null;
+  return best && Math.abs(best.ts - ts) <= within ? best : null;
 }
 
 /**
@@ -233,18 +233,21 @@ export function wxCharts(samples: WxSample[], now: number, conv: Partial<Record<
 }
 
 /**
- * SVG-Pfad einer Linie in einem Feld `w` × `h` (y nach unten); Lücken über `WX_JOIN_MS` beginnen
- * einen neuen Teilpfad.
+ * SVG-Pfad einer Linie in einem Feld `w` × `h` (y nach unten) für den Zeitraum `from` … `to`;
+ * Lücken über `join` beginnen einen neuen Teilpfad.
  */
-export function wxPath(points: WxPoint[], now: number, min: number, max: number, w: number, h: number): string {
-  const from = now - WX_SPAN_MS;
-  const span = max - min || 1;
+export function linePath(
+  points: WxPoint[],
+  a: { from: number; to: number; join: number; min: number; max: number; w: number; h: number },
+): string {
+  const span = a.max - a.min || 1;
+  const time = a.to - a.from || 1;
   let d = "";
   let prev: number | null = null;
   for (const p of points) {
-    const x = ((p.ts - from) / WX_SPAN_MS) * w;
-    const y = h - ((p.v - min) / span) * h;
-    d += `${prev === null || p.ts - prev > WX_JOIN_MS ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+    const x = ((p.ts - a.from) / time) * a.w;
+    const y = a.h - ((p.v - a.min) / span) * a.h;
+    d += `${prev === null || p.ts - prev > a.join ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
     prev = p.ts;
   }
   return d;

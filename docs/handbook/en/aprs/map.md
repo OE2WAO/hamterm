@@ -37,6 +37,18 @@ It stays in the list for longer. The other sliders make text, symbols, tracks an
 
 The **F** button below the map hides implausible points, such as jumps over many kilometres or beacons repeated late. It is on by default. If part of a track is missing, switch it off.
 
+## Altitude and readings over time {#track}
+
+If you select a station or an object whose values change, hamterm shows charts of the last 24 hours at the bottom left:
+
+- **[[aprs_tr_alt]]**, **[[aprs_tr_speed]]** and **[[aprs_tr_climb]]**, for example for balloons, radiosondes and vehicles. If the station does not report a climb rate, hamterm works it out from the altitude.
+- **[[aprs_tr_temp]]**, **[[aprs_tr_press]]**, **[[aprs_tr_hum]]** and **[[aprs_tr_volt]]**, if the beacon contains them.
+- Numbered channels for trackers that send their telemetry in short form. The beacon does not say what a channel means, so the raw value is shown.
+
+If you move the mouse over a chart, all of them show the values at that time, and a red dot marks the place on the map. Click × to close the charts.
+
+![History of a radiosonde](/shots/en/aprs-track.png)
+
 ## Weather
 
 - If you select a weather station, hamterm shows the last 24 hours.

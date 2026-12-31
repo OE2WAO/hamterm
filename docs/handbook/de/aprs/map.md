@@ -37,6 +37,18 @@ In der Liste bleibt sie länger stehen. Die übrigen Regler machen Text, Symbole
 
 Der Knopf **F** unter der Karte blendet unglaubwürdige Punkte aus, etwa Sprünge über viele Kilometer oder verspätet wiederholte Baken. Ab Werk ist er ein. Fehlt dir ein Stück einer Spur, schalte ihn aus.
 
+## Höhe und Messwerte im Verlauf {#track}
+
+Wählst du eine Station oder ein Objekt mit wechselnden Werten, zeigt hamterm unten links Diagramme der letzten 24 Stunden:
+
+- **[[aprs_tr_alt]]**, **[[aprs_tr_speed]]** und **[[aprs_tr_climb]]**, zum Beispiel bei Ballonen, Sonden und Fahrzeugen. Meldet die Station keine Steigrate, berechnet hamterm sie aus der Höhe.
+- **[[aprs_tr_temp]]**, **[[aprs_tr_press]]**, **[[aprs_tr_hum]]** und **[[aprs_tr_volt]]**, wenn sie in der Bake stehen.
+- Nummerierte Kanäle bei Trackern, die ihre Telemetrie in Kurzform mitschicken. Was ein Kanal bedeutet, steht nicht in der Bake. Gezeigt wird deshalb der gesendete Rohwert.
+
+Fährst du mit der Maus über ein Diagramm, zeigen alle die Werte zu diesem Zeitpunkt, und ein roter Punkt markiert die Stelle auf der Karte. Mit × schließt du die Diagramme.
+
+![Verlauf einer Radiosonde](/shots/de/aprs-track.png)
+
 ## Wetter
 
 - Wählst du eine Wetterstation, zeigt hamterm den Verlauf der letzten 24 Stunden.

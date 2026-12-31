@@ -95,6 +95,7 @@ vi.mock("../../lib/api", async () => {
     aprsElevations: vi.fn((p: unknown[]) => Promise.resolve(p.map(() => null))),
     aprsNetView: vi.fn(() => Promise.resolve()),
     aprsWxHistory: vi.fn(() => Promise.resolve([])),
+    aprsTrackHistory: vi.fn(() => Promise.resolve([])),
     aprsHeardPaths: vi.fn(() => Promise.resolve([])),
     aprsTrackFrames: vi.fn(() => Promise.resolve([])),
     saveSettings: vi.fn(() => Promise.resolve()),
@@ -103,7 +104,7 @@ vi.mock("../../lib/api", async () => {
 
 import AprsView from "./AprsView.svelte";
 import L from "leaflet";
-import { aprsHeardPaths, aprsNetView, aprsTrackFrames, aprsWxHistory, saveSettings, tileReload, tileStatus } from "../../lib/api";
+import { aprsHeardPaths, aprsNetView, aprsTrackFrames, aprsTrackHistory, aprsWxHistory, saveSettings, tileReload, tileStatus } from "../../lib/api";
 import type { AprsEmergency, AprsStation, MapDef, Settings } from "../../lib/api";
 import { applyStations, aprsMessages, aprsMuted, aprsPeer, aprsSelected, aprsSideOpen, aprsStations, aprsTrackPick, NET_PORT, ROW_H, trackColor } from "../../lib/aprs";
 import { ackEmergency, applyEmergency, emergencies, emergencyIndex, emergencyJump, emergencySilent, endEmergency } from "../../lib/aprsEmergency";
@@ -643,6 +644,54 @@ describe("AprsView", () => {
     expect(ziel.querySelector('[data-testid="aprs-wx"]')).toBeNull();
     aprsSelected.set(null);
     vi.mocked(aprsWxHistory).mockResolvedValue([]);
+    unmount(c);
+  });
+
+  it("Sonde gewählt: Höhe und Steigrate als Diagramm, die Maus markiert die Stelle auf der Karte", async () => {
+    view.set("aprs");
+    loadSettings(einstellungen());
+    const jetzt = Date.now();
+    vi.mocked(aprsTrackHistory).mockResolvedValue([
+      { ts_ms: jetzt - 1200_000, pos: { lat: 47.7, lon: 13 }, alt_m: 1000, climb_ms: 5 },
+      { ts_ms: jetzt, pos: { lat: 47.8, lon: 13 }, alt_m: 7000, climb_ms: 4.5 },
+    ]);
+    const c = mount(AprsView, { target: ziel });
+    applyStations({ stations: [station("OE0AAA-11", jetzt, 47.8)], removed: [] });
+    flushSync();
+    aprsSelected.set("OE0AAA-11");
+    flushSync();
+    await new Promise((r) => setTimeout(r, 20));
+    flushSync();
+    expect(vi.mocked(aprsTrackHistory)).toHaveBeenCalledWith("OE0AAA-11");
+    const box = () => ziel.querySelector('[data-testid="aprs-tr"]');
+    const ids = [...box()!.querySelectorAll<HTMLElement>('[data-testid="aprs-tr-chart"]')].map((e) => e.dataset.chart);
+    expect(ids).toEqual(["alt", "climb"]);
+    expect(box()!.textContent).toContain("7000 m");
+    const punkt = () => {
+      const m = vi.mocked(L.circleMarker).mock;
+      const i = m.calls.findLastIndex((a) => (a[1] as { className?: string }).className === "aprs-graph-point");
+      return i >= 0 && !vi.mocked((m.results[i]!.value as { remove: () => void }).remove).mock.calls.length ? m.calls[i]![0] : null;
+    };
+    expect(punkt()).toBeNull();
+    const svg = box()!.querySelector("svg")!;
+    svg.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect;
+    const maus = (typ: string, x: number) => {
+      svg.dispatchEvent(new MouseEvent(typ, { clientX: x, bubbles: true }));
+      flushSync();
+    };
+    maus("pointermove", 5);
+    expect(box()!.textContent).toContain("1000 m");
+    expect(punkt()).toEqual([47.7, 13]);
+    maus("pointerleave", 0);
+    expect(punkt()).toBeNull();
+    // Schließen nimmt auch die Markierung weg; der Verlauf bleibt zu.
+    maus("pointermove", 5);
+    box()!.querySelector<HTMLButtonElement>("button")!.click();
+    flushSync();
+    expect(box()).toBeNull();
+    expect(punkt()).toBeNull();
+    aprsSelected.set(null);
+    vi.mocked(aprsTrackHistory).mockResolvedValue([]);
     unmount(c);
   });
 

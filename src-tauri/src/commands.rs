@@ -3292,6 +3292,24 @@ pub async fn aprs_wx_history(
     .await
 }
 
+/// Höhe, Geschwindigkeit und Messwerte einer Station (Rufzeichen oder
+/// `obj:<Name>`) der letzten 24 Stunden.
+#[tauri::command]
+pub async fn aprs_track_history(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<Vec<hamterm_app::aprs_track::TrackSample>, String> {
+    let since = chrono::Utc::now().timestamp_millis() - hamterm_app::aprs_track::TRACK_HISTORY_MS;
+    db_call(&state, move |s| {
+        let name = key
+            .strip_prefix(hamterm_aprs::stations::OBJECT_KEY_PREFIX)
+            .unwrap_or(&key);
+        let rows = s.aprs_frames_naming(since, name)?;
+        Ok(hamterm_app::aprs_track::track_history(&rows, &key))
+    })
+    .await
+}
+
 /// Funkwege einer Station: wer hat welche Position gehört (alle gespeicherten Frames).
 #[tauri::command]
 pub async fn aprs_heard_paths(

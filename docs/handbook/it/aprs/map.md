@@ -37,6 +37,18 @@ Nell'elenco resta più a lungo. Gli altri cursori rendono più chiari o più scu
 
 Il pulsante **F** sotto la mappa nasconde i punti poco credibili, per esempio salti di molti chilometri o beacon ripetuti in ritardo. In partenza è attivo. Se manca una parte di una traccia, disattivalo.
 
+## Altitudine e misure nel tempo {#track}
+
+Se selezioni una stazione o un oggetto con valori che cambiano, hamterm mostra in basso a sinistra i grafici delle ultime 24 ore:
+
+- **[[aprs_tr_alt]]**, **[[aprs_tr_speed]]** e **[[aprs_tr_climb]]**, per esempio per palloni, radiosonde e veicoli. Se la stazione non indica la velocità di salita, hamterm la calcola dall'altitudine.
+- **[[aprs_tr_temp]]**, **[[aprs_tr_press]]**, **[[aprs_tr_hum]]** e **[[aprs_tr_volt]]**, se sono contenuti nel beacon.
+- Canali numerati per i tracker che inviano la telemetria in forma breve. Il beacon non dice che cosa significa un canale, perciò viene mostrato il valore grezzo.
+
+Se passi il mouse su un grafico, tutti mostrano i valori di quel momento e un punto rosso indica il luogo sulla mappa. Con × chiudi i grafici.
+
+![Andamento di una radiosonda](/shots/it/aprs-track.png)
+
 ## Meteo
 
 - Se selezioni una stazione meteo, hamterm mostra le ultime 24 ore.

@@ -5,6 +5,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 ## Noch nicht veröffentlicht
 
 ### Neu
+- **Höhe, Geschwindigkeit und Messwerte als Diagramm:** Wählst du auf der APRS-Karte einen Ballon, ein Fahrzeug oder eine andere bewegte Station, zeigt hamterm den Verlauf von Höhe, Geschwindigkeit und Steigrate der letzten 24 Stunden, dazu Temperatur, Luftdruck, Luftfeuchte, Spannung und Telemetriekanäle, wenn sie in der Bake stehen. Fährst du mit der Maus über ein Diagramm, markiert ein roter Punkt die Stelle auf der Karte.
 - **Handbuch auf Italienisch:** Alle Seiten gibt es jetzt auch auf Italienisch, mit Bildern der italienischen Oberfläche. Der Hilfe-Knopf und „Handbuch“ in der Programm-Info öffnen es, wenn hamterm auf Italienisch eingestellt ist.
 
 ### Behoben

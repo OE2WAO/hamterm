@@ -1,6 +1,6 @@
 // Liste der Bilder: `setup` bringt die Oberfläche in den gezeigten Zustand, `clip` (Element) oder `region` (Bereich) schneidet zu.
 
-import { aprsBulletins, aprsData, contactsData, mailData, mapSettings, ownBulletin, pick } from "./examples.mjs";
+import { aprsBulletins, aprsData, aprsSonde, contactsData, mailData, mapSettings, ownBulletin, pick } from "./examples.mjs";
 
 /** Beispieldaten für Mail in Antworten und Einstellungen eintragen. */
 function withMail(data, lang) {
@@ -389,6 +389,26 @@ export const SHOTS = [
         });
       }, pick(lang)("Fuss gebrochen, brauche Hilfe", "Broken foot, need help", "Piede rotto, serve aiuto"));
       await page.waitForSelector('[data-testid="aprs-emergency"]');
+      await page.waitForLoadState("networkidle");
+    },
+  },
+  {
+    name: "aprs-track",
+    height: 980,
+    dock: false,
+    adjust(data, lang) {
+      withAprs(data, lang);
+      const s = aprsSonde();
+      data.aprs_stations.push(s.station);
+      data.aprs_track_history = s.samples;
+    },
+    async setup(page) {
+      await portsUp(page);
+      await openView(page, APRS);
+      await page.locator(".leaflet-marker-icon").filter({ hasText: "X1234567" }).first().click({ position: { x: 12, y: 12 } });
+      const plot = page.locator('[data-testid="aprs-tr-chart"] svg').first();
+      await plot.hover({ position: { x: 170, y: 60 } });
+      await page.waitForSelector(".aprs-graph-point");
       await page.waitForLoadState("networkidle");
     },
   },

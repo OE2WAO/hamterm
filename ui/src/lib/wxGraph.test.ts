@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { weatherValues, wxAxis, wxCharts, wxNearest, wxPath, WX_JOIN_MS, WX_SPAN_MS } from "./wxGraph";
+import { linePath, nearestPoint, weatherValues, wxAxis, wxCharts, WX_JOIN_MS, WX_SPAN_MS } from "./wxGraph";
 
 describe("Wetterwerte zerlegen", () => {
   it("Objekt mit Zeitstempel (OE-11049)", () => {
@@ -78,12 +78,18 @@ describe("Verlauf", () => {
     expect(wxAxis(0, 830).ticks).toEqual([0, 100, 200, 300, 400, 500, 600, 700, 800, 900]);
   });
 
+  it("Achse mit Zehntelschritten (Spannung)", () => {
+    expect(wxAxis(3.92, 4.1, Infinity, 0.1)).toEqual({ min: 3.9, max: 4.1, ticks: [3.9, 4, 4.1] });
+    expect(wxAxis(4.1, 4.1, Infinity, 0.1)).toEqual({ min: 4.1, max: 4.2, ticks: [4.1, 4.2] });
+    expect(wxAxis(2, 14, Infinity, 0.1).ticks).toHaveLength(13);
+  });
+
   it("Wert zum Zeitpunkt: der nächste, in einer Lücke keiner", () => {
     const p = [{ ts: 0, v: 1 }, { ts: 600_000, v: 2 }];
-    expect(wxNearest(p, 200_000)?.v).toBe(1);
-    expect(wxNearest(p, 400_000)?.v).toBe(2);
-    expect(wxNearest(p, 600_000 + WX_JOIN_MS)).toBeNull();
-    expect(wxNearest([], 0)).toBeNull();
+    expect(nearestPoint(p, 200_000, WX_JOIN_MS / 2)?.v).toBe(1);
+    expect(nearestPoint(p, 400_000, WX_JOIN_MS / 2)?.v).toBe(2);
+    expect(nearestPoint(p, 600_000 + WX_JOIN_MS, WX_JOIN_MS / 2)).toBeNull();
+    expect(nearestPoint([], 0, WX_JOIN_MS / 2)).toBeNull();
   });
 
   it("Pfad: Lücke über 65 Minuten beginnt neu", () => {
@@ -92,7 +98,7 @@ describe("Verlauf", () => {
       { ts: now - 3 * h + 30 * 60_000, v: 5 },
       { ts: now - h, v: 10 },
     ];
-    const d = wxPath(pts, now, 0, 10, 240, 100);
+    const d = linePath(pts, { from: now - WX_SPAN_MS, to: now, join: WX_JOIN_MS, min: 0, max: 10, w: 240, h: 100 });
     expect(d.match(/M/g)).toHaveLength(2);
     expect(d.startsWith(`M${((21 * h) / WX_SPAN_MS * 240).toFixed(1)},100.0`)).toBe(true);
     expect(d.endsWith("230.0,0.0")).toBe(true);

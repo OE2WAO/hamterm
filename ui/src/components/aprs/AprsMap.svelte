@@ -46,6 +46,7 @@
   import { TEMP_MAX, TEMP_MIN, tempColorSmooth, tempGrid, tempImpossible, tempOutliers, tempRadius, type TempStation } from "../../lib/tempMap";
   import { weatherValues } from "../../lib/wxGraph";
   import WxGraphs from "./WxGraphs.svelte";
+  import TrackGraphs from "./TrackGraphs.svelte";
   import { filterTrack, type FilteredTrack } from "../../lib/trackFilter";
   import { fmtCoord, fmtDist, fmtHeight, tempValue, toLocator, units } from "../../lib/units";
   import { rfView, rfWeight, type HeardPath, type RfView } from "../../lib/rfPaths";
@@ -1241,6 +1242,26 @@
   let selStation = $derived(selected ? (stations.find((s) => s.key === selected) ?? null) : null);
   /** Mit × geschlossen: bleibt zu, bis eine andere Station gewählt wird. */
   let wxClosedFor = $state<string | null>(null);
+  /** Stelle auf der Karte zum Zeitpunkt unter der Maus im Verlaufsdiagramm. */
+  let graphPos = $state.raw<{ lat: number; lon: number } | null>(null);
+  $effect(() => {
+    mapReady;
+    const p = graphPos;
+    if (!map || !p) return;
+    const mark = L.circleMarker([p.lat, p.lon], {
+      pane: "aprsPick",
+      className: "aprs-graph-point",
+      radius: 8,
+      weight: 3,
+      color: "#ffffff",
+      fillColor: "#e0483a",
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(map);
+    return () => {
+      mark.remove();
+    };
+  });
   let wxShow = $derived(!!selStation && hasWeather(selStation.weather) && wxClosedFor !== selStation.key);
 
   /** Farbverlauf der Legende (−30 … +50 °C). */
@@ -1548,7 +1569,12 @@
         </div>
       {:else}<div class="n">{$t(isHeard(rfStation) ? "aprs_rf_none" : "aprs_rf_object")}</div>{/each}
     </div>{/if}
-  {#if wxShow && selStation}<WxGraphs station={selStation} onclose={() => (wxClosedFor = selStation?.key ?? null)} />{/if}
+  {#if wxShow && selStation}<WxGraphs station={selStation} onclose={() => (wxClosedFor = selStation?.key ?? null)} />
+  {:else if selStation && !hasWeather(selStation.weather) && wxClosedFor !== selStation.key}<TrackGraphs
+      station={selStation}
+      onclose={() => (wxClosedFor = selStation?.key ?? null)}
+      onpoint={(p) => (graphPos = p)}
+    />{/if}
   {#if keysOpen}<div class="keys" role="dialog" aria-label={$t("aprs_keys_title")} data-testid="aprs-keys">
       <b>{$t("aprs_keys_title")}</b>
       <dl>

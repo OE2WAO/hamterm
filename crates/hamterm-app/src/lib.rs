@@ -5,6 +5,7 @@ pub mod aprs_is;
 pub mod aprs_rf;
 pub mod aprs_settings;
 pub mod aprs_store;
+pub mod aprs_track;
 pub mod aprs_wx;
 pub mod backup;
 pub mod callmove;

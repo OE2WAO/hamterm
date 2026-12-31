@@ -120,6 +120,7 @@ export function aprsData(lang) {
       aprs_elevation: null,
       aprs_elevations: [],
       aprs_wx_history: [],
+      aprs_track_history: [],
       tile_status: { map: "standard", source: "karte.example", pending: 0, offline: false },
       tile_usage: 48_234_496,
       map_folders: { tiles: "C:\\hamterm\\tiles", srtm: "C:\\hamterm\\srtm", srtm_files: 0 },
@@ -131,6 +132,33 @@ export function aprsData(lang) {
       net_servers: [{ addr: "aprs.oe2xzr.hamnet.radio:14580", enabled: true }, { addr: "euro.aprs2.net:14580", enabled: true }],
       net_radius_km: 150, net_filter: "", net_beacon: true, answer_queries: true, emergency_alert: true,
     },
+  };
+}
+
+/** Radiosonde (erfunden): Aufstieg, Platzen in 31 km Höhe, Abstieg am Fallschirm. */
+export function aprsSonde() {
+  const samples = Array.from({ length: 111 }, (_, i) => {
+    const up = i <= 90;
+    const alt = up ? 600 + i * 338 : Math.max(1200, 31_020 - (i - 90) * 2600 + (i - 90) ** 2 * 62);
+    const jet = Math.exp(-(((alt - 11_000) / 5000) ** 2));
+    const temp = alt < 11_000 ? 6 - alt * 0.0058 : -58 + (alt - 11_000) * 0.0008;
+    return {
+      ts_ms: NOW - (111 - i) * MIN,
+      pos: at(-0.13 + i * 0.0017 + Math.sin(i / 14) * 0.012, -0.24 + i * 0.0043),
+      alt_m: Math.round(alt),
+      speed_kmh: Math.round(18 + 105 * jet + 6 * Math.sin(i / 3)),
+      climb_ms: up ? 5.6 + Math.sin(i / 5) * 0.5 : -(2600 - (i - 90) * 124) / 60,
+      temp_c: Math.round(temp * 10) / 10,
+      hum_pct: Math.round(12 + 70 * Math.exp(-alt / 4000)),
+    };
+  });
+  const last = samples.at(-1);
+  return {
+    samples,
+    station: station("obj:X1234567", "/O", last.pos, 1, {
+      name: "X1234567", kind: { type: "Object", from: "OE0XBB-11" }, speed_kmh: last.speed_kmh, comment: "Clb=-3.0m/s t=-1.0C h=64% Type=RS41",
+      track: samples.map((s) => ({ pos: s.pos, ms: s.ts_ms })), ...net(1),
+    }),
   };
 }
 
