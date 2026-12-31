@@ -1156,14 +1156,14 @@ mod tests {
         let p = tile_path(dir.path(), 2, 1, 1);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(&p, PNG).unwrap();
+        let srv = server(|_| (200, b"aus dem Netz".to_vec()));
         let t = Tiles::new(
             dir.path().to_path_buf(),
-            map_settings(&[(&dead_url(), true), (&dead_url(), true)]),
+            map_settings(&[(&srv.url(), true)]),
             "0.9.5",
         );
-        let start = Instant::now();
         assert_eq!(t.get(&key(2, 1, 1)), TileResult::Hit(PNG.to_vec()));
-        assert!(start.elapsed() < Duration::from_millis(50));
+        assert_eq!(srv.hits.load(Ordering::SeqCst), 0);
     }
 
     #[test]

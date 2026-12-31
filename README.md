@@ -19,7 +19,7 @@ Installers are on the [Releases](../../releases) page:
 - **Windows** (64-bit): `hamterm_<version>_x64-setup.exe`
 - **Debian, Ubuntu, Mint** (64-bit): `hamterm_<version>_amd64.deb`
 - **Raspberry Pi OS 64-bit**: `hamterm_<version>_arm64.deb`
-- **Raspberry Pi OS 32-bit** (Pi 2 and newer): `hamterm_<version>_armhf.deb`
+- **Raspberry Pi OS 32-bit** (Pi 2 and newer): `hamterm_<version>_armhf-trixie.deb` for the current release “Trixie” (Debian 13), `hamterm_<version>_armhf.deb` for “Bookworm” (Debian 12)
 - **32-bit PC** with Debian 12 or newer: `hamterm_<version>_i386.deb`
 - **Fedora** (64-bit): `hamterm-<version>-1.x86_64.rpm`
 
@@ -127,7 +127,7 @@ Installationsdateien gibt es unter [Releases](../../releases):
 - **Windows** (64-bit): `hamterm_<version>_x64-setup.exe`
 - **Debian, Ubuntu, Mint** (64-bit): `hamterm_<version>_amd64.deb`
 - **Raspberry Pi OS 64-bit**: `hamterm_<version>_arm64.deb`
-- **Raspberry Pi OS 32-bit** (Pi 2 und neuer): `hamterm_<version>_armhf.deb`
+- **Raspberry Pi OS 32-bit** (Pi 2 und neuer): `hamterm_<version>_armhf-trixie.deb` für die aktuelle Ausgabe „Trixie“ (Debian 13), `hamterm_<version>_armhf.deb` für „Bookworm“ (Debian 12)
 - **32-bit-PC** ab Debian 12: `hamterm_<version>_i386.deb`
 - **Fedora** (64-bit): `hamterm-<version>-1.x86_64.rpm`
 

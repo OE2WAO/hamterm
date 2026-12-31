@@ -6,7 +6,8 @@ name: CI
 # - Push auf andere Zweige: kein Lauf (Hochladen dient der Sicherung).
 # - Von Hand (Actions → CI → Run workflow, auch auf einem Zweig): Linux-Lauf
 #   und Linux-Paket amd64 (.deb) als Artefakt `linux-amd64`; armhf und .rpm
-#   nur mit den Häkchen „armhf“ bzw. „rpm“ (Artefakt `linux-armhf`); i386
+#   nur mit den Häkchen „armhf“ bzw. „rpm“ (Artefakte `linux-armhf` für Debian 12
+#   und `linux-armhf-trixie` für Debian 13, dazu eine Installationsprobe); i386
 #   (32-bit-PC, ab Debian 12) nur mit dem Häkchen „i386“ (Artefakt `linux-i386`).
 # - Tag `v*`: Linux-Lauf und alle Linux-Pakete (.deb amd64, arm64, armhf,
 #   i386 und .rpm amd64); danach legt `publish` das Release mit diesen Dateien
@@ -27,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       armhf:
-        description: "Zusätzlich Paket armhf (Raspberry Pi 32-bit) bauen"
+        description: "Zusätzlich Pakete armhf (Raspberry Pi 32-bit, Bookworm und Trixie) bauen"
         type: boolean
         default: false
       rpm:
@@ -95,14 +96,17 @@ jobs:
     # Ubuntu 22.04 (glibc 2.35) für alle Ziele: läuft auf Ubuntu ≥ 22.04,
     # Mint ≥ 21, Debian ≥ 12 und Pi OS Bookworm. ARM-Bibliotheken kommen
     # aus ports.ubuntu.com (unter Debian kollidiert python3:armhf).
-    container: ubuntu:22.04
+    # Ausnahme armhf-trixie: Debian 13 hat auf armhf die Uhrzeiten auf 64 Bit
+    # umgestellt; die Bibliotheken passen nicht mehr zu älteren Programmen. Ubuntu
+    # 24.04 (glibc 2.39) hat dieselbe Umstellung.
+    container: ${{ matrix.arch == 'armhf-trixie' && 'ubuntu:24.04' || 'ubuntu:22.04' }}
     strategy:
       fail-fast: false
       matrix:
         # arm64 und armhf bei Tags immer, beim Handlauf armhf mit Häkchen.
         # Bewusst ohne `include`: Einträge dort würden fehlende Ziele wieder
         # hinzufügen.
-        arch: ${{ fromJSON(format('["amd64"{0}{1}]', ((github.event_name == 'workflow_dispatch' && inputs.armhf) || startsWith(github.ref, 'refs/tags/v')) && ',"armhf"' || '', startsWith(github.ref, 'refs/tags/v') && ',"arm64"' || '')) }}
+        arch: ${{ fromJSON(format('["amd64"{0}{1}]', ((github.event_name == 'workflow_dispatch' && inputs.armhf) || startsWith(github.ref, 'refs/tags/v')) && ',"armhf","armhf-trixie"' || '', startsWith(github.ref, 'refs/tags/v') && ',"arm64"' || '')) }}
     env:
       DEBIAN_FRONTEND: noninteractive
       # .rpm bei Tags immer, beim Handlauf mit Häkchen.
@@ -116,13 +120,18 @@ jobs:
           set -euo pipefail
           case "$ARCH" in
             amd64) echo "TRIPLE=" >> "$GITHUB_ENV" ;;
-            armhf)
+            armhf|armhf-trixie)
               echo "TRIPLE=armv7-unknown-linux-gnueabihf" >> "$GITHUB_ENV"
               echo "GNU=arm-linux-gnueabihf" >> "$GITHUB_ENV"
               echo "CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc" >> "$GITHUB_ENV"
               echo "CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc" >> "$GITHUB_ENV"
               echo "CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++" >> "$GITHUB_ENV"
-              echo "PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabihf/pkgconfig" >> "$GITHUB_ENV" ;;
+              echo "PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabihf/pkgconfig" >> "$GITHUB_ENV"
+              if [ "$ARCH" = armhf-trixie ]; then
+                # 64-Bit-Uhrzeiten auch in Rust, passend zu den Bibliotheken (ALSA, GTK).
+                echo 'CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_RUSTFLAGS=--cfg=libc_unstable_gnu_time_bits="64"' >> "$GITHUB_ENV"
+                echo "CFLAGS_armv7_unknown_linux_gnueabihf=-D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64" >> "$GITHUB_ENV"
+              fi ;;
             arm64)
               echo "TRIPLE=aarch64-unknown-linux-gnu" >> "$GITHUB_ENV"
               echo "GNU=aarch64-linux-gnu" >> "$GITHUB_ENV"
@@ -138,11 +147,17 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
+          release=jammy
+          if [ "$ARCH" = armhf-trixie ]; then ARCH=armhf; release=noble; fi
           libs="libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libasound2-dev"
           if [ "$ARCH" != amd64 ]; then
             # Vorhandene Quellen auf amd64 beschränken, ARM aus ports.ubuntu.com.
-            sed -i 's/^deb http/deb [arch=amd64] http/' /etc/apt/sources.list
-            for s in jammy jammy-updates jammy-security; do
+            if [ "$release" = noble ]; then
+              sed -i 's/^Types: deb$/Types: deb\nArchitectures: amd64/' /etc/apt/sources.list.d/ubuntu.sources
+            else
+              sed -i 's/^deb http/deb [arch=amd64] http/' /etc/apt/sources.list
+            fi
+            for s in "$release" "$release-updates" "$release-security"; do
               echo "deb [arch=$ARCH] http://ports.ubuntu.com/ubuntu-ports $s main restricted universe multiverse" >> /etc/apt/sources.list
             done
             dpkg --add-architecture "$ARCH"
@@ -154,6 +169,11 @@ jobs:
           else
             suffixed=""
             for l in $libs; do suffixed="$suffixed $l:$ARCH"; done
+            # noble: libglib2.0-dev:armhf verlangt python3 oder qemu-user-static.
+            # Ohne qemu käme python3:armhf mit und ließe sich nicht einrichten.
+            if [ "$release" = noble ]; then
+              apt-get install -y --no-install-recommends qemu-user-static
+            fi
             # libc6 ist Multi-Arch: same – die Fremdarchitektur braucht genau
             # die Version des Runners. Sonst scheitert die Installation, wenn
             # ports.ubuntu.com schon eine neuere Sicherheitsversion hat als
@@ -189,12 +209,22 @@ jobs:
       - name: Pakete bauen (amd64, .deb und auf Anforderung .rpm für Fedora)
         if: matrix.arch == 'amd64'
         run: npm --prefix ui run tauri -- build --bundles "$BUNDLES"
+      - name: Bibliotheken für 64-Bit-Uhrzeiten anpassen
+        if: matrix.arch == 'armhf-trixie'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo fetch --locked --target "$TRIPLE"
+          sh tools/time64_crates.sh "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*
       - name: Paket quer bauen (ARM)
         if: matrix.arch != 'amd64'
         env:
           PKG_CONFIG_SYSROOT_DIR: /
           PKG_CONFIG_ALLOW_CROSS: "1"
         run: npm --prefix ui run tauri -- build --bundles deb --target "$TRIPLE"
+      - name: Abhängigkeiten für Trixie anpassen
+        if: matrix.arch == 'armhf-trixie'
+        run: sh tools/repack_t64.sh target/armv7-unknown-linux-gnueabihf/release/bundle/deb/*_armhf.deb
       - name: Lizenztexte in den Paketen?
         run: find target -path '*/bundle/*' \( -name '*.deb' -o -name '*.rpm' \) -exec sh tools/check_package.sh {} +
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -204,6 +234,32 @@ jobs:
             target/**/bundle/deb/*.deb
             target/**/bundle/rpm/*.rpm
           if-no-files-found: error
+
+  # Lassen sich die armhf-Pakete auf ihrem System installieren? apt löst die
+  # Abhängigkeiten nur auf (-s), dafür genügt ein amd64-Container ohne QEMU.
+  armhf-installable:
+    if: (github.event_name == 'workflow_dispatch' && inputs.armhf) || startsWith(github.ref, 'refs/tags/v')
+    needs: [linux-packages]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { artifact: linux-armhf, debian: bookworm }
+          - { artifact: linux-armhf-trixie, debian: trixie }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+      - name: Installation simulieren
+        env:
+          DEBIAN: ${{ matrix.debian }}
+        run: |
+          set -euo pipefail
+          find dist -name '*.deb' -exec cp {} hamterm.deb \;
+          docker run --rm -v "$PWD/hamterm.deb:/hamterm.deb:ro" "debian:$DEBIAN" sh -euc \
+            'dpkg --add-architecture armhf; apt-get update -q; apt-get install -s --no-install-recommends /hamterm.deb | grep "^Inst hamterm"'
 
   # i386 (32-bit-PC) bei Tags immer, beim Handlauf mit Häkchen „i386“: nativ in einem
   # i386-Debian-12-Container (glibc 2.36), siehe tools/build_i386.sh.
@@ -351,9 +407,10 @@ jobs:
     if: >-
       always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
       && needs.linux-packages.result == 'success'
+      && needs.armhf-installable.result == 'success'
       && contains(fromJSON('["success","skipped"]'), needs.release-windows.result)
       && contains(fromJSON('["success","skipped"]'), needs.linux-i386.result)
-    needs: [release-windows, linux-packages, linux-i386]
+    needs: [release-windows, linux-packages, armhf-installable, linux-i386]
     runs-on: ubuntu-latest
     permissions:
       contents: write

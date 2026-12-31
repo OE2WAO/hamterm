@@ -11,11 +11,12 @@ hamterm gibt es für Windows, Linux und Raspberry Pi. Du musst nichts weiter ins
 | Windows (64-Bit) | `_x64-setup.exe` |
 | Debian, Ubuntu, Linux Mint (64-Bit) | `_amd64.deb` |
 | Raspberry Pi OS 64-Bit | `_arm64.deb` |
-| Raspberry Pi OS 32-Bit, ab Pi 2 | `_armhf.deb` |
+| Raspberry Pi OS 32-Bit „Trixie“ (Debian 13), ab Pi 2 | `_armhf-trixie.deb` |
+| Raspberry Pi OS 32-Bit „Bookworm“ (Debian 12), ab Pi 2 | `_armhf.deb` |
 | 32-Bit-PC ab Debian 12 | `_i386.deb` |
 | Fedora | `.x86_64.rpm` |
 
-Die letzten drei gibt es nicht bei jedem Release.
+Die 32-Bit-Pakete und das für Fedora gibt es nicht bei jedem Release. Welche Ausgabe auf deinem Raspberry Pi läuft, zeigt `cat /etc/os-release` im Terminal.
 
 ## Windows
 

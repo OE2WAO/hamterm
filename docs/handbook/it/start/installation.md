@@ -11,11 +11,12 @@ Apri la [pagina dei download](https://github.com/OE2WAO/hamterm/releases) e sceg
 | Windows (64 bit) | `_x64-setup.exe` |
 | Debian, Ubuntu, Linux Mint (64 bit) | `_amd64.deb` |
 | Raspberry Pi OS a 64 bit | `_arm64.deb` |
-| Raspberry Pi OS a 32 bit, Pi 2 e successivi | `_armhf.deb` |
+| Raspberry Pi OS a 32 bit «Trixie» (Debian 13), Pi 2 e successivi | `_armhf-trixie.deb` |
+| Raspberry Pi OS a 32 bit «Bookworm» (Debian 12), Pi 2 e successivi | `_armhf.deb` |
 | PC a 32 bit con Debian 12 o successiva | `_i386.deb` |
 | Fedora | `.x86_64.rpm` |
 
-Gli ultimi tre non sono presenti in tutte le versioni.
+I pacchetti a 32 bit e quello per Fedora non ci sono in ogni versione. Quale edizione usa il tuo Raspberry Pi lo mostra `cat /etc/os-release` in un terminale.
 
 ## Windows
 
