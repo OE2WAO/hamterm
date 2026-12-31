@@ -2,7 +2,7 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
-## Noch nicht veröffentlicht
+## [0.10.4] – 2026-12-31
 
 ### Neu
 - **Höhe, Geschwindigkeit und Messwerte als Diagramm:** Wählst du auf der APRS-Karte einen Ballon, ein Fahrzeug oder eine andere bewegte Station, zeigt hamterm den Verlauf von Höhe, Geschwindigkeit und Steigrate der letzten 24 Stunden, dazu Temperatur, Luftdruck, Luftfeuchte, Spannung und Telemetriekanäle, wenn sie in der Bake stehen. Fährst du mit der Maus über ein Diagramm, markiert ein roter Punkt die Stelle auf der Karte.
