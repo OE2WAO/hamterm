@@ -132,6 +132,17 @@
     const endet = (z: Zeile | undefined) => z?.e.k === "out" && z.e.text.endsWith("\n");
     return n < g.length - 1 && endet(g[n]) && (n === 0 || endet(g[n - 1]));
   }
+  /** Zeilen eines Ausgabeblocks (`--z`): Höhe, solange die WebView ihn noch nicht berechnet hat. */
+  const zeilenZahl = new WeakMap<Entry, number>();
+  function zeilen(e: Entry): number {
+    if (e.k !== "out") return 0;
+    let n = zeilenZahl.get(e);
+    if (n === undefined) {
+      n = e.text.split("\n").length - (e.text.endsWith("\n") ? 1 : 0);
+      zeilenZahl.set(e, n);
+    }
+    return n;
+  }
   let scroller: HTMLDivElement | undefined = $state();
   let verbindet = $state(false);
   let getrennt = $derived(session.state === "Disconnected");
@@ -284,8 +295,14 @@
 
   // Nach unten scrollen, solange man nicht weit oben liest.
   let unten = true;
+  let obenVorher = 0;
   function gescrollt(): void {
-    if (scroller) unten = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+    if (!scroller) return;
+    const oben = scroller.scrollTop;
+    const amEnde = scroller.scrollHeight - oben - scroller.clientHeight < 80;
+    // Wächst nur der Inhalt (Block kommt in Sicht und wird höher als geschätzt), bleibt „unten“ gültig.
+    unten = amEnde || (unten && oben >= obenVorher);
+    obenVorher = oben;
   }
   /** Nach dem Absenden einer Zeile: wieder ganz nach unten (auch wenn man oben gelesen hat). */
   function nachUnten(): void {
@@ -344,12 +361,18 @@
   // die Ansicht unten, wenn sie vorher unten war; sonst verschwänden die letzten Zeilen.
   $effect(() => {
     const el = scroller;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
+    if (!el) return;
+    const untenHalten = () => {
       if (unten && !untrack(() => sucheOffen)) el.scrollTop = el.scrollHeight;
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
+    };
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(untenHalten);
+    ro?.observe(el);
+    // Kommen Blöcke in Sicht, gilt ihre echte statt der geschätzten Höhe: wieder ganz nach unten.
+    el.addEventListener("contentvisibilityautostatechange", untenHalten, true);
+    return () => {
+      ro?.disconnect();
+      el.removeEventListener("contentvisibilityautostatechange", untenHalten, true);
+    };
   });
 
   // Bild auf/ab blättert die Ausgabe um eine Seite (der Fokus bleibt in der Eingabe).
@@ -606,7 +629,7 @@
       {:else if e.k === "img"}
         <ImageCard uid={e.uid} info={e.info} />
       {:else if e.k === "out"}
-        <div class="e-out" data-i={i} class:unverified={e.unverified} class:enc={!!e.enc} class:unenc={e.unenc}>{#each g as z, zi (z.i)}{@const x = z.e}{@const xi = z.i}{#if x.k === "out"}{@const teile = markRows(x.text, markEmoji(x.text, linkify(x.text)), z.rows)}{@const offs = offsets(teile)}<span class:blk={ganzeZeilen(g, zi)}>{#each teile as p, j (j)}{#if p.kind === "url"}<span class="lnk" role="link" tabindex="0" title={p.value} onclick={() => linkOeffnen(p.value)} onkeydown={(ev) => beiTaste(ev, () => linkOeffnen(p.value))}>{@render mk(p.value, x, xi, offs[j])}</span>{:else if p.kind === "call"}<span class="cs" role="link" tabindex="0" onclick={(ev) => { ev.stopPropagation(); rufzeichen(p.value, ev); }} onkeydown={(ev) => beiTaste(ev, () => rufzeichen(p.value, ev))}>{@render mk(p.value, x, xi, offs[j])}</span>{:else if p.kind === "emoji"}<span class="emo" class:solo={p.allein}>{@render mk(p.value, x, xi, offs[j])}</span>{:else if p.kind === "msg"}<span class="msgno" class:sel={gewaehlt.has(p.row.cmd)} role="checkbox" aria-checked={gewaehlt.has(p.row.cmd)} tabindex="0" data-cmd={p.row.cmd} title={$t(p.row.binary ? "read_pick_bin" : "read_pick")} onclick={(ev) => { ev.stopPropagation(); toggleRead(session.id, p.row); }} onkeydown={(ev) => beiTaste(ev, () => toggleRead(session.id, p.row))}>{@render mk(p.value, x, xi, offs[j])}</span>{:else}{@render mk(p.value, x, xi, offs[j])}{/if}{/each}</span>{/if}{/each}{#if e.unverified}<span class="unv" data-testid="unverified-mark">{$t("term_unverified")}</span>{/if}{#if e.enc}<span class="encm" data-testid="enc-mark">{fill($t("enc_mark"), { key: encName($t, e.enc) })}</span>{/if}{#if e.unenc}<span class="unencm" data-testid="unenc-mark">{$t("enc_unencrypted")}</span>{/if}</div>
+        <div class="e-out" data-i={i} style:--z={g.reduce((n, z) => n + zeilen(z.e), 0)} class:unverified={e.unverified} class:enc={!!e.enc} class:unenc={e.unenc}>{#each g as z, zi (z.i)}{@const x = z.e}{@const xi = z.i}{#if x.k === "out"}{@const teile = markRows(x.text, markEmoji(x.text, linkify(x.text)), z.rows)}{@const offs = offsets(teile)}<span class:blk={ganzeZeilen(g, zi)} style:--z={zeilen(x)}>{#each teile as p, j (j)}{#if p.kind === "url"}<span class="lnk" role="link" tabindex="0" title={p.value} onclick={() => linkOeffnen(p.value)} onkeydown={(ev) => beiTaste(ev, () => linkOeffnen(p.value))}>{@render mk(p.value, x, xi, offs[j])}</span>{:else if p.kind === "call"}<span class="cs" role="link" tabindex="0" onclick={(ev) => { ev.stopPropagation(); rufzeichen(p.value, ev); }} onkeydown={(ev) => beiTaste(ev, () => rufzeichen(p.value, ev))}>{@render mk(p.value, x, xi, offs[j])}</span>{:else if p.kind === "emoji"}<span class="emo" class:solo={p.allein}>{@render mk(p.value, x, xi, offs[j])}</span>{:else if p.kind === "msg"}<span class="msgno" class:sel={gewaehlt.has(p.row.cmd)} role="checkbox" aria-checked={gewaehlt.has(p.row.cmd)} tabindex="0" data-cmd={p.row.cmd} title={$t(p.row.binary ? "read_pick_bin" : "read_pick")} onclick={(ev) => { ev.stopPropagation(); toggleRead(session.id, p.row); }} onkeydown={(ev) => beiTaste(ev, () => toggleRead(session.id, p.row))}>{@render mk(p.value, x, xi, offs[j])}</span>{:else}{@render mk(p.value, x, xi, offs[j])}{/if}{/each}</span>{/if}{/each}{#if e.unverified}<span class="unv" data-testid="unverified-mark">{$t("term_unverified")}</span>{/if}{#if e.enc}<span class="encm" data-testid="enc-mark">{fill($t("enc_mark"), { key: encName($t, e.enc) })}</span>{/if}{#if e.unenc}<span class="unencm" data-testid="unenc-mark">{$t("enc_unencrypted")}</span>{/if}</div>
       {:else}
         {@const ok = e.acked ?? (e.send !== null && $delivered[`${session.id}:${e.send}`] === true)}
         {@const offen = !ok && !e.failed && e.acked === undefined}

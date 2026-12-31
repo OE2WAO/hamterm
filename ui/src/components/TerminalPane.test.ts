@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, tick, unmount } from "svelte";
 import { get } from "svelte/store";
 
@@ -1021,5 +1021,54 @@ describe("TerminalPane: langer Verlauf", () => {
     expect(bloecke[1].classList.contains("blk")).toBe(false);
     expect(bloecke[2].classList.contains("blk")).toBe(true);
     unmount(app);
+  });
+});
+
+describe("Lange Verläufe: nur Sichtbares wird berechnet", () => {
+  let target: HTMLElement;
+  let app: ReturnType<typeof mount>;
+  beforeEach(() => {
+    resetTerminal();
+    einstellungen("simple");
+    target = document.createElement("div");
+    document.body.append(target);
+  });
+  afterEach(() => {
+    unmount(app);
+    target.remove();
+  });
+  const out = (text: string) => ({ k: "out" as const, text, time: 0 });
+
+  it("gibt Blöcken ihre Zeilenzahl als geschätzte Höhe mit", async () => {
+    const session = oeffne();
+    transcripts.set({ 1: [out("a\nb\nc\n"), out("d\ne")] });
+    app = mount(TerminalPane, { target, props: { session } });
+    await warten();
+    const e = target.querySelector<HTMLElement>(".e-out")!;
+    expect(e.style.getPropertyValue("--z")).toBe("5");
+    expect((e.firstElementChild as HTMLElement).style.getPropertyValue("--z")).toBe("3");
+  });
+
+  it("bleibt unten, wenn Blöcke höher sind als geschätzt, aber nicht nach dem Hochblättern", async () => {
+    const session = oeffne();
+    transcripts.set({ 1: [out("a\n")] });
+    app = mount(TerminalPane, { target, props: { session } });
+    await warten();
+    const el = target.querySelector<HTMLElement>(".term-scroll")!;
+    let hoehe = 1000;
+    Object.defineProperty(el, "scrollHeight", { get: () => hoehe });
+    Object.defineProperty(el, "clientHeight", { get: () => 200 });
+    const sichtbar = () => el.firstElementChild!.dispatchEvent(new Event("contentvisibilityautostatechange", { bubbles: true }));
+    el.scrollTop = 800;
+    el.dispatchEvent(new Event("scroll"));
+    hoehe = 1500;
+    el.dispatchEvent(new Event("scroll"));
+    sichtbar();
+    expect(el.scrollTop).toBe(1500);
+    el.scrollTop = 300;
+    el.dispatchEvent(new Event("scroll"));
+    hoehe = 1800;
+    sichtbar();
+    expect(el.scrollTop).toBe(300);
   });
 });

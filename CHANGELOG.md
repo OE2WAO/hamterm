@@ -9,6 +9,7 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Handbuch auf Italienisch:** Alle Seiten gibt es jetzt auch auf Italienisch, mit Bildern der italienischen Oberfläche. Der Hilfe-Knopf und „Handbuch“ in der Programm-Info öffnen es, wenn hamterm auf Italienisch eingestellt ist.
 
 ### Behoben
+- **TERMINAL wechselt schnell zu Tabs mit langem Verlauf:** Bei vielen tausend Zeilen dauerte es mehrere Sekunden, bis der Inhalt eines Tabs erschien. Jetzt berechnet hamterm nur noch den sichtbaren Teil; bei 13.500 Zeilen dauert der Wechsel unter Linux statt fast fünf Sekunden etwa eine.
 - **Zwei Ports auf derselben Frequenz stören sich nicht mehr:** Hörten zwei Ports dieselbe Frequenz, zum Beispiel Soundkarte und Handfunkgerät, antwortete beim Trennen auch der unbeteiligte Port. Beide sendeten gleichzeitig, und die Gegenstelle musste das Trennen wiederholen. Einen Anruf nahmen sogar beide an. Jetzt antwortet nur der Port, über den die Verbindung läuft, beim Anruf der erste. Ruft dieselbe Station über einen anderen Weg, etwa Funk statt HAMNET, wird sie weiterhin sofort angenommen. Hört der zuständige Port die Rufe nicht, übernimmt nach zwei überhörten Rufen der andere.
 - **Installation auf Raspberry Pi OS 32-Bit „Trixie“:** Das Paket ließ sich dort nicht installieren („libgtk-3-0 ist nicht installierbar“). Für diese Ausgabe (Debian 13) gibt es jetzt ein eigenes Paket mit der Endung `_armhf-trixie.deb`; für „Bookworm“ (Debian 12) bleibt `_armhf.deb`.
 
