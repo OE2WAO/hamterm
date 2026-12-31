@@ -12,7 +12,7 @@ Questa pagina si trova in **[[nav_settings]] › [[set_station]] › [[set_ports
 |---|---|---|
 | Accesso a HAMNET e una stazione remota con AXUDP | [[po_kind_axudp]] | [AXUDP](./axudp) |
 | Direwolf o un altro programma che offre KISS attraverso la rete | [[po_kind_kiss_tcp]] | [KISS su TCP](./kiss-tcp) |
-| Kenwood TH-D72, TM-D710, TH-D74 o TH-D75 | [[po_kind_kiss_serial]] | [Kenwood](./kenwood) |
+| Kenwood TH-D72, TM-D710, TH-D74, TH-D75 o TS-2000 | [[po_kind_kiss_serial]] | [Kenwood](./kenwood) |
 | Un altro TNC via USB o Bluetooth | [[po_kind_kiss_serial]] | [KISS seriale](./kiss-serial) |
 | Radio con audio USB o scheda audio USB, senza TNC | [[po_kind_soundcard]] | [Scheda audio](./soundcard) |
 | Una porta con scheda audio già funzionante che deve gestire un secondo modo | [[po_kind_soundcard_modem]] | [Modi e modem aggiuntivi](./modems) |

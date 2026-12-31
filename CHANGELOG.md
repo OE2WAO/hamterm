@@ -2,6 +2,11 @@
 
 Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der Abschnitt der Version auch als Text auf der GitHub-Release-Seite. Bekannte Einschränkungen: [docs/bekannte-einschraenkungen.md](docs/bekannte-einschraenkungen.md).
 
+## Noch nicht veröffentlicht
+
+### Neu
+- **Kenwood TS-2000:** Das Handbuch beschreibt jetzt, wie du den eingebauten TNC des TS-2000 als Port verwendest, mit 1200 und 9600 Baud.
+
 ## [0.10.4] – 2026-12-31
 
 ### Neu

@@ -1,6 +1,6 @@
-# Kenwood TH-D74/D75 e TH-D72/TM-D710
+# Kenwood TH-D74/D75, TH-D72/TM-D710 e TS-2000
 
-Queste radio hanno un TNC integrato. hamterm lo accende quando si apre la porta e lo spegne quando si chiude. **Non devi attivare KISS o PACKET sulla radio.**
+Queste radio hanno un TNC integrato. hamterm lo accende quando si apre la porta e lo spegne quando si chiude. **Non devi attivare KISS o PACKET sulla radio.** Fa eccezione il [TS-2000](#ts2000), che richiede prima alcune impostazioni nel menu.
 
 ## Collegare la radio
 
@@ -36,6 +36,38 @@ La porta è pronta dopo poco più di 2 secondi. Un clic sulla porta nella barra 
 
 Qui l'avvio richiede poco più di 5 secondi, perché nel frattempo il TNC si riavvia.
 
+## TS-2000 {#ts2000}
+
+Il TNC integrato lavora a 1200 e 9600 baud. Collega la presa **COM** della radio al computer con un cavo seriale diritto (non null modem), se serve con un adattatore USB-seriale.
+
+**Sulla radio**
+
+| Menu | Impostazione |
+|---|---|
+| 46 | Banda dati: MAIN o SUB |
+| 47 | Velocità via radio: 1200 o 9600 |
+| 55 | ON, sul display compare «PKT» |
+| 56 | Velocità della presa COM: 9600 |
+
+**In hamterm**
+
+1. Crea una porta con **[[po_kind]]** **[[po_kind_kiss_serial]]**.
+2. Scegli la porta seriale e lascia **[[po_baud]]** su 9600.
+3. Scegli **[[po_init_custom]]** come **[[po_init]]** e inserisci queste righe. Per 9600 baud via radio scrivi `HB 9600`:
+
+   ```text
+   XFLOW OFF
+   HB 1200
+   KISS ON
+   RESTART
+   ```
+
+4. Attiva **[[po_exit_kiss]]**.
+5. Imposta **[[po_radio_baud]]** sullo stesso valore della riga `HB`.
+6. Fai clic su **[[po_add]]**.
+
+Finché il menu 55 è su ON, nessun altro programma può comandare la radio dalla presa COM. Dopo l'uso riportalo su OFF. Il TNC non è adatto al Packet Radio a 300 baud in onde corte: per quello c'è la [scheda audio](./soundcard).
+
 ## I campi
 
 | Campo | Significato | Predefinito | Ammesso |
@@ -51,10 +83,11 @@ Gli altri campi sono descritti in [KISS seriale](./kiss-serial#fields).
 - **«[[port_dev_tnc_refused]]» nel menu della porta** (TH-D74/D75): il TNC della radio si è bloccato. Spegni e riaccendi la radio.
 - **Il TH-D75 non reagisce più e il display mostra «STA»:** è stato osservato durante trasferimenti lunghi a 9600 baud. Aiuta solo riavviare la radio. Per i file lunghi usa 1200 baud.
 - **Dopo un arresto anomalo il TH-D72 non si comporta più come al solito:** è ancora in modo KISS. Spegnilo e riaccendilo.
+- **TS-2000: la porta è verde ma non arriva nulla:** sul display compare «PKT» e il menu 56 corrisponde a **[[po_baud]]**? Se sì, spegni e riaccendi la radio e poi fai lo stesso con la porta in hamterm.
 - **Non trasmette nulla:** è selezionata la banda dati giusta? Il canale è libero e lo squelch chiuso?
 
 Altre cause nella [ricerca guasti](./troubleshooting).
 
 ::: info Stato delle prove
-Le sequenze di avvio sono state provate su un TH-D72 e un TH-D75. Con TH-D74, TM-D710 e Bluetooth non c'è ancora esperienza. I resoconti sono benvenuti, preferibilmente come [segnalazione su GitHub](https://github.com/OE2WAO/hamterm/issues).
+Le sequenze di avvio sono state provate su un TH-D72 e un TH-D75, e anche il TS-2000 funziona. Con TH-D74, TM-D710 e Bluetooth non c'è ancora esperienza. I resoconti sono benvenuti, preferibilmente come [segnalazione su GitHub](https://github.com/OE2WAO/hamterm/issues).
 :::

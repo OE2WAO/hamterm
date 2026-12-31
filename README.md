@@ -8,7 +8,7 @@ hamterm is a platform for reliable digital communication in amateur radio: messa
 
 **hamterm is also specifically designed for emergency communication: it is meant to carry information reliably when other means fail, and to be so familiar from everyday use that every step comes naturally in an emergency.**
 
-**Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed); in addition, connections over an external ARDOP or VARA modem (ardopcf, VARA HF/FM). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
+**Transports today:** Packet Radio (AX.25) over HAMNET (AXUDP), KISS (TCP and serial: Direwolf, Kenwood TH-D72/D74/D75, TS-2000) and directly over a sound card (AFSK and FSK/G3RUH, 300 to 9600 Bd, no TNC needed); in addition, connections over an external ARDOP or VARA modem (ardopcf, VARA HF/FM). On top: terminal with tabs, monitor, mail with the mailbox (HAMNET or radio), APRS with map, contacts, logbook, file transfer and hamterm extensions between hamterm stations.
 
 > **Status:** under development, but usable. Current release: **0.10.4**. The user interface is available in English, German, Italian, Spanish and French.
 
@@ -48,7 +48,7 @@ hamterm is no substitute for emergency calls or official alerting. How to prepar
 - Own AX.25 protocol core (connected mode) written in Rust
 - **AXUDP** (HAMNET) without a node program in between
 - **Sound card** without TNC: AFSK and FSK with G3RUH, 300 to 9600 Bd, several modems on one sound card at the same time, forward error correction FX.25; PTT via RTS, DTR, CI-V for ICOM radios or the GPIO pin of CM108-compatible USB sound cards
-- **KISS over TCP** (Direwolf, local or remote) and **KISS serial** (USB/Bluetooth: Kenwood TH-D74/TH-D75, TH-D72/TM-D710, other TNCs); several ports at the same time
+- **KISS over TCP** (Direwolf, local or remote) and **KISS serial** (USB/Bluetooth: Kenwood TH-D74/TH-D75, TH-D72/TM-D710, TS-2000, other TNCs); several ports at the same time
 - **External ARDOP or VARA modem** (ardopcf; VARA HF/FM by EA5HVK, licence needed for full speed), controlled over the network and started by hamterm if wanted; PTT by the modem or by hamterm; neither yet tried with a real modem or radio
 - Several connections as tabs; several own callsigns with their own SSIDs and ports
 - Incoming connects with greeting text (CTEXT) and placeholders, remote commands (`//`)
@@ -116,7 +116,7 @@ hamterm ist eine Plattform für verlässliche digitale Kommunikation im Amateurf
 
 **hamterm ist speziell auch für die Notfallkommunikation entwickelt: Es soll Informationen dann verlässlich übertragen, wenn andere Wege ausfallen, und sich im Alltag so bedienen lassen, dass im Ernstfall jeder Handgriff sitzt.**
 
-**Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC); außerdem Verbindungen über ein externes ARDOP- oder VARA-Modem (ardopcf, VARA HF/FM). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
+**Transportwege heute:** Packet Radio (AX.25) über HAMNET (AXUDP), KISS (TCP und seriell: Direwolf, Kenwood TH-D72/D74/D75, TS-2000) und direkt über eine Soundkarte (AFSK und FSK/G3RUH, 300 bis 9600 Bd, ohne TNC); außerdem Verbindungen über ein externes ARDOP- oder VARA-Modem (ardopcf, VARA HF/FM). Dazu Terminal mit Tabs, Monitor, Mail über die Mailbox (HAMNET oder Funk), APRS mit Karte, Kontakte, Logbuch, Dateiübertragung und hamterm-Erweiterungen zwischen hamterm-Stationen.
 
 > **Status:** In Entwicklung, aber benutzbar. Aktuelles Release: **0.10.4**. Die Oberfläche gibt es auf Deutsch, Englisch, Italienisch, Spanisch und Französisch.
 
@@ -156,7 +156,7 @@ hamterm ist kein Ersatz für Notruf oder behördliche Alarmierung. Wie du dich v
 - Eigener AX.25-Protokollkern (Connected Mode) in Rust
 - **AXUDP** (HAMNET) ohne Vermittlungsprogramm
 - **Soundkarte** ohne TNC: AFSK und FSK mit G3RUH, 300 bis 9600 Bd, mehrere Modems gleichzeitig auf einer Soundkarte, Fehlerkorrektur FX.25; PTT über RTS, DTR, CI-V für ICOM-Geräte oder den GPIO-Pin CM108-kompatibler USB-Soundkarten
-- **KISS über TCP** (Direwolf, lokal oder entfernt) und **KISS seriell** (USB/Bluetooth: Kenwood TH-D74/TH-D75, TH-D72/TM-D710, weitere TNCs); mehrere Ports gleichzeitig
+- **KISS über TCP** (Direwolf, lokal oder entfernt) und **KISS seriell** (USB/Bluetooth: Kenwood TH-D74/TH-D75, TH-D72/TM-D710, TS-2000, weitere TNCs); mehrere Ports gleichzeitig
 - **Externes ARDOP- oder VARA-Modem** (ardopcf; VARA HF/FM von EA5HVK, für volle Geschwindigkeit mit Lizenz), über das Netzwerk gesteuert und auf Wunsch von hamterm gestartet; PTT durch das Modem oder durch hamterm; beide noch nicht mit echtem Modem und Funkgerät erprobt
 - Mehrere Verbindungen als Tabs; mehrere eigene Rufzeichen mit eigenen SSIDs und Ports
 - Eingehende Connects mit Begrüßungstext (CTEXT) und Platzhaltern, Fernsteuerbefehle (`//`)
