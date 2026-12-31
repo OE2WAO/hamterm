@@ -209,15 +209,13 @@ jobs:
       - name: Pakete bauen (amd64, .deb und auf Anforderung .rpm für Fedora)
         if: matrix.arch == 'amd64'
         run: npm --prefix ui run tauri -- build --bundles "$BUNDLES"
-      - name: libc für 64-Bit-Uhrzeiten anpassen
+      - name: Bibliotheken für 64-Bit-Uhrzeiten anpassen
         if: matrix.arch == 'armhf-trixie'
         shell: bash
         run: |
           set -euo pipefail
           cargo fetch --locked --target "$TRIPLE"
-          for d in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/libc-0.2.*; do
-            sh tools/libc_time64.sh "$d"
-          done
+          sh tools/time64_crates.sh "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*
       - name: Paket quer bauen (ARM)
         if: matrix.arch != 'amd64'
         env:
