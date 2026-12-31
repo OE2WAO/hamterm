@@ -92,16 +92,16 @@ describe("Bake in MONITOR", () => {
     settings.update((s) => ({ ...s!, beacon: { open: true, port: 2, profile: 1, ssid: 0, dest: "BEACON", via: "", text: "x", interval_min: 30 } }));
     vi.mocked(renderTextPreview).mockResolvedValue({ text: "x".repeat(257), unknown: [] });
     const app = mount(Monitor, { target: ziel, props: { mode: "full" } });
-    await warten(200);
-    expect(ziel.textContent).toContain("257/256");
+    // Auf den Zustand warten, nicht auf die Uhr: unter Last dauert die Vorschau länger.
+    const bald = (f: () => void) => vi.waitFor(f, { timeout: 4000 });
+    await bald(() => expect(ziel.textContent).toContain("257/256"));
     expect(q<HTMLButtonElement>("[data-action='beacon-once']")!.disabled).toBe(true);
     vi.mocked(renderTextPreview).mockResolvedValue({ text: "x", unknown: [] });
     eingabe("#bc-text", "kurz");
-    await warten(200);
+    await bald(() => expect(q<HTMLButtonElement>("[data-action='beacon-once']")!.disabled).toBe(false));
     vi.mocked(beaconSend).mockRejectedValueOnce("Port Funk nicht bereit: Port ausgefallen");
     q("[data-action='beacon-once']")!.click();
-    await warten();
-    expect(q("[role='alert']")!.textContent).toContain("Port Funk nicht bereit");
+    await bald(() => expect(q("[role='alert']")?.textContent).toContain("Port Funk nicht bereit"));
     unmount(app);
   });
 

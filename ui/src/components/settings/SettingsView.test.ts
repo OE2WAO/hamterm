@@ -62,7 +62,7 @@ describe("SettingsView", () => {
       "Monitor",
       "# Mail", "Mailboxen", "Winlink",
       "# APRS", "Allgemein", "Karte",
-      "# Programm", "Darstellung", "Sprache", "Hinweise", "Erweiterte Funktionen", "Backup", "Diagnose",
+      "# Programm", "Darstellung", "Sprache", "Hinweise", "Erweiterte Funktionen", "Backup & Restore", "Diagnose",
       "Über hamterm",
     ]);
     // Hauptmenüs ohne Untermenü sind selbst anklickbar

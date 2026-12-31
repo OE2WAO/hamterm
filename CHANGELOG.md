@@ -8,6 +8,9 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 - **Höhe, Geschwindigkeit und Messwerte als Diagramm:** Wählst du auf der APRS-Karte einen Ballon, ein Fahrzeug oder eine andere bewegte Station, zeigt hamterm den Verlauf von Höhe, Geschwindigkeit und Steigrate der letzten 24 Stunden, dazu Temperatur, Luftdruck, Luftfeuchte, Spannung und Telemetriekanäle, wenn sie in der Bake stehen. Fährst du mit der Maus über ein Diagramm, markiert ein roter Punkt die Stelle auf der Karte.
 - **Handbuch auf Italienisch:** Alle Seiten gibt es jetzt auch auf Italienisch, mit Bildern der italienischen Oberfläche. Der Hilfe-Knopf und „Handbuch“ in der Programm-Info öffnen es, wenn hamterm auf Italienisch eingestellt ist.
 
+### Geändert
+- **„Backup & Restore“ in den OPTIONEN:** Der Punkt „Backup“ unter „Programm“ heißt jetzt so, weil du dort auch eine Sicherung wieder einspielst.
+
 ### Behoben
 - **TERMINAL wechselt schnell zu Tabs mit langem Verlauf:** Bei vielen tausend Zeilen dauerte es mehrere Sekunden, bis der Inhalt eines Tabs erschien. Jetzt berechnet hamterm nur noch den sichtbaren Teil; bei 13.500 Zeilen dauert der Wechsel unter Linux statt fast fünf Sekunden etwa eine.
 - **Zwei Ports auf derselben Frequenz stören sich nicht mehr:** Hörten zwei Ports dieselbe Frequenz, zum Beispiel Soundkarte und Handfunkgerät, antwortete beim Trennen auch der unbeteiligte Port. Beide sendeten gleichzeitig, und die Gegenstelle musste das Trennen wiederholen. Einen Anruf nahmen sogar beide an. Jetzt antwortet nur der Port, über den die Verbindung läuft, beim Anruf der erste. Ruft dieselbe Station über einen anderen Weg, etwa Funk statt HAMNET, wird sie weiterhin sofort angenommen. Hört der zuständige Port die Rufe nicht, übernimmt nach zwei überhörten Rufen der andere.
