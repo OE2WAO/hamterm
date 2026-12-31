@@ -242,6 +242,8 @@ pub(super) struct Engine {
     pub next_alias: u64,
     /// Laufzeitzustand der Ports mit externem Modem.
     pub(super) ext: HashMap<PortId, super::extmodem::ExtPort>,
+    /// Ports, die dieselbe Frequenz hören.
+    pub(super) same_channel: super::same_channel::SameChannel,
 }
 
 /// `[Port N] ` vor Protokollzeilen eines Ports (leer ohne Port).
@@ -306,6 +308,7 @@ impl Engine {
             beacon: None,
             aprs: Default::default(),
             ext: HashMap::new(),
+            same_channel: Default::default(),
         }
     }
 

@@ -79,6 +79,8 @@ With several connections it says "[[po_warn_many]]", with the number in place of
 
 You can, for example, run HAMNET, a TNC and a sound card side by side. Two active ports must not share anything, though: not the same local UDP port, serial port, audio device or PTT. If you need two setups for the same device, create two ports and only switch on one at a time.
 
+If two ports hear the same frequency, only one of them answers: the port that carries the connection, or for an incoming call the first one. MONITOR still shows every frame on both ports.
+
 ## Next
 
 - [Parameters](./parameters): TX delay, packet length and character set

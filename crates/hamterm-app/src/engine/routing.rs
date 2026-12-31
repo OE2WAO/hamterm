@@ -18,7 +18,8 @@
 //! Rufzeichenprüfung gesucht (ein SABM darauf fragt also nicht erneut).
 //! DISC und SABME ohne Link werden mit DM beantwortet, alles andere ohne
 //! Link ignoriert. Während ein Backup eingespielt wird (`SetRestoring`),
-//! bekommt jeder neue SABM ein DM.
+//! bekommt jeder neue SABM ein DM. Hören mehrere Ports dieselbe Frequenz,
+//! antwortet nur einer (`same_channel`).
 
 use hamterm_ax25::{Callsign, Control, Frame, Link, LinkOutput};
 use hamterm_transport::PortId;
@@ -94,9 +95,11 @@ impl Engine {
         let local = frame.addr.dest.clone();
         let remote = frame.addr.src.clone();
         let now = self.now_ms();
+        self.same_channel.heard(port, &raw, now);
         // Laufende Sitzungen zuerst: auch nach einer Änderung des eigenen
         // Rufzeichens muss das UA auf unser DISC noch ankommen.
         if let Some(id) = self.live_session(&local, &remote, port) {
+            self.same_channel.linked(&local, &remote, port, now);
             if let Some(s) = self.sessions.get_mut(&id) {
                 let out = s.link.receive(&frame, now);
                 self.handle_outputs(id, out);
@@ -129,6 +132,19 @@ impl Engine {
                         ),
                     );
                 }
+                return;
+            }
+        }
+        // Nur ein Port antwortet, wenn mehrere dieselbe Frequenz hören.
+        if matches!(
+            frame.control,
+            Control::SABM { .. } | Control::SABME { .. } | Control::DISC { .. }
+        ) {
+            if let Some(other) = self.other_port_answers(port, &frame, &raw, now) {
+                let name = self.ports.get(&other).map_or("", |p| p.cfg.name.as_str());
+                let text =
+                    format!("Frame von {remote} nicht beantwortet: Port „{name}“ ist zuständig");
+                self.debug(port, text);
                 return;
             }
         }
@@ -951,5 +967,151 @@ mod tests {
                 .any(|f| matches!(f.control, Control::RR { .. } | Control::I { .. })),
             "{sent:?}"
         );
+    }
+
+    /// Zweiter Port am selben Kanal, beide mit OE2WAO.
+    const P2: PortId = PortId(2);
+
+    fn two_ports() -> (T, mpsc::Receiver<Vec<u8>>) {
+        let mut t = T::new(AcceptMode::All, false);
+        t.e.settings.calls[0].profiles[0].ports = vec![1, 2];
+        let (tx, wire2) = mpsc::channel(1024);
+        let p1 = &t.e.ports[&P1];
+        let mut cfg = p1.cfg.clone();
+        cfg.id = P2;
+        cfg.name = "D75".into();
+        let p2 = Port {
+            cfg,
+            tx: crate::engine::state::PortTx::Frames(tx),
+            live: None,
+            generation: 1,
+            forwarder: tokio::spawn(async {}),
+            up: true,
+            failed: false,
+            last_error: None,
+            reconnecting: None,
+        };
+        t.e.ports.insert(P2, p2);
+        (t, wire2)
+    }
+
+    fn from_peer(control: Control) -> Vec<u8> {
+        let command = !matches!(control, Control::UA { .. } | Control::DM { .. });
+        Frame {
+            addr: Address {
+                dest: Callsign::parse("OE2WAO").unwrap(),
+                src: Callsign::parse("OE0XBB-8").unwrap(),
+                digis: vec![],
+                command,
+            },
+            control,
+            pid: None,
+            info: vec![],
+        }
+        .encode()
+    }
+
+    fn controls(wire: &mut mpsc::Receiver<Vec<u8>>) -> Vec<Control> {
+        let mut v = Vec::new();
+        while let Ok(raw) = wire.try_recv() {
+            v.push(Frame::decode(&raw).unwrap().control);
+        }
+        v
+    }
+
+    const SABM: Control = Control::SABM { p: true };
+    const DISC: Control = Control::DISC { p: true };
+
+    /// Mitschnitt 30.12.2026: Mail über Port 1, Port 2 hört dieselbe Frequenz.
+    /// Sein DM traf auf das UA von Port 1, die Box musste das DISC wiederholen.
+    #[tokio::test(start_paused = true)]
+    async fn disc_is_answered_only_by_port_of_the_link() {
+        let (mut t, mut w2) = two_ports();
+        t.e.on_frame(P1, from_peer(SABM));
+        t.e.on_frame(P2, from_peer(SABM));
+        controls(&mut t.wire);
+        // Lange Verbindung: Die Kopie des SABM ist längst vergessen.
+        tokio::time::advance(Duration::from_secs(60)).await;
+        // Die Kopie an Port 2 kommt zuerst an.
+        t.e.on_frame(P2, from_peer(DISC));
+        t.e.on_frame(P1, from_peer(DISC));
+        assert!(controls(&mut w2).is_empty());
+        assert_eq!(controls(&mut t.wire).last(), Some(&Control::UA { f: true }));
+        // Tab geschlossen wie nach dem Mailabruf; die Box wiederholt ihr DISC.
+        t.e.sessions.clear();
+        for _ in 0..2 {
+            tokio::time::advance(Duration::from_secs(30)).await;
+            t.e.on_frame(P2, from_peer(DISC));
+            t.e.on_frame(P1, from_peer(DISC));
+            assert!(controls(&mut w2).is_empty());
+            assert_eq!(controls(&mut t.wire), vec![Control::DM { f: true }]);
+        }
+        assert!(debug_has(&t.events(), "Port „HAMNET“ ist zuständig"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn call_heard_on_two_ports_opens_one_session() {
+        let (mut t, mut w2) = two_ports();
+        t.e.on_frame(P1, from_peer(SABM));
+        t.e.on_frame(P2, from_peer(SABM));
+        assert_eq!(t.e.sessions.len(), 1);
+        assert!(controls(&mut w2).is_empty());
+        // Unser UA ging verloren, der Anruf kommt noch einmal; Port 2 hört ihn zuerst.
+        controls(&mut t.wire);
+        tokio::time::advance(Duration::from_secs(5)).await;
+        t.e.on_frame(P2, from_peer(SABM));
+        t.e.on_frame(P1, from_peer(SABM));
+        assert_eq!(t.e.sessions.len(), 1);
+        assert!(controls(&mut w2).is_empty());
+        assert!(controls(&mut t.wire).contains(&Control::UA { f: true }));
+    }
+
+    /// Wiederholt die Gegenstelle schnell, antwortet trotzdem immer genau ein Port.
+    #[tokio::test(start_paused = true)]
+    async fn rejected_call_on_two_ports_gets_one_dm_each_time() {
+        let (mut t, mut w2) = two_ports();
+        t.e.restoring = true;
+        for _ in 0..3 {
+            t.e.on_frame(P1, from_peer(SABM));
+            t.e.on_frame(P2, from_peer(SABM));
+            assert_eq!(controls(&mut t.wire).len(), 1);
+            assert!(controls(&mut w2).is_empty());
+            tokio::time::advance(Duration::from_secs(1)).await;
+        }
+    }
+
+    /// Zwei Wege, die nicht dasselbe hören (HAMNET und Funk): Fällt der eine
+    /// aus, muss der Anruf auf dem anderen sofort angenommen werden.
+    #[tokio::test(start_paused = true)]
+    async fn call_on_separate_path_is_accepted_while_old_link_hangs() {
+        let (mut t, mut w2) = two_ports();
+        t.e.on_frame(P1, from_peer(SABM));
+        tokio::time::advance(Duration::from_secs(60)).await;
+        t.e.on_frame(P2, from_peer(SABM));
+        assert_eq!(t.e.sessions.len(), 2);
+        assert_eq!(controls(&mut w2).first(), Some(&Control::UA { f: true }));
+        // Das Ende dort beantwortet Port 2 selbst, auch die Wiederholung.
+        t.e.on_frame(P2, from_peer(DISC));
+        assert_eq!(controls(&mut w2).last(), Some(&Control::UA { f: true }));
+    }
+
+    /// Getrennte Wege: Ein DISC ohne Verbindung an diesem Port bekommt sein DM.
+    #[tokio::test(start_paused = true)]
+    async fn disc_on_separate_path_gets_dm() {
+        let (mut t, mut w2) = two_ports();
+        t.e.on_frame(P1, from_peer(SABM));
+        tokio::time::advance(Duration::from_secs(60)).await;
+        t.e.on_frame(P2, from_peer(DISC));
+        assert_eq!(controls(&mut w2), vec![Control::DM { f: true }]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn port_that_is_down_does_not_silence_the_other() {
+        let (mut t, mut w2) = two_ports();
+        t.e.on_frame(P1, from_peer(SABM));
+        t.e.on_frame(P2, from_peer(SABM));
+        t.e.ports.get_mut(&P1).unwrap().up = false;
+        t.e.on_frame(P2, from_peer(DISC));
+        assert_eq!(controls(&mut w2), vec![Control::DM { f: true }]);
     }
 }

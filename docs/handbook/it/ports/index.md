@@ -78,6 +78,8 @@ Con più connessioni il testo è «[[po_warn_many]]», con il numero al posto di
 
 Puoi usare insieme, per esempio, HAMNET, un TNC e una scheda audio. Due porte attive non devono però avere nulla in comune: né la porta UDP locale, né la porta seriale, il dispositivo audio o il PTT. Se per lo stesso apparecchio ti servono due configurazioni, crea due porte e accendine sempre una sola.
 
+Se due porte ascoltano la stessa frequenza, risponde solo una: quella su cui passa la connessione, oppure la prima in caso di chiamata in arrivo. In MONITOR ogni frame compare comunque su entrambe le porte.
+
 ## Per proseguire
 
 - [Parametri](./parameters): TX delay, lunghezza dei pacchetti e set di caratteri

@@ -79,6 +79,8 @@ Bei mehreren Verbindungen heißt es „[[po_warn_many]]“, mit der Anzahl anste
 
 Du kannst zum Beispiel HAMNET, einen TNC und eine Soundkarte nebeneinander betreiben. Zwei eingeschaltete Ports dürfen sich aber nichts teilen: nicht denselben lokalen UDP-Port, dieselbe serielle Schnittstelle, dasselbe Tongerät oder dieselbe PTT. Brauchst du zwei Einstellungen für dasselbe Gerät, lege zwei Ports an und schalte immer nur einen ein.
 
+Hören zwei Ports dieselbe Frequenz, antwortet nur einer: der Port, über den die Verbindung läuft, bei einem Anruf der erste. Im MONITOR erscheint trotzdem jeder Frame an beiden Ports.
+
 ## Weiter
 
 - [Parameter](./parameters): TX-Delay, Paketlänge und Zeichensatz

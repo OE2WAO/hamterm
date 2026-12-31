@@ -45,6 +45,7 @@ mod peer;
 mod remote;
 mod routing;
 mod run;
+mod same_channel;
 mod session_link;
 mod state;
 mod xfer;
