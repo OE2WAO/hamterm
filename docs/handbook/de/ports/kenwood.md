@@ -1,6 +1,6 @@
-# Kenwood TH-D74/D75 und TH-D72/TM-D710
+# Kenwood TH-D74/D75, TH-D72/TM-D710 und TS-2000
 
-Diese Funkgeräte haben einen eingebauten TNC. hamterm schaltet ihn beim Öffnen des Ports selbst ein und beim Schließen wieder aus. **Am Gerät brauchst du KISS oder PACKET nicht einzuschalten.**
+Diese Funkgeräte haben einen eingebauten TNC. hamterm schaltet ihn beim Öffnen des Ports selbst ein und beim Schließen wieder aus. **Am Gerät brauchst du KISS oder PACKET nicht einzuschalten.** Eine Ausnahme ist der [TS-2000](#ts2000), dort sind vorher einige Menüpunkte nötig.
 
 ## Anschließen
 
@@ -36,6 +36,38 @@ Nach gut 2 Sekunden ist der Port bereit. Ein Klick auf den Port in der Titelleis
 
 Das Einschalten dauert hier gut 5 Sekunden, weil der TNC dabei neu startet.
 
+## TS-2000 {#ts2000}
+
+Der eingebaute TNC arbeitet mit 1200 und 9600 Baud. Verbinde die Buchse **COM** des Funkgeräts über ein gerades serielles Kabel (kein Nullmodem) mit dem Rechner, bei Bedarf über einen USB-Seriell-Adapter.
+
+**Am Funkgerät**
+
+| Menü | Einstellung |
+|---|---|
+| 46 | Datenband: MAIN oder SUB |
+| 47 | Geschwindigkeit auf dem Funkweg: 1200 oder 9600 |
+| 55 | ON, im Display erscheint „PKT“ |
+| 56 | Geschwindigkeit der COM-Buchse: 9600 |
+
+**In hamterm**
+
+1. Lege einen Port mit **[[po_kind]]** **[[po_kind_kiss_serial]]** an.
+2. Wähle die Schnittstelle und lass **[[po_baud]]** auf 9600.
+3. Wähle als **[[po_init]]** **[[po_init_custom]]** und trage diese Zeilen ein. Für 9600 Baud auf dem Funkweg schreibe `HB 9600`:
+
+   ```text
+   XFLOW OFF
+   HB 1200
+   KISS ON
+   RESTART
+   ```
+
+4. Schalte **[[po_exit_kiss]]** ein.
+5. Stelle **[[po_radio_baud]]** auf denselben Wert wie in der Zeile `HB`.
+6. Klicke auf **[[po_add]]**.
+
+Solange Menü 55 auf ON steht, kann kein anderes Programm das Funkgerät über die COM-Buchse steuern. Schalte es danach wieder auf OFF. Für Packet Radio mit 300 Baud auf Kurzwelle ist der TNC nicht geeignet, dafür gibt es die [Soundkarte](./soundcard).
+
 ## Die Felder
 
 | Feld | Bedeutung | Vorgabe | Erlaubt |
@@ -51,10 +83,11 @@ Die übrigen Felder sind bei [KISS seriell](./kiss-serial#fields) beschrieben.
 - **„[[port_dev_tnc_refused]]“ im Port-Menü** (TH-D74/D75): Der TNC im Gerät hat sich aufgehängt. Schalte das Funkgerät aus und wieder ein.
 - **TH-D75 reagiert nicht mehr, im Display steht „STA“:** Das ist bei langen Übertragungen mit 9600 Baud beobachtet worden. Hier hilft nur ein Neustart des Geräts. Verwende für lange Dateien 1200 Baud.
 - **TH-D72 lässt sich nach einem Absturz nicht mehr bedienen wie gewohnt:** Es ist noch im KISS-Modus. Schalte es aus und wieder ein.
+- **TS-2000: Der Port ist grün, aber es kommt nichts an:** Steht „PKT“ im Display und stimmt Menü 56 mit **[[po_baud]]** überein? Wenn ja, schalte das Funkgerät aus und wieder ein und danach den Port in hamterm ebenso.
 - **Es wird nichts gesendet:** Ist das richtige Datenband gewählt? Ist der Kanal frei und die Rauschsperre geschlossen?
 
 Weitere Ursachen stehen in der [Fehlersuche](./troubleshooting).
 
 ::: info Stand der Erprobung
-Die Einschaltfolgen wurden an einem TH-D72 und einem TH-D75 erprobt. Für TH-D74, TM-D710 und Bluetooth fehlen noch Erfahrungen. Rückmeldungen sind willkommen, am besten als [Issue auf GitHub](https://github.com/OE2WAO/hamterm/issues).
+Die Einschaltfolgen wurden an einem TH-D72 und einem TH-D75 erprobt, auch der TS-2000 funktioniert. Für TH-D74, TM-D710 und Bluetooth fehlen noch Erfahrungen. Rückmeldungen sind willkommen, am besten als [Issue auf GitHub](https://github.com/OE2WAO/hamterm/issues).
 :::
