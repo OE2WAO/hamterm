@@ -81,9 +81,38 @@ export function netStatusText(s: AprsNetStatus, tr: (key: string) => string, fmt
   }
 }
 
+/** Steht der Absender auf der Ignorierliste? Ohne SSID gilt ein Eintrag für alle SSIDs, `-0` heißt
+ *  ohne SSID. Dieselbe Regel wie `AprsSettings::ignores` im Backend. */
+export function isIgnored(ignored: readonly string[], call: string): boolean {
+  const c = call.toUpperCase();
+  const [base, ssid = "0"] = c.split("-", 2);
+  return ignored.some((e) => {
+    const u = e.toUpperCase();
+    return u.includes("-") ? u === `${base}-${ssid}` : u === base;
+  });
+}
+
+/** Eingabe für die Ignorierliste (mehrere durch Komma oder Leerzeichen); `bad` = erster ungültiger Eintrag. */
+export function parseIgnored(text: string): { calls: string[]; bad: string } {
+  const calls = text.toUpperCase().split(/[\s,;]+/).filter(Boolean);
+  return { calls, bad: calls.find((c) => c.length > 9 || !/^[A-Z0-9]+(-[A-Z0-9]+)?$/.test(c)) ?? "" };
+}
+
+/** Absender bzw. Gegenstelle einer Zeile; Bulletins stehen unter `BLN1/ABSENDER`. */
+const senderOf = (m: AprsMsgRow): string => (m.bulletin ? m.peer.slice(m.peer.lastIndexOf("/") + 1) : m.peer);
+
+/** Ignorierliste aus den Einstellungen (`stores.ts` führt sie nach). */
+export const aprsIgnored = writable<readonly string[]>([]);
+
+/** Nachrichten und Bulletins ohne die ignorierter Absender: das, was angezeigt wird. Gelöscht wird
+ *  nichts; ohne den Eintrag sind sie wieder da. */
+export const aprsShownMessages: Readable<AprsMsgRow[]> = derived([aprsMessages, aprsIgnored], ([l, ignored]) =>
+  ignored.length ? l.filter((m) => !isIgnored(ignored, senderOf(m))) : l,
+);
+
 /** Ungelesene eingehende Nachrichten (Bulletins zählen nicht). */
 export const aprsUnread: Readable<number> = derived(
-  aprsMessages,
+  aprsShownMessages,
   (l) => l.filter((m) => !m.outgoing && !m.read && !m.bulletin).length,
 );
 
@@ -837,6 +866,7 @@ export function aprsDefaults(): AprsSettings {
     net_beacon: true,
     answer_queries: true,
     emergency_alert: true,
+    ignored: [],
   };
 }
 

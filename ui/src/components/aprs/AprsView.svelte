@@ -11,10 +11,10 @@
   import AprsOwnObjects from "./AprsOwnObjects.svelte";
   import AprsBeaconBar from "./AprsBeaconBar.svelte";
   import {
-    aprsMessages,
     aprsOwnCall,
     aprsPeer,
     aprsSelected,
+    aprsShownMessages,
     aprsSideOpen,
     aprsStations,
     aprsUnread,
@@ -73,14 +73,14 @@
   let bulletins = $derived.by(() => {
     void resortTick;
     const o = { ownCall, own, all: $aprsBulletinsAll, now: Date.now() };
-    const rows = $aprsMessages;
+    const rows = $aprsShownMessages;
     return untrack(() => bulletinSections(rows, { ...o, pos: (call) => $aprsStations.get(call)?.pos ?? null }));
   });
   /** Zähler am Reiter: immer nur der Umkreis, auch wenn gerade alle gezeigt werden. */
   let blnUnread = $derived.by(() => {
     void resortTick;
     const o = { ownCall, own, all: false, now: Date.now() };
-    const rows = $aprsMessages;
+    const rows = $aprsShownMessages;
     return untrack(() => bulletinUnread(bulletinSections(rows, { ...o, pos: (call) => $aprsStations.get(call)?.pos ?? null })));
   });
   let tabs = $derived([

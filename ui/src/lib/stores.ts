@@ -27,7 +27,7 @@ import { applyTraceEvent } from "./trace";
 import { beacon } from "./beacon";
 import { ownBulletins } from "./aprsOwnBulletins";
 import { ownObjects } from "./aprsObjects";
-import { applyMessage, applyStations, aprsBeacon, aprsOwnCall, loadAprs, loadAprsMessages, removeConversation } from "./aprs";
+import { applyMessage, applyStations, aprsBeacon, aprsIgnored, aprsOwnCall, loadAprs, loadAprsMessages, removeConversation } from "./aprs";
 import { forgetReading, readingData } from "./readQueue";
 import { forgetHistory, moveHistory } from "./history";
 import { MONITOR_BUFFER, pushEntry } from "./monitorFilter";
@@ -35,7 +35,7 @@ import { formatBytes, formatRate, formatSpan } from "./format";
 import { isActive, protocolLabel, rate, type RateStart } from "./transfer";
 
 export type View = "terminal" | "monitor" | "mail" | "aprs" | "stations" | "log" | "settings";
-export type SettingsPanel = "station" | "ports" | "appearance" | "terminal" | "monitor" | "notify" | "texts" | "incoming" | "mail" | "winlink" | "transfer" | "advanced" | "language" | "backup" | "diagnostics" | "about" | "aprs" | "map";
+export type SettingsPanel = "station" | "ports" | "appearance" | "terminal" | "monitor" | "notify" | "texts" | "incoming" | "mail" | "winlink" | "transfer" | "advanced" | "language" | "backup" | "diagnostics" | "about" | "aprs" | "aprs_conn" | "aprs_filter" | "map";
 
 export interface Session {
   id: SessionId;
@@ -197,6 +197,7 @@ export const BLOCK_MAX_CHARS = 4000;
 export const MONITOR_MAX = MONITOR_BUFFER;
 
 export const settings = writable<Settings | null>(null);
+settings.subscribe((s) => aprsIgnored.set(s?.aprs?.ignored ?? []));
 
 /** Zustand der NET-Verbindung (APRS-IS); Ereignis `AprsNet` hält ihn aktuell. */
 export const aprsNet = writable<AprsNetStatus>({ state: "off", addr: null, verified: false, retry_ms: null, missing: [] });

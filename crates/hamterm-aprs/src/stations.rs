@@ -528,6 +528,24 @@ impl StationTable {
         old
     }
 
+    /// Stationen sowie Objekte und Items entfernen, deren Absender `drop`
+    /// trifft; liefert ihre Schlüssel.
+    pub fn remove_senders(&mut self, drop: impl Fn(&str) -> bool) -> Vec<String> {
+        let gone: Vec<String> = self
+            .stations
+            .values()
+            .filter(|s| match &s.kind {
+                StationKind::Object { from } | StationKind::Item { from } => drop(from),
+                StationKind::Station => drop(&s.key),
+            })
+            .map(|s| s.key.clone())
+            .collect();
+        for k in &gone {
+            self.stations.remove(k);
+        }
+        gone
+    }
+
     pub fn get(&self, key: &str) -> Option<&Station> {
         self.stations.get(key)
     }

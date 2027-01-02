@@ -497,12 +497,36 @@ export const SHOTS = [
   },
   {
     name: "aprs-setup",
-    height: 1960,
+    height: 1280,
     dock: false,
     adjust: withAprs,
     async setup(page) {
       await portsUp(page);
       await openPanel(page, "aprs");
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    name: "aprs-connectivity",
+    height: 1060,
+    dock: false,
+    adjust: withAprs,
+    async setup(page) {
+      await portsUp(page);
+      await openPanel(page, "aprs_conn");
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    name: "aprs-filter",
+    height: 800,
+    dock: false,
+    adjust: withAprs,
+    async setup(page) {
+      await portsUp(page);
+      await openPanel(page, "aprs_filter");
+      await page.fill("#aprs-ign-new", "OE0XBB OE0BBB-9");
+      await page.click("[data-ign-add]");
       await page.waitForTimeout(300);
     },
   },

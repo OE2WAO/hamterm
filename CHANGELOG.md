@@ -6,6 +6,11 @@ Was sich von Version zu Version ändert, in Kurzform. Beim Release erscheint der
 
 ### Neu
 - **Kenwood TS-2000:** Das Handbuch beschreibt jetzt, wie du den eingebauten TNC des TS-2000 als Port verwendest, mit 1200 und 9600 Baud.
+- **APRS – Absender ignorieren:** Unter OPTIONEN › APRS › Filter trägst du Rufzeichen ein, von denen du nichts sehen willst. Stationen, Objekte, Nachrichten, Bulletins und Notfallmeldungen dieser Absender blendet hamterm aus, Anfragen beantwortet es nicht. Achtung: Auch ein echter Notruf wird dann nicht gemeldet.
+
+### Geändert
+- **APRS – Menü Ansicht:** Spuren, Namen und Neu laden stehen jetzt im Menü „Ansicht“ über der Karte.
+- **APRS – Optionen:** NET, Ports und Aufbewahren haben einen eigenen Bereich „Konnektivität“ gleich nach „Allgemein“.
 
 ## [0.10.4] – 2026-12-31
 

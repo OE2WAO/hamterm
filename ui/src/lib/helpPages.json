@@ -26,6 +26,8 @@
     "diagnostics": "settings/diagnostics",
     "about": "help/",
     "aprs": "aprs/setup",
+    "aprs_conn": "aprs/setup#net",
+    "aprs_filter": "aprs/setup#ignore",
     "map": "aprs/sources"
   },
   "dialogs": {

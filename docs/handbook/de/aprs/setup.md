@@ -1,6 +1,6 @@
 # APRS einrichten
 
-Öffne **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**.
+Öffne **[[nav_settings]] › [[set_aprs]]**. Rufzeichen, Position und Bake stehen unter **[[set_nav_general]]**, Ports und NET unter **[[set_aprs_conn]]**.
 
 ![Einstellungen für APRS](/shots/de/aprs-setup.png)
 
@@ -13,7 +13,7 @@ Mit NET ist dein Standort außerdem weltweit im Internet zu sehen und wird dort 
 ## Nur empfangen
 
 1. Schalte **[[aps_switch]]** ein.
-2. Hake unter **[[aps_ports]]** bei deinem Port **[[aps_col_rx]]** an.
+2. Hake unter **[[set_aprs_conn]] › [[aps_ports]]** bei deinem Port **[[aps_col_rx]]** an.
 3. Stelle das Funkgerät auf die APRS-Frequenz, in Europa meist 144,800 MHz FM.
 
 Nach und nach erscheinen Stationen auf der Karte. Ohne Funkgerät verwendest du stattdessen [NET](#net).
@@ -36,7 +36,7 @@ Mit einem Locator gibst du deinen Standort nur ungefähr an. Das ist praktisch, 
 
 1. Wähle das **[[aps_interval]]**. Für eine feste Station genügen 30 Minuten oder mehr.
 2. Wähle den **[[aps_path]]**, siehe Tabelle.
-3. Hake unter **[[aps_ports]]** bei deinem Port **[[aps_col_tx]]** an.
+3. Hake unter **[[set_aprs_conn]] › [[aps_ports]]** bei deinem Port **[[aps_col_tx]]** an.
 4. Prüfe die **[[aps_preview]]**: Genau das wird gesendet.
 
 | [[aps_path]] | Wann |
@@ -56,9 +56,11 @@ Hat ein Digipeater deine Bake wiederholt, steht das bei deiner eigenen Station: 
 
 ## NET {#net}
 
+![NET und Ports für APRS](/shots/de/aprs-connectivity.png)
+
 1. Trage deine Position ein, damit hamterm die Umgebung kennt.
-2. Schalte **[[aps_net_switch]]** ein. APRS selbst muss auch eingeschaltet sein.
-3. Zum Mitlesen reicht das. Willst du auch senden, trage den **[[aps_passcode]]** ein.
+2. Schalte unter **[[set_aprs_conn]]** den Schalter **[[aps_net_switch]]** ein. APRS selbst muss auch eingeschaltet sein.
+3. Zum Mitlesen reicht das. Willst du auch senden, trage unter **[[set_nav_general]]** den **[[aps_passcode]]** ein.
 
 Der **Passcode** ist eine Zahl, die zu deinem Rufzeichen ohne SSID gehört. hamterm prüft sie, erzeugt sie aber nicht. Du bekommst sie als Funkamateur von APRS-Betreibern oder dem Betreiber deines Servers.
 
@@ -69,7 +71,27 @@ Der **Passcode** ist eine Zahl, die zu deinem Rufzeichen ohne SSID gehört. hamt
 | [[aps_net_filter]] | für Fortgeschrittene: weitere Filter in der Schreibweise der APRS-Server. |
 | [[aps_net_beacon]] | Ist das an, geht jede Bake auch an den Server. Ist es aus, sendet hamterm trotzdem eine beim Anmelden. |
 
-Steht unten „nur Empfang (Passcode)“, fehlt der Passcode oder der Server hat ihn nicht anerkannt.
+Steht unter dem Schalter „nur Empfang (Passcode)“, fehlt der Passcode oder der Server hat ihn nicht anerkannt.
+
+## Absender ignorieren {#ignore}
+
+Stört dich eine Station, trage ihr Rufzeichen unter **[[nav_settings]] › [[set_aprs]] › [[set_aprs_filter]]** ein. hamterm zeigt dann nichts mehr von ihr: keine Station, keine Objekte, Nachrichten, Bulletins und Notfallmeldungen. Es beantwortet auch ihre Anfragen nicht und bestätigt ihre Nachrichten nicht.
+
+![Liste der ignorierten Absender](/shots/de/aprs-filter.png)
+
+| Eintrag | Gilt für |
+|---|---|
+| `OE0AAA` | das Rufzeichen mit allen SSIDs |
+| `OE0AAA-7` | nur diese SSID |
+| `OE0AAA-0` | nur das Rufzeichen ohne SSID |
+
+Der Eintrag wirkt sofort. Entfernst du ihn, sind frühere Nachrichten und die zuvor gehörten Stationen wieder da. Was die Station in der Zwischenzeit gesendet hat, fehlt.
+
+Ignoriert wird der Absender, nicht der Weg: Pakete anderer Stationen, die über dieses Rufzeichen laufen, siehst du weiter. Auch der Monitor zeigt alles, was über Funk kommt.
+
+::: warning Auch echte Notrufe bleiben stumm
+Meldet eine ignorierte Station einen Notfall, warnt hamterm nicht, und im Logbuch steht nichts davon. Ignoriere nur, was wirklich stört, und sieh die Liste hin und wieder durch.
+:::
 
 ## Häufige Probleme
 

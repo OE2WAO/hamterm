@@ -18,9 +18,10 @@ Unter der Karte stehen Koordinaten, Locator und die Entfernung vom gewählten Or
 
 ## Die Leiste über der Karte
 
-- **[[aprs_view]]** wechselt die Karte und stellt die Helligkeit ein.
-- **[[aprs_reload]]** holt den sichtbaren Ausschnitt neu von der Kartenquelle.
-- **[[aprs_tracks]]** und **[[aprs_names]]** blenden Spuren und Rufzeichen ein und aus. Eine Spur beginnt mit der ersten Meldung, die du empfangen hast. Über NET sind das nur Meldungen aus dem eingestellten Umkreis.
+- **[[aprs_view]]** öffnet ein Menü:
+  - **[[aprs_view_maps]]** wechselt die Karte, **[[aprs_view_bright]]** stellt die Helligkeit ein.
+  - **[[aprs_reload]]** holt den sichtbaren Ausschnitt neu von der Kartenquelle.
+  - **[[aprs_tracks]]** und **[[aprs_names]]** blenden Spuren und Rufzeichen ein und aus. Eine Spur beginnt mit der ersten Meldung, die du empfangen hast. Über NET sind das nur Meldungen aus dem eingestellten Umkreis.
 - **[[aprs_me]]** springt zu deiner Position.
 - Das Suchfeld findet Stationen in der Liste.
 
@@ -76,7 +77,7 @@ Die Meldung siehst nur du. Ist Hilfe nötig, ruf den Notruf, in Europa 112. Die 
 
 Als Notfall gelten der Mic-E-Status „Emergency“, das Symbol `\!` und die Kennungen `!EMERGENCY!` und `!EM!` im Kommentar, im Status oder in einer persönlichen Nachricht an dich. Mit `!TESTALARM!` üben Gruppen: hamterm zeigt dann in Orange **[[aprs_emg_test]]**.
 
-Über Funk zählt jede Bake, über NET nur aus dem eingestellten [Umkreis](./setup#net). Eine Nachricht an dich zählt immer. Ändert die Station ihren Text, meldet sich hamterm erneut, bei gleichem Text nicht. Geänderte Ziffern allein zählen dabei nicht als neuer Text. Jede neue Meldung steht auch im [Logbuch](../contacts/log). Willst du nur den Eintrag und keine Warnung, schalte unter **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]** den Schalter **[[aps_emergency]]** aus.
+Über Funk zählt jede Bake, über NET nur aus dem eingestellten [Umkreis](./setup#net). Eine Nachricht an dich zählt immer. Ändert die Station ihren Text, meldet sich hamterm erneut, bei gleichem Text nicht. Geänderte Ziffern allein zählen dabei nicht als neuer Text. Jede neue Meldung steht auch im [Logbuch](../contacts/log). Willst du nur den Eintrag und keine Warnung, schalte unter **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]** den Schalter **[[aps_emergency]]** aus. Von [ignorierten Absendern](./setup#ignore) kommt weder Warnung noch Eintrag.
 
 ## Tastenkürzel {#keys}
 

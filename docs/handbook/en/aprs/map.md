@@ -18,9 +18,10 @@ Below the map you see the coordinates, the locator and the distance from the sel
 
 ## The bar above the map
 
-- **[[aprs_view]]** changes the map and sets the brightness.
-- **[[aprs_reload]]** fetches the visible area from the map source again.
-- **[[aprs_tracks]]** and **[[aprs_names]]** show and hide tracks and callsigns. A track starts with the first report you received. Over NET, these are only reports from within the radius you set.
+- **[[aprs_view]]** opens a menu:
+  - **[[aprs_view_maps]]** changes the map, **[[aprs_view_bright]]** sets the brightness.
+  - **[[aprs_reload]]** fetches the visible area from the map source again.
+  - **[[aprs_tracks]]** and **[[aprs_names]]** show and hide tracks and callsigns. A track starts with the first report you received. Over NET, these are only reports from within the radius you set.
 - **[[aprs_me]]** jumps to your position.
 - The search field finds stations in the list.
 
@@ -76,7 +77,7 @@ Only you see the message. If help is needed, call the emergency services, 112 in
 
 An emergency is the Mic-E status “Emergency”, the symbol `\!`, or the keywords `!EMERGENCY!` and `!EM!` in the comment, in the status or in a personal message to you. Groups practise with `!TESTALARM!`: hamterm then shows **[[aprs_emg_test]]** in orange.
 
-By radio every beacon counts, via NET only those within the set [radius](./setup#net). A message to you always counts. If the station changes its text, hamterm alerts you again, but not for the same text. Changed digits alone do not count as new text. Every new report is also in the [log](../contacts/log). If you want only the entry and no warning, switch off **[[aps_emergency]]** under **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**.
+By radio every beacon counts, via NET only those within the set [radius](./setup#net). A message to you always counts. If the station changes its text, hamterm alerts you again, but not for the same text. Changed digits alone do not count as new text. Every new report is also in the [log](../contacts/log). If you want only the entry and no warning, switch off **[[aps_emergency]]** under **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**. [Ignored senders](./setup#ignore) cause neither a warning nor an entry.
 
 ## Keyboard shortcuts {#keys}
 

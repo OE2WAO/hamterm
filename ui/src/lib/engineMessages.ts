@@ -154,6 +154,20 @@ export const ENGINE_MESSAGES: readonly EngineMessage[] = [
     "Rayon NET de {a} km non valide ({b} à {c} km)",
   ],
   [
+    "{a} wird ignoriert – zuerst in OPTIONEN › APRS › Filter entfernen",
+    "{a} is ignored – first remove it in SETTINGS › APRS › Filter",
+    "{a} viene ignorato – rimuovilo prima in IMPOSTAZIONI › APRS › Filtro",
+    "{a} está ignorado: quítalo primero en AJUSTES › APRS › Filtro",
+    "{a} est ignoré – retire-le d'abord dans PARAMÈTRES › APRS › Filtre",
+  ],
+  [
+    "Ignorierter Absender „{a}“ ungültig",
+    "Ignored sender “{a}” is invalid",
+    "Mittente ignorato “{a}” non valido",
+    "Remitente ignorado «{a}» no válido",
+    "Expéditeur ignoré « {a} » non valide",
+  ],
+  [
     "NET-Filter: höchstens {a} druckbare ASCII-Zeichen",
     "NET filter: at most {a} printable ASCII characters",
     "Filtro NET: al massimo {a} caratteri ASCII stampabili",

@@ -35,7 +35,7 @@ Below the callsign you see how the station reached you:
 | via and a callsign | A digipeater repeated it. |
 | [[aprs_via_net]] | It came from the server. |
 
-Stations disappear after 24 hours without a sign of life. You can change this under **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]** in **[[aps_keep_label]]**.
+Stations disappear after 24 hours without a sign of life. You can change this under **[[nav_settings]] › [[set_aprs]] › [[set_aprs_conn]]** in **[[aps_keep_label]]**.
 
 ## Next
 

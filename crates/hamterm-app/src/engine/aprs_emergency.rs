@@ -251,6 +251,18 @@ impl Engine {
         }
     }
 
+    /// Laufende Notfälle ignorierter Absender beenden.
+    pub(super) fn aprs_emergency_drop_ignored(&mut self) {
+        let keys: Vec<String> = (self.aprs.emergency.active.iter())
+            .filter(|(_, a)| self.aprs_ignores(&a.from))
+            .map(|(k, _)| k.clone())
+            .collect();
+        for key in keys {
+            self.aprs.emergency.active.remove(&key);
+            self.emit(Event::AprsEmergencyEnded { key });
+        }
+    }
+
     /// Liegt `pos` im Umkreis, aus dem NET empfangen wird? Ohne eine der
     /// beiden Positionen gilt: nein.
     fn aprs_in_net_radius(&self, pos: Option<Position>) -> bool {
@@ -330,6 +342,21 @@ mod tests {
         assert_eq!(short(&mut t.ev), "x");
         hear(&mut t, "OE0BBB-9", OK).await;
         assert_eq!(short(&mut t.ev), "");
+        hear(&mut t, "OE0BBB-9", EMG).await;
+        assert_eq!(short(&mut t.ev), "!");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ignored_sender_neither_alarms_nor_keeps_one_running() {
+        let mut t = tx_engine();
+        hear(&mut t, "OE0BBB-9", EMG).await;
+        assert_eq!(short(&mut t.ev), "!");
+        ignore(&mut t.e, &["OE0BBB"]);
+        assert_eq!(short(&mut t.ev), "x");
+        hear(&mut t, "OE0BBB-9", EMG).await;
+        hear(&mut t, "OE0BBB", ":OE2WAO   :Hilfe !EMERGENCY!").await;
+        assert_eq!(short(&mut t.ev), "");
+        ignore(&mut t.e, &[]);
         hear(&mut t, "OE0BBB-9", EMG).await;
         assert_eq!(short(&mut t.ev), "!");
     }

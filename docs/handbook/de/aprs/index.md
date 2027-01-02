@@ -35,7 +35,7 @@ Unter dem Rufzeichen steht, wie die Station zu dir kam:
 | über und ein Rufzeichen | Ein Digipeater hat sie wiederholt. |
 | [[aprs_via_net]] | Sie kam vom Server. |
 
-Stationen verschwinden nach 24 Stunden ohne Lebenszeichen. Ändern kannst du das unter **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]** bei **[[aps_keep_label]]**.
+Stationen verschwinden nach 24 Stunden ohne Lebenszeichen. Ändern kannst du das unter **[[nav_settings]] › [[set_aprs]] › [[set_aprs_conn]]** bei **[[aps_keep_label]]**.
 
 ## Weiter
 

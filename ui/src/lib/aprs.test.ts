@@ -8,7 +8,10 @@ import {
   applyStations,
   markReadLocal,
   removeConversation,
+  aprsIgnored,
   aprsMessages,
+  aprsShownMessages,
+  isIgnored,
   aprsStations,
   aprsUnread,
   compass,
@@ -595,5 +598,24 @@ describe("listWindow", () => {
     expect(listWindow(3, 99999, 460, 46, 5)).toEqual({ start: 0, end: 3 });
     expect(listWindow(1000, 99999, 460, 46, 5)).toEqual({ start: 985, end: 1000 });
     expect(listWindow(1000, -50, 460, 46, 5)).toEqual({ start: 0, end: 16 });
+  });
+});
+
+describe("ignored senders", () => {
+  it("matches like the engine", () => {
+    const l = ["OE0AAA", "oe0bbb-9", "OE0CCC-0"];
+    for (const c of ["OE0AAA", "OE0AAA-7", "oe0aaa-L4", "OE0BBB-9", "OE0CCC"]) expect(isIgnored(l, c), c).toBe(true);
+    for (const c of ["OE0AAAB", "OE0AA", "OE0BBB", "OE0BBB-10", "OE0CCC-1", ""]) expect(isIgnored(l, c), c).toBe(false);
+  });
+
+  it("hides their messages and bulletins and brings them back", () => {
+    const row = (id: number, peer: string, bulletin = false) => ({ id, peer, bulletin, own_call: "OE2WAO", outgoing: false, read: false }) as AprsMsgRow;
+    aprsMessages.set([row(1, "OE0AAA-7"), row(2, "OE0BBB"), row(3, "BLN1/OE0AAA", true), row(4, "BLN1/OE0BBB", true)]);
+    aprsIgnored.set(["OE0AAA"]);
+    expect(get(aprsShownMessages).map((m) => m.id)).toEqual([2, 4]);
+    expect(get(aprsUnread)).toBe(1);
+    aprsIgnored.set([]);
+    expect(get(aprsShownMessages)).toHaveLength(4);
+    aprsMessages.set([]);
   });
 });

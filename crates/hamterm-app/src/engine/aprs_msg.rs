@@ -398,6 +398,12 @@ impl Engine {
         if !addressee_ok(&to) {
             return Err(format!("Empfänger „{to}“ ungültig"));
         }
+        // Die Antwort käme nie an.
+        if self.aprs_ignores(&to) {
+            return Err(format!(
+                "{to} wird ignoriert – zuerst in OPTIONEN › APRS › Filter entfernen"
+            ));
+        }
         // Anfragen (`?APRSP`, `?VER` …) gehen einmal und ohne Nummer hinaus.
         let query = hamterm_aprs::query::outgoing(text);
         let text = query.as_deref().unwrap_or(text);
@@ -969,6 +975,32 @@ mod tests {
         );
         assert!(sent(&mut t.wire1).is_empty());
         assert_eq!(incoming(&t.fake).len(), 3);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ignored_sender_is_silent_but_its_ack_counts() {
+        let mut t = tx_engine();
+        t.e.aprs_start();
+        let row = send(&mut t.e, "OE0AAA", "Hallo");
+        ignore(&mut t.e, &["OE0AAA"]);
+        sent(&mut t.wire1);
+        msg_events(&mut t.ev);
+        for info in [
+            ":OE2WAO   :Servus{7",
+            ":OE2WAO   :?APRSP",
+            ":BLN1     :Treffen",
+        ] {
+            rx(&mut t.e, P1, &aprs_frame("OE0AAA", &[], info));
+        }
+        assert!(sent(&mut t.wire1).is_empty(), "weder ack noch Antwort");
+        assert!(incoming(&t.fake).is_empty());
+        assert!(msg_events(&mut t.ev).is_empty());
+        // Sonst liefe unsere Nachricht weiter.
+        let ack = format!(":OE2WAO   :ack{}", row.number.as_deref().unwrap());
+        rx(&mut t.e, P1, &aprs_frame("OE0AAA", &[], &ack));
+        assert_eq!(stored(&t.fake, row.id).state, Some(OutState::Acked));
+        assert!(t.e.aprs_send("oe0aaa-7", "x").is_err());
+        assert!(t.e.aprs_send("OE0BBB", "x").is_ok());
     }
 
     #[tokio::test(start_paused = true)]

@@ -1,6 +1,6 @@
 # Configurare APRS
 
-Apri **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**.
+Apri **[[nav_settings]] › [[set_aprs]]**. Nominativo, posizione e beacon sono in **[[set_nav_general]]**, porte e NET in **[[set_aprs_conn]]**.
 
 ![Impostazioni di APRS](/shots/it/aprs-setup.png)
 
@@ -13,7 +13,7 @@ Con NET la tua posizione è visibile in tutto il mondo anche su internet, e lì 
 ## Solo ricevere
 
 1. Attiva **[[aps_switch]]**.
-2. In **[[aps_ports]]** metti la spunta su **[[aps_col_rx]]** per la tua porta.
+2. In **[[set_aprs_conn]] › [[aps_ports]]** metti la spunta su **[[aps_col_rx]]** per la tua porta.
 3. Imposta la radio sulla frequenza APRS, in Europa di solito 144,800 MHz FM.
 
 Le stazioni compaiono sulla mappa una dopo l'altra. Senza radio usa invece [NET](#net).
@@ -36,7 +36,7 @@ Con un locatore indichi la posizione solo in modo approssimativo. È pratico se 
 
 1. Scegli l'**[[aps_interval]]**. Per una stazione fissa bastano 30 minuti o più.
 2. Scegli il **[[aps_path]]**, vedi la tabella.
-3. In **[[aps_ports]]** metti la spunta su **[[aps_col_tx]]** per la tua porta.
+3. In **[[set_aprs_conn]] › [[aps_ports]]** metti la spunta su **[[aps_col_tx]]** per la tua porta.
 4. Controlla l'**[[aps_preview]]**: viene inviato esattamente quello.
 
 | [[aps_path]] | Quando |
@@ -56,9 +56,11 @@ Se un digipeater ha ripetuto il tuo beacon, è indicato sulla tua stazione: una 
 
 ## NET {#net}
 
+![NET e porte per APRS](/shots/it/aprs-connectivity.png)
+
 1. Inserisci la tua posizione, così hamterm conosce i tuoi dintorni.
-2. Attiva **[[aps_net_switch]]**. Deve essere attivo anche APRS.
-3. Per ascoltare basta questo. Se vuoi anche inviare, inserisci il **[[aps_passcode]]**.
+2. In **[[set_aprs_conn]]** attiva **[[aps_net_switch]]**. Deve essere attivo anche APRS.
+3. Per ascoltare basta questo. Se vuoi anche inviare, inserisci il **[[aps_passcode]]** in **[[set_nav_general]]**.
 
 Il **passcode** è un numero che appartiene al tuo nominativo senza SSID. hamterm lo verifica ma non lo genera. Come radioamatore lo ricevi dai gestori APRS o dal gestore del tuo server.
 
@@ -69,7 +71,27 @@ Il **passcode** è un numero che appartiene al tuo nominativo senza SSID. hamter
 | [[aps_net_filter]] | per esperti: altri filtri nella notazione dei server APRS. |
 | [[aps_net_beacon]] | Se è attivo, ogni beacon va anche al server. Se è disattivato, hamterm ne invia comunque uno al momento dell'accesso. |
 
-Se in basso c'è «solo ricezione (passcode)», manca il passcode o il server non lo ha accettato.
+Se sotto l'interruttore c'è «solo ricezione (passcode)», manca il passcode o il server non lo ha accettato.
+
+## Ignorare mittenti {#ignore}
+
+Se una stazione ti disturba, inserisci il suo nominativo in **[[nav_settings]] › [[set_aprs]] › [[set_aprs_filter]]**. hamterm non mostra più nulla di essa: né la stazione, né oggetti, messaggi, bollettini o segnalazioni di emergenza. Non risponde nemmeno alle sue richieste e non conferma i suoi messaggi.
+
+![Elenco dei mittenti ignorati](/shots/it/aprs-filter.png)
+
+| Voce | Vale per |
+|---|---|
+| `OE0AAA` | il nominativo con tutti gli SSID |
+| `OE0AAA-7` | solo questo SSID |
+| `OE0AAA-0` | solo il nominativo senza SSID |
+
+La voce ha effetto subito. Se la rimuovi, tornano i messaggi precedenti e le stazioni sentite prima. Manca ciò che la stazione ha inviato nel frattempo.
+
+Si ignora il mittente, non il percorso: vedi ancora i pacchetti di altre stazioni che passano da questo nominativo. Anche il monitor continua a mostrare tutto ciò che arriva via radio.
+
+::: warning Anche le vere emergenze restano mute
+Se una stazione ignorata segnala un'emergenza, hamterm non avvisa e nel registro non compare nulla. Ignora solo ciò che disturba davvero e ricontrolla l'elenco di tanto in tanto.
+:::
 
 ## Problemi frequenti
 

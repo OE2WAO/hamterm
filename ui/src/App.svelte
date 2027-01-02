@@ -12,7 +12,7 @@
   import LogView from "./components/log/LogView.svelte";
   import MailView from "./components/mail/MailView.svelte";
   import AprsView from "./components/aprs/AprsView.svelte";
-  import { aprsMessages, aprsMuted, isNewIncoming, loadAprs } from "./lib/aprs";
+  import { aprsMessages, aprsIgnored, aprsMuted, aprsPeer, isIgnored, isNewIncoming, loadAprs } from "./lib/aprs";
   import SettingsView from "./components/settings/SettingsView.svelte";
   import Icon from "./components/Icon.svelte";
   import "./assets/fonts.css";
@@ -34,7 +34,7 @@
   } from "./lib/api";
   import { mailStates, newPersonalToNotify, newWinlinkToNotify, refreshMailOverview, refreshMailOverviewFor, setMailState, setWinlinkState } from "./lib/mail";
   import { ownCallList } from "./lib/ownCalls";
-  import { applyEmergency, emergencySound, endEmergency } from "./lib/aprsEmergency";
+  import { applyEmergency, dropEmergencies, emergencySound, endEmergency } from "./lib/aprsEmergency";
   import { AKTIONEN, anlass, ersteZeile, Melder, NOTFALL_TON_MS, notfallTon, ton, tonVorbereiten } from "./lib/notify";
   import { applyAppearance } from "./lib/appearance";
   import { preventReload } from "./lib/noReload";
@@ -119,6 +119,14 @@
       get(settings)?.notify,
     );
   }
+
+  // Neu ignorierter Absender: offene Notfallmeldung und offenes Gespräch schließen.
+  $effect(() => {
+    const ignored = $aprsIgnored;
+    if (!ignored.length) return;
+    dropEmergencies((from) => isIgnored(ignored, from));
+    aprsPeer.update((p) => (p !== null && isIgnored(ignored, p) ? null : p));
+  });
 
   // Notfallton, bis quittiert oder „Ton aus“ gewählt ist (auch bei aktivem Fenster).
   $effect(() => {

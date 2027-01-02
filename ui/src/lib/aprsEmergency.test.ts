@@ -5,6 +5,7 @@ import {
   ackEmergency,
   applyEmergency,
   closeEmergency,
+  dropEmergencies,
   emergencies,
   emergencyIndex,
   emergencyJump,
@@ -49,6 +50,14 @@ describe("APRS-Notfälle", () => {
     ackEmergency("OE0BBB-9", 5000);
     expect(get(emergencySound)).toBe(false);
     expect(get(emergencies)[0]).toMatchObject({ ackedMs: 5000, open: false });
+  });
+
+  it("ignorierter Absender: Meldung verschwindet, auch die zu seinem Objekt", () => {
+    applyEmergency(alarm("OE0AAA"));
+    applyEmergency(alarm("obj:UNFALL", { from: "OE0AAA" }));
+    applyEmergency(alarm("OE0BBB-9"));
+    dropEmergencies((from) => from === "OE0AAA");
+    expect(get(emergencies).map((i) => i.alert.key)).toEqual(["OE0BBB-9"]);
   });
 
   it("ein Probealarm ersetzt keinen laufenden Notfall, nach dem Ende schon", () => {

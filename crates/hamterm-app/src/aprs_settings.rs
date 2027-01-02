@@ -56,6 +56,8 @@ pub struct AprsSettings {
     /// Bei einem Notfallkennzeichen warnen: Karte öffnen, Meldung, Ton. Das
     /// Logbuch hält den Empfang unabhängig davon fest.
     pub emergency_alert: bool,
+    /// Ignorierte Absender, siehe `AprsSettings::ignores`.
+    pub ignored: Vec<String>,
 }
 
 /// Ein APRS-IS-Server (`Host:Port`); ausgeschaltet wird nie verbunden.
@@ -108,6 +110,7 @@ impl Default for AprsSettings {
             net_beacon: true,
             answer_queries: true,
             emergency_alert: true,
+            ignored: Vec::new(),
         }
     }
 }
@@ -154,6 +157,14 @@ fn valid_symbol(s: &str) -> Option<Symbol> {
     }
     let table_ok = matches!(table, '/' | '\\' | '0'..='9' | 'A'..='Z');
     (table_ok && ('!'..='~').contains(&code)).then_some(Symbol { table, code })
+}
+
+/// Absender wie im APRS-Netz: Buchstaben und Ziffern, höchstens eine SSID
+/// (auch mit Buchstaben, NET), zusammen höchstens neun Zeichen.
+fn valid_ignored(c: &str) -> bool {
+    let part = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric());
+    let (base, ssid) = c.split_once('-').unwrap_or((c, "0"));
+    c.len() <= 9 && part(base) && part(ssid)
 }
 
 /// Eigenes APRS-Rufzeichen (Rufzeichen der Unterkonfiguration + SSID);
@@ -238,7 +249,21 @@ impl AprsSettings {
                 "NET-Filter: höchstens {NET_FILTER_MAX} druckbare ASCII-Zeichen"
             ));
         }
+        if let Some(c) = self.ignored.iter().find(|c| !valid_ignored(c)) {
+            return Err(format!("Ignorierter Absender „{c}“ ungültig"));
+        }
         Ok(())
+    }
+
+    /// Steht der Absender `src` auf der Ignorierliste? Ein Eintrag ohne SSID
+    /// gilt für alle SSIDs, mit SSID nur für diese; `-0` heißt ohne SSID.
+    /// Dieselbe Regel wie `isIgnored` in `ui/src/lib/aprs.ts`.
+    pub fn ignores(&self, src: &str) -> bool {
+        let (base, ssid) = src.split_once('-').unwrap_or((src, "0"));
+        self.ignored.iter().any(|e| match e.split_once('-') {
+            Some((b, s)) => b.eq_ignore_ascii_case(base) && s.eq_ignore_ascii_case(ssid),
+            None => e.eq_ignore_ascii_case(base),
+        })
     }
 
     fn hop_tokens(&self) -> Vec<&str> {
@@ -583,6 +608,36 @@ mod tests {
         assert_eq!(m.maps[2].ext, "jpg");
         assert!(m.maps.iter().flat_map(|d| &d.sources).all(|s| s.enabled));
         assert_eq!(m.validate(), Ok(()));
+    }
+
+    #[test]
+    fn ignored_senders() {
+        let a = AprsSettings {
+            ignored: vec!["OE0AAA".into(), "oe0bbb-9".into(), "OE0CCC-0".into()],
+            ..AprsSettings::default()
+        };
+        assert_eq!(a.validate(), Ok(()));
+        for c in ["OE0AAA", "OE0AAA-7", "oe0aaa-L4", "OE0BBB-9", "OE0CCC"] {
+            assert!(a.ignores(c), "{c}");
+        }
+        for c in ["OE0AAAB", "OE0AA", "OE0BBB", "OE0BBB-10", "OE0CCC-1", ""] {
+            assert!(!a.ignores(c), "{c}");
+        }
+        for c in [
+            "",
+            "-5",
+            "OE0AAA-",
+            "OE0AAA-1-2",
+            "OE0 AAA",
+            "OE0AAAAAAA",
+            "ÖE0AAA",
+        ] {
+            let a = AprsSettings {
+                ignored: vec![c.into()],
+                ..AprsSettings::default()
+            };
+            assert!(a.validate().is_err(), "{c}");
+        }
     }
 
     #[test]

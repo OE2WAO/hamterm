@@ -35,7 +35,7 @@ Sotto il nominativo vedi come ti è arrivata la stazione:
 | via e un nominativo | L'ha ripetuta un digipeater. |
 | [[aprs_via_net]] | È arrivata dal server. |
 
-Le stazioni scompaiono dopo 24 ore senza segnali di vita. Lo cambi in **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]** con **[[aps_keep_label]]**.
+Le stazioni scompaiono dopo 24 ore senza segnali di vita. Lo cambi in **[[nav_settings]] › [[set_aprs]] › [[set_aprs_conn]]** con **[[aps_keep_label]]**.
 
 ## Per proseguire
 

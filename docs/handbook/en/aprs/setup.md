@@ -1,6 +1,6 @@
 # Setting up APRS
 
-Open **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**.
+Open **[[nav_settings]] › [[set_aprs]]**. Callsign, position and beacon are under **[[set_nav_general]]**, ports and NET under **[[set_aprs_conn]]**.
 
 ![Settings for APRS](/shots/en/aprs-setup.png)
 
@@ -13,7 +13,7 @@ With NET, your position can also be seen worldwide on the internet and is stored
 ## Receiving only
 
 1. Switch on **[[aps_switch]]**.
-2. Under **[[aps_ports]]**, tick **[[aps_col_rx]]** for your port.
+2. Under **[[set_aprs_conn]] › [[aps_ports]]**, tick **[[aps_col_rx]]** for your port.
 3. Set the radio to the APRS frequency, in Europe mostly 144.800 MHz FM.
 
 Stations appear on the map one after another. Without a radio, use [NET](#net) instead.
@@ -36,7 +36,7 @@ With a locator you give your position only roughly. That is handy if your exact 
 
 1. Choose the **[[aps_interval]]**. For a fixed station, 30 minutes or more are enough.
 2. Choose the **[[aps_path]]**, see the table.
-3. Under **[[aps_ports]]**, tick **[[aps_col_tx]]** for your port.
+3. Under **[[set_aprs_conn]] › [[aps_ports]]**, tick **[[aps_col_tx]]** for your port.
 4. Check the **[[aps_preview]]**: this is exactly what is sent.
 
 | [[aps_path]] | When |
@@ -56,9 +56,11 @@ If a digipeater has repeated your beacon, your own station shows this: good proo
 
 ## NET {#net}
 
+![NET and ports for APRS](/shots/en/aprs-connectivity.png)
+
 1. Enter your position so that hamterm knows your surroundings.
-2. Switch on **[[aps_net_switch]]**. APRS itself must be switched on too.
-3. That is enough for listening. If you also want to send, enter the **[[aps_passcode]]**.
+2. Under **[[set_aprs_conn]]**, switch on **[[aps_net_switch]]**. APRS itself must be switched on too.
+3. That is enough for listening. If you also want to send, enter the **[[aps_passcode]]** under **[[set_nav_general]]**.
 
 The **passcode** is a number that belongs to your callsign without SSID. hamterm checks it but does not generate it. As a radio amateur you get it from APRS operators or from the operator of your server.
 
@@ -69,7 +71,27 @@ The **passcode** is a number that belongs to your callsign without SSID. hamterm
 | [[aps_net_filter]] | for advanced users: further filters in the notation of the APRS servers. |
 | [[aps_net_beacon]] | If this is on, every beacon also goes to the server. If it is off, hamterm still sends one when logging in. |
 
-If it says “receive only (passcode)” at the bottom, the passcode is missing or the server did not accept it.
+If it says “receive only (passcode)” below the switch, the passcode is missing or the server did not accept it.
+
+## Ignoring senders {#ignore}
+
+If a station bothers you, enter its callsign under **[[nav_settings]] › [[set_aprs]] › [[set_aprs_filter]]**. hamterm then shows nothing more from it: no station, no objects, messages, bulletins or emergency reports. It also does not answer its queries or acknowledge its messages.
+
+![List of ignored senders](/shots/en/aprs-filter.png)
+
+| Entry | Applies to |
+|---|---|
+| `OE0AAA` | the callsign with every SSID |
+| `OE0AAA-7` | only this SSID |
+| `OE0AAA-0` | only the callsign without SSID |
+
+The entry takes effect at once. If you remove it, earlier messages and the stations heard before are back. Whatever the station sent in the meantime is missing.
+
+The sender is ignored, not the path: you still see packets from other stations that pass through this callsign. The monitor also keeps showing everything received by radio.
+
+::: warning Real emergency calls stay silent too
+If an ignored station reports an emergency, hamterm does not warn you, and nothing appears in the log. Ignore only what really bothers you, and look through the list now and then.
+:::
 
 ## Common problems
 

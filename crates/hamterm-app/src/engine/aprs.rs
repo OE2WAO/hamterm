@@ -24,7 +24,7 @@ use std::collections::BTreeSet;
 
 use hamterm_aprs::geo::distance_km;
 use hamterm_aprs::stations::{StationTable, NET_PORT, OBJECT_KEY_PREFIX};
-use hamterm_aprs::{dupe::DupeFilter, parse, parse_tnc2_line, Body, Packet, PathHop};
+use hamterm_aprs::{dupe::DupeFilter, parse, parse_tnc2_line, Body, MessageKind, Packet, PathHop};
 use hamterm_ax25::{Address, Callsign, Control, Digi, Frame};
 use hamterm_transport::PortId;
 
@@ -407,6 +407,13 @@ impl Engine {
         }
         let now = wall_now();
         let src = frame.addr.src.to_string();
+        if !a.ignored.is_empty() {
+            let dest = frame.addr.dest.to_string();
+            let pkt = parse(&src, &dest, &path_of(frame), &frame.info);
+            if self.aprs_ignored_rx(port.0, &pkt) {
+                return None;
+            }
+        }
         let clock = self.aprs_clock();
         if self.aprs.dupes.seen(&src, &frame.info, clock) {
             // Dieselbe Bake kam zuvor über NET: die Station gilt trotzdem als
@@ -475,6 +482,26 @@ impl Engine {
         })
     }
 
+    /// Wird der Absender ignoriert? Die eigene Station nie.
+    pub(super) fn aprs_ignores(&self, src: &str) -> bool {
+        self.settings.aprs.ignores(src) && self.aprs_own_call().as_deref() != Some(src)
+    }
+
+    /// Paket eines ignorierten Absenders (`true`): weder Ablage noch Tabelle,
+    /// Nachricht, Antwort oder Notfall. Nur Bestätigungen zählen, sonst liefe
+    /// eine schon abgeschickte Nachricht an ihn weiter.
+    fn aprs_ignored_rx(&mut self, port: u32, pkt: &Packet) -> bool {
+        if !self.aprs_ignores(&pkt.src) {
+            return false;
+        }
+        if let Body::Message(m) = &pkt.body {
+            if matches!(m.kind, MessageKind::Ack { .. } | MessageKind::Rej { .. }) {
+                self.aprs_msg_rx(port, pkt);
+            }
+        }
+        true
+    }
+
     /// Über NET empfangene Zeile (`SRC>DEST,PFAD:info`): eigene Zeilen
     /// (Echo) verworfen, Dupe-Filter wie Funk, sonst Ablage mit `NET_PORT`,
     /// Stationstabelle und Nachrichten (ack über NET).
@@ -488,11 +515,14 @@ impl Engine {
         if self.aprs_own_call().as_deref() == Some(src.as_str()) {
             return;
         }
+        let pkt = parse(&src, &dest, &path, &info);
+        if self.aprs_ignored_rx(NET_PORT, &pkt) {
+            return;
+        }
         let clock = self.aprs_clock();
         if self.aprs.dupes.seen(&src, &info, clock) {
             return;
         }
-        let pkt = parse(&src, &dest, &path, &info);
         if self.aprs_net_view_active() && !self.aprs_view_keeps(&pkt) {
             return;
         }
@@ -667,7 +697,15 @@ impl Engine {
                 self.aprs.pending.clear();
                 self.aprs.flush_at = None;
             }
-            (true, true) if keep_ms(old) != keep_ms(new) => self.aprs_purge(),
+            (true, true) => {
+                let purge = keep_ms(old) != keep_ms(new);
+                if old.ignored != new.ignored {
+                    self.aprs_ignored_changed(old);
+                }
+                if purge {
+                    self.aprs_purge();
+                }
+            }
             _ => {}
         }
         self.aprs_msgs_reload();
@@ -675,6 +713,22 @@ impl Engine {
         self.aprs_objects_reload();
         self.aprs_beacon_settings(old);
         self.aprs_net_update(false);
+    }
+
+    /// Andere Ignorierliste: Ignorierte sofort entfernen. Ist ein Eintrag
+    /// weggefallen, kommt dessen Station aus der Ablage zurück.
+    fn aprs_ignored_changed(&mut self, old: &AprsSettings) {
+        let new = self.settings.aprs.clone();
+        let own = self.aprs_own_call();
+        let removed =
+            (self.aprs.table).remove_senders(|src| new.ignores(src) && own.as_deref() != Some(src));
+        self.aprs_changed(removed);
+        self.aprs_emergency_drop_ignored();
+        if old.ignored.iter().any(|e| !new.ignored.contains(e)) {
+            // Der Wiederaufbau verwirft vorgemerkte Meldungen.
+            self.aprs_flush(self.now_ms());
+            self.aprs_replay();
+        }
     }
 
     fn aprs_enable(&mut self) {
@@ -699,6 +753,9 @@ impl Engine {
             let Some(pkt) = decode_aprs_row(&row) else {
                 continue;
             };
+            if self.aprs_ignores(&pkt.src) {
+                continue;
+            }
             table.apply(&pkt, row.port, row.ts_ms);
         }
         let removed: Vec<String> = old
@@ -1075,6 +1132,13 @@ pub(super) mod testkit {
         e.on_frame(port, f.encode());
     }
 
+    /// Ignorierliste setzen wie aus den Einstellungen.
+    pub fn ignore(e: &mut Engine, calls: &[&str]) {
+        let old = e.settings.aprs.clone();
+        e.settings.aprs.ignored = calls.iter().map(|c| c.to_string()).collect();
+        e.aprs_settings_changed(&old);
+    }
+
     /// Gesendete Frames im TNC2-Format.
     pub fn sent(wire: &mut mpsc::Receiver<Vec<u8>>) -> Vec<String> {
         std::iter::from_fn(|| wire.try_recv().ok())
@@ -1166,6 +1230,64 @@ mod tests {
     use super::*;
     use crate::monitor::Dir;
     use crate::store::aprs::AprsFrameRow;
+
+    #[tokio::test(start_paused = true)]
+    async fn ignoring_hides_station_and_objects_until_removed() {
+        let mut t = tx_engine();
+        let obj = ";TREFFEN  *251200z4748.10N/01302.69E-Info";
+        rx(
+            &mut t.e,
+            P1,
+            &aprs_frame("OE0AAA-7", &[], &pos_info("48.10")),
+        );
+        rx(&mut t.e, P1, &aprs_frame("OE0AAA", &[], obj));
+        rx(&mut t.e, P1, &aprs_frame("OE0BBB", &[], &pos_info("48.20")));
+        run_in(&mut t.e, 1000).await;
+        station_events(&mut t.ev);
+        let known = |e: &Engine| {
+            e.aprs_stations()
+                .iter()
+                .map(|s| s.key.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(known(&t.e), ["OE0AAA-7", "OE0BBB", "obj:TREFFEN"]);
+
+        ignore(&mut t.e, &["OE0AAA"]);
+        assert_eq!(known(&t.e), ["OE0BBB"]);
+        run_in(&mut t.e, 1000).await;
+        let gone: Vec<String> = station_events(&mut t.ev)
+            .into_iter()
+            .flat_map(|e| e.1)
+            .collect();
+        assert_eq!(gone, ["OE0AAA-7", "obj:TREFFEN"]);
+
+        // Neues kommt weder in die Tabelle noch in die Ablage, auch nicht beim
+        // Neuaufbau und nicht als Fremdpaket eines Gateways.
+        let stored = t.fake.frames.lock().unwrap().len();
+        rx(
+            &mut t.e,
+            P1,
+            &aprs_frame("OE0AAA-9", &[], &pos_info("48.30")),
+        );
+        let inner = format!("}}OE0AAA-5>APRS,TCPIP,OE0XBB*:{}", pos_info("48.40"));
+        rx(&mut t.e, P1, &aprs_frame("OE0XBB", &[], &inner));
+        t.e.aprs_net_rx(b"OE0AAA-6>APRS,TCPIP*:!4748.10N/01302.69E-Test");
+        t.e.aprs_reload().unwrap();
+        assert_eq!(known(&t.e), ["OE0BBB"]);
+        assert_eq!(t.fake.frames.lock().unwrap().len(), stored);
+
+        // Eintrag entfernt: das davor Gehörte ist wieder da.
+        ignore(&mut t.e, &[]);
+        assert_eq!(known(&t.e), ["OE0AAA-7", "OE0BBB", "obj:TREFFEN"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn own_station_is_never_ignored() {
+        let mut t = tx_engine();
+        ignore(&mut t.e, &["OE2WAO"]);
+        assert!(!t.e.aprs_ignores("OE2WAO"));
+        assert!(t.e.aprs_ignores("OE2WAO-9"));
+    }
 
     #[tokio::test(start_paused = true)]
     async fn rx_position_creates_station_event() {

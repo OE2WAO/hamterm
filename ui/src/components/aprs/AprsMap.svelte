@@ -1594,17 +1594,11 @@
       onchoose={chooseMap}
       onpreview={(l) => (lookDraft = fromMenu(l))}
       onsave={(l) => saveLook(fromMenu(l))}
+      bind:tracks={showTracks}
+      bind:names={showNames}
+      canReload={!reloading && !!activeMap}
+      onreload={() => void reload()}
     />
-    <button
-      class="btn"
-      type="button"
-      data-testid="aprs-reload"
-      title={$t("aprs_reload_tip")}
-      disabled={reloading || !activeMap}
-      onclick={() => void reload()}><Icon name="sync" small />{$t("aprs_reload")}</button
-    >
-    <label class="chk"><input type="checkbox" bind:checked={showTracks} /> {$t("aprs_tracks")}</label>
-    <label class="chk"><input type="checkbox" bind:checked={showNames} /> {$t("aprs_names")}</label>
     <button class="btn" type="button" title={$t("aprs_me_tip")} disabled={!own} onclick={() => own && centerOn(own)}>
       <Icon name="locate" small />{$t("aprs_me")}
     </button>
@@ -1737,17 +1731,6 @@
   .btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-  }
-  .chk {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    background: var(--surface);
-    color: var(--fg);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 4px 9px;
-    font-size: 12.5px;
   }
   .tilestat {
     position: absolute;

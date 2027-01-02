@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Menü ANSICHT der APRS-Karte: KARTEN (Auswahl der Karte) und HELLIGKEIT
-  // (Schieberegler wie in aprsmap „Config / Brightness“). Regler zeigen beim
+  // Menü ANSICHT der APRS-Karte: KARTEN (Auswahl der Karte), HELLIGKEIT
+  // (Schieberegler wie in aprsmap „Config / Brightness“), SPUREN, NAMEN und NEU LADEN. Regler zeigen beim
   // Ziehen sofort (onpreview) und speichern beim Loslassen (onsave).
   import type { MapDef, MapLook } from "../../lib/api";
   import { LOOK_DEFAULT } from "../../lib/aprs";
@@ -15,6 +15,10 @@
     onchoose,
     onpreview,
     onsave,
+    tracks = $bindable(),
+    names = $bindable(),
+    canReload,
+    onreload,
   }: {
     maps: MapDef[];
     active: string;
@@ -23,6 +27,10 @@
     onchoose: (id: string) => void;
     onpreview: (l: MapLook) => void;
     onsave: (l: MapLook) => void;
+    tracks: boolean;
+    names: boolean;
+    canReload: boolean;
+    onreload: () => void;
   } = $props();
 
   type Sub = "maps" | "bright" | null;
@@ -91,6 +99,26 @@
       >
       <button type="button" role="menuitem" class="item" aria-expanded={sub === "bright"} data-testid="aprs-view-bright" onclick={() => (sub = sub === "bright" ? null : "bright")}
         >{$t("aprs_view_bright")}<span class="arrow">›</span></button
+      >
+      <hr />
+      <button type="button" role="menuitemcheckbox" class="item" aria-checked={tracks} data-testid="aprs-view-tracks" onclick={() => (tracks = !tracks)}
+        ><span class="mark check">{#if tracks}<Icon name="check" small />{/if}</span>{$t("aprs_tracks")}</button
+      >
+      <button type="button" role="menuitemcheckbox" class="item" aria-checked={names} data-testid="aprs-view-names" onclick={() => (names = !names)}
+        ><span class="mark check">{#if names}<Icon name="check" small />{/if}</span>{$t("aprs_names")}</button
+      >
+      <hr />
+      <button
+        type="button"
+        role="menuitem"
+        class="item"
+        data-testid="aprs-reload"
+        title={$t("aprs_reload_tip")}
+        disabled={!canReload}
+        onclick={() => {
+          onreload();
+          close();
+        }}><span class="mark check"><Icon name="sync" small /></span>{$t("aprs_reload")}</button
       >
       {#if sub === "maps"}
         <div class="submenu" role="menu" data-testid="aprs-view-maps-panel">
@@ -186,6 +214,15 @@
   .item[aria-expanded="true"] {
     background: var(--surface-3);
   }
+  .item:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  hr {
+    margin: 4px 6px;
+    border: 0;
+    border-top: 1px solid var(--line-soft);
+  }
   .arrow {
     margin-left: auto;
     color: var(--muted);
@@ -194,6 +231,11 @@
     width: 12px;
     color: var(--accent);
     font-size: 10px;
+  }
+  .mark.check {
+    display: inline-flex;
+    flex: none;
+    width: 16px;
   }
   .submenu {
     position: absolute;

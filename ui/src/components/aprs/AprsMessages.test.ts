@@ -458,6 +458,18 @@ describe("AprsMessages", () => {
     unmount(c);
   });
 
+  it("nur Sendeport fehlt: Link führt zu Konnektivität", async () => {
+    aprsBeacon.set({ state: "missing", what: ["tx_port"] });
+    aprsPeer.set("OE0AAA-7");
+    const c = mount(AprsMessages, { target: ziel });
+    await tick();
+    const link = ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-setup-link"]')!;
+    expect(link.textContent).toContain("OPTIONEN › APRS › Konnektivität einrichten");
+    link.click();
+    expect(get(settingsPanel)).toBe("aprs_conn");
+    unmount(c);
+  });
+
   it("ohne Einrichtung: Hinweis mit Link, Senden nicht möglich", async () => {
     aprsBeacon.set({ state: "off" });
     aprsPeer.set("OE2ABC-7");

@@ -16,7 +16,7 @@
   } from "../../lib/api";
   import {
     aprsBeacon,
-    aprsMessages,
+    aprsShownMessages,
     aprsMsgStyle,
     aprsOwnCall,
     aprsPeer,
@@ -84,7 +84,7 @@
   let ownCall = $derived(aprsOwnCall($settings));
   let canSend = $derived($aprsBeacon.state === "running" || $aprsBeacon.state === "paused");
 
-  let convs = $derived(conversations($aprsMessages, ownCall));
+  let convs = $derived(conversations($aprsShownMessages, ownCall));
   /** Suchfeld der Liste: filtert und beginnt mit einem unbekannten Rufzeichen ein Gespräch. */
   let query = $state("");
   let wanted = $derived(query.trim().toUpperCase());
@@ -97,7 +97,7 @@
     const p = $aprsPeer;
     if (!p) return [];
     const base = baseCall(ownCall);
-    return $aprsMessages
+    return $aprsShownMessages
       .filter((r) => !r.bulletin && r.peer === p && (!base || baseCall(r.own_call) === base))
       .sort((a, b) => a.created_ms - b.created_ms || a.id - b.id);
   });
@@ -310,8 +310,11 @@
     openUrl(url).catch((e) => (error = errText(e)));
   }
 
+  /** Fehlt nur der Sendeport, steht er unter Konnektivität, alles andere unter Allgemein. */
+  let setupPanel = $derived($aprsBeacon.state === "missing" && $aprsBeacon.what.join() === "tx_port" ? ("aprs_conn" as const) : ("aprs" as const));
+
   function setup(): void {
-    settingsPanel.set("aprs");
+    settingsPanel.set(setupPanel);
     view.set("settings");
   }
 
@@ -471,7 +474,7 @@
       </div></div>
       {#if !canSend}
         <div class="hint-line">
-          <button class="link" type="button" data-testid="aprs-setup-link" onclick={setup}>{$t("aprs_msg_setup")}</button>
+          <button class="link" type="button" data-testid="aprs-setup-link" onclick={setup}>{fill($t("aprs_msg_setup"), { panel: $t(setupPanel === "aprs" ? "set_nav_general" : "set_aprs_conn") })}</button>
         </div>
       {:else}
         <div class="hint-line">{fill($t("aprs_msg_to"), { call: $aprsPeer })}</div>

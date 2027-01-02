@@ -18,9 +18,10 @@ Sotto la mappa ci sono le coordinate, il locatore e la distanza dal luogo selezi
 
 ## La barra sopra la mappa
 
-- **[[aprs_view]]** cambia la mappa e regola la luminosità.
-- **[[aprs_reload]]** recupera di nuovo dalla fonte l'area visibile.
-- **[[aprs_tracks]]** e **[[aprs_names]]** mostrano e nascondono tracce e nominativi. Una traccia comincia dalla prima segnalazione che hai ricevuto. Via NET sono solo quelle entro il raggio impostato.
+- **[[aprs_view]]** apre un menu:
+  - **[[aprs_view_maps]]** cambia la mappa, **[[aprs_view_bright]]** regola la luminosità.
+  - **[[aprs_reload]]** recupera di nuovo dalla fonte l'area visibile.
+  - **[[aprs_tracks]]** e **[[aprs_names]]** mostrano e nascondono tracce e nominativi. Una traccia comincia dalla prima segnalazione che hai ricevuto. Via NET sono solo quelle entro il raggio impostato.
 - **[[aprs_me]]** va alla tua posizione.
 - Il campo di ricerca trova le stazioni dell'elenco.
 
@@ -76,7 +77,7 @@ Il messaggio lo vedi solo tu. Se serve aiuto, chiama i servizi di emergenza, in 
 
 Sono un'emergenza lo stato Mic-E «Emergency», il simbolo `\!` o le parole chiave `!EMERGENCY!` e `!EM!` nel commento, nello stato o in un messaggio personale per te. I gruppi si esercitano con `!TESTALARM!`: hamterm mostra allora **[[aprs_emg_test]]** in arancione.
 
-Via radio conta ogni beacon, via NET solo quelli entro il [raggio](./setup#net) impostato. Un messaggio per te conta sempre. Se la stazione cambia testo, hamterm avvisa di nuovo, ma non per lo stesso testo. Se cambiano solo delle cifre, non conta come testo nuovo. Ogni nuova segnalazione è anche nel [registro](../contacts/log). Se vuoi solo la voce e nessun avviso, disattiva **[[aps_emergency]]** in **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**.
+Via radio conta ogni beacon, via NET solo quelli entro il [raggio](./setup#net) impostato. Un messaggio per te conta sempre. Se la stazione cambia testo, hamterm avvisa di nuovo, ma non per lo stesso testo. Se cambiano solo delle cifre, non conta come testo nuovo. Ogni nuova segnalazione è anche nel [registro](../contacts/log). Se vuoi solo la voce e nessun avviso, disattiva **[[aps_emergency]]** in **[[nav_settings]] › [[set_aprs]] › [[set_nav_general]]**. Dai [mittenti ignorati](./setup#ignore) non arrivano né avvisi né voci.
 
 ## Scorciatoie da tastiera {#keys}
 

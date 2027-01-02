@@ -761,6 +761,8 @@ export interface AprsSettings {
   answer_queries: boolean;
   /** Bei einem Notfallkennzeichen warnen (Karte, Meldung, Ton). */
   emergency_alert: boolean;
+  /** Ignorierte Absender (ohne SSID: alle SSIDs). */
+  ignored: string[];
 }
 
 export type NetServer = { addr: string; enabled: boolean };

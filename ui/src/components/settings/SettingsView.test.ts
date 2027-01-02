@@ -61,7 +61,7 @@ describe("SettingsView", () => {
       "# Terminal", "Anzeige", "Texte und Vorlagen", "Übertragung",
       "Monitor",
       "# Mail", "Mailboxen", "Winlink",
-      "# APRS", "Allgemein", "Karte",
+      "# APRS", "Allgemein", "Konnektivität", "Filter", "Karte",
       "# Programm", "Darstellung", "Sprache", "Hinweise", "Erweiterte Funktionen", "Backup & Restore", "Diagnose",
       "Über hamterm",
     ]);

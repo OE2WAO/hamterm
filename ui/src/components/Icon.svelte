@@ -57,6 +57,7 @@
     "avail-online": '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/>',
     "avail-private": '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
     "avail-dnd": '<circle cx="12" cy="12" r="9"/><path d="M7.5 12h9"/>',
+    filter: '<path d="M3.5 5h17l-6.5 8v6l-4 2v-8z"/>',
     power: '<path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/>',
     "chevron-down": '<path d="m6 9 6 6 6-6"/>',
     map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',

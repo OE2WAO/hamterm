@@ -11,6 +11,8 @@
   import MailPanel from "./MailPanel.svelte";
   import WinlinkPanel from "./WinlinkPanel.svelte";
   import AprsPanel from "./AprsPanel.svelte";
+  import AprsConnPanel from "./AprsConnPanel.svelte";
+  import AprsFilterPanel from "./AprsFilterPanel.svelte";
   import MapPanel from "./MapPanel.svelte";
   import TransferPanel from "./TransferPanel.svelte";
   import AdvancedPanel from "./AdvancedPanel.svelte";
@@ -59,6 +61,8 @@
       label: "set_aprs",
       items: [
         { id: "aprs", icon: "map", label: "set_nav_general" },
+        { id: "aprs_conn", icon: "plug", label: "set_aprs_conn" },
+        { id: "aprs_filter", icon: "filter", label: "set_aprs_filter" },
         { id: "map", icon: "map", label: "set_map" },
       ],
     },
@@ -139,6 +143,10 @@
         <WinlinkPanel />
       {:else if $settingsPanel === "aprs"}
         <AprsPanel />
+      {:else if $settingsPanel === "aprs_conn"}
+        <AprsConnPanel />
+      {:else if $settingsPanel === "aprs_filter"}
+        <AprsFilterPanel />
       {:else if $settingsPanel === "map"}
         <MapPanel />
       {:else if $settingsPanel === "transfer"}

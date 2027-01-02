@@ -16,7 +16,9 @@ Die **[[nav_settings]]** findest du unten in der Leiste links. Änderungen gelte
 | [[set_terminal]] › [[set_transfer]] | Dateien senden und empfangen | [Dateien übertragen](../terminal/files) |
 | [[set_monitor]] | was der Monitor zeigt | [Monitor](../monitor/) |
 | [[set_mail]] › [[set_nav_mailboxes]] | Zugang zu deiner Mailbox | [Mail einrichten](../mail/setup) |
-| [[set_aprs]] › [[set_nav_general]] | Position, Bake, Internet | [APRS einrichten](../aprs/setup) |
+| [[set_aprs]] › [[set_nav_general]] | Position, Bake | [APRS einrichten](../aprs/setup) |
+| [[set_aprs]] › [[set_aprs_conn]] | Ports, Internet, Aufbewahrung | [NET](../aprs/setup#net) |
+| [[set_aprs]] › [[set_aprs_filter]] | Absender ignorieren | [Absender ignorieren](../aprs/setup#ignore) |
 | [[set_aprs]] › [[set_map]] | Karten und Speicherplatz | [Kartenquellen](../aprs/sources) |
 | [[set_program]] › [[set_appearance]] | Farben, Schrift, Stil | [Darstellung, Sprache, Hinweise](./appearance) |
 | [[set_program]] › [[set_language]] | Sprache, Datum, Einheiten | [Darstellung, Sprache, Hinweise](./appearance#language) |

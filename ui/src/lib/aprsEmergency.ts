@@ -95,6 +95,11 @@ export function closeEmergency(key: string): void {
   emergencyIndex.update((i) => Math.max(0, Math.min(i > at ? i - 1 : i, rest.length - 1)));
 }
 
+/** Meldungen entfernen, auf die `drop` zutrifft (Absender wird ignoriert). */
+export function dropEmergencies(drop: (from: string) => boolean): void {
+  for (const i of get(emergencies)) if (drop(i.alert.from)) closeEmergency(i.alert.key);
+}
+
 /** Svelte-Aktion: meldet die Höhe eines Elements jetzt und bei jeder Änderung. */
 export function watchHeight(node: HTMLElement, report: (h: number) => void): { destroy: () => void } {
   const measure = () => report(node.offsetHeight);

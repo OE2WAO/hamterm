@@ -148,7 +148,7 @@ function einstellungen(standardAn = true): Settings {
       net_servers: [],
       net_radius_km: 150,
       net_filter: "",
-      net_beacon: true, answer_queries: true, emergency_alert: true,
+      net_beacon: true, answer_queries: true, emergency_alert: true, ignored: [],
     },
     map: { maps: [karte("standard", standardAn), karte("topo", false)], active: "standard", cache_max_mb: 1024, refresh_days: 30 },
   };
@@ -339,6 +339,30 @@ describe("AprsView", () => {
     unmount(c);
   });
 
+  /** Menü ANSICHT öffnen. */
+  function ansicht(): void {
+    ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-view-menu"]')!.click();
+    flushSync();
+  }
+
+  it("Namen: Schalter im Menü ANSICHT folgt der Taste l", async () => {
+    loadSettings(einstellungen());
+    const c = mount(AprsView, { target: ziel });
+    flushSync();
+    expect(ziel.querySelector(".mapbar input[type=checkbox]")).toBeNull();
+    const names = () => ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-view-names"]')!;
+    view.set("aprs");
+    flushSync();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "l" }));
+    flushSync();
+    ansicht();
+    expect(names().getAttribute("aria-checked")).toBe("false");
+    names().click();
+    flushSync();
+    expect(names().getAttribute("aria-checked")).toBe("true");
+    unmount(c);
+  });
+
   it("Spuren: an alle in eigener Farbe, aus nur die der gewählten Station", async () => {
     loadSettings(einstellungen());
     const c = mount(AprsView, { target: ziel });
@@ -357,9 +381,13 @@ describe("AprsView", () => {
     const farben = pl.mock.calls.map((a) => (a[1] as { color: string }).color);
     expect(farben).toEqual(expect.arrayContaining([trackColor("OE2AAA-9"), trackColor("OE5BBB-9")]));
     // Spuren ausschalten: keine neuen Linien; nur die gewählte Station bekommt eine.
-    const chk = [...ziel.querySelectorAll<HTMLInputElement>(".mapbar input[type=checkbox]")][0]!;
-    chk.click();
+    ansicht();
+    const tracks = ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-view-tracks"]')!;
+    expect(tracks.getAttribute("aria-checked")).toBe("true");
+    tracks.click();
     flushSync();
+    // Das Menü bleibt zum Umschalten offen.
+    expect(tracks.getAttribute("aria-checked")).toBe("false");
     pl.mockClear();
     aprsSelected.set("OE5BBB-9");
     flushSync();
@@ -1208,19 +1236,24 @@ describe("AprsView", () => {
     onTestFinished(() => void Object.assign(box, alt));
     const c = mount(AprsView, { target: ziel });
     flushSync();
-    const knopf = ziel.querySelector('[data-testid="aprs-reload"]') as HTMLButtonElement;
-    expect(knopf.disabled).toBe(false);
-    knopf.click();
+    const knopf = () => ziel.querySelector<HTMLButtonElement>('[data-testid="aprs-reload"]')!;
+    expect(knopf()).toBeNull();
+    ansicht();
+    expect(knopf().disabled).toBe(false);
+    knopf().click();
     flushSync();
     expect(tileReload).toHaveBeenCalledWith("standard", 9, 274, 274, 178, 178);
-    expect(knopf.disabled).toBe(true);
-    knopf.click();
+    // Das Menü schließt; erneut geöffnet ist der Punkt gesperrt.
+    expect(knopf()).toBeNull();
+    ansicht();
+    expect(knopf().disabled).toBe(true);
+    knopf().click();
     expect(tileReload).toHaveBeenCalledTimes(1);
     fertig([1, 0]);
     await tick();
     await tick();
     flushSync();
-    expect(knopf.disabled).toBe(false);
+    expect(knopf().disabled).toBe(false);
     unmount(c);
   });
 

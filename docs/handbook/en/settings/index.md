@@ -16,7 +16,9 @@ You find the **[[nav_settings]]** at the bottom of the bar on the left. Most cha
 | [[set_terminal]] › [[set_transfer]] | sending and receiving files | [Transferring files](../terminal/files) |
 | [[set_monitor]] | what the monitor shows | [Monitor](../monitor/) |
 | [[set_mail]] › [[set_nav_mailboxes]] | access to your mailbox | [Setting up mail](../mail/setup) |
-| [[set_aprs]] › [[set_nav_general]] | position, beacon, internet | [Setting up APRS](../aprs/setup) |
+| [[set_aprs]] › [[set_nav_general]] | position, beacon | [Setting up APRS](../aprs/setup) |
+| [[set_aprs]] › [[set_aprs_conn]] | ports, internet, retention | [NET](../aprs/setup#net) |
+| [[set_aprs]] › [[set_aprs_filter]] | ignoring senders | [Ignoring senders](../aprs/setup#ignore) |
 | [[set_aprs]] › [[set_map]] | maps and storage space | [Map sources](../aprs/sources) |
 | [[set_program]] › [[set_appearance]] | colours, font, style | [Appearance, language, notifications](./appearance) |
 | [[set_program]] › [[set_language]] | language, date, units | [Appearance, language, notifications](./appearance#language) |

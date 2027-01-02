@@ -2,7 +2,7 @@
   // Reiter Bulletins: Abschnitte nach Dringlichkeit, eine Karte je Absender, Zeilen nach Kennung.
   // Geordnet in lib/aprsBulletins.ts. Eigene stehen darüber, das Formular ersetzt die Liste.
   import { aprsBulletinsRead, aprsDeletePeer, openUrl, type AprsMsgRow } from "../../lib/api";
-  import { aprsMessages, aprsOwnCall, aprsStations, removeConversation } from "../../lib/aprs";
+  import { aprsOwnCall, aprsShownMessages, aprsStations, removeConversation } from "../../lib/aprs";
   import { aprsBulletinsAll, BULLETIN_NEAR_KM, markBulletinsReadLocal, type BulletinCard, type BulletinSection } from "../../lib/aprsBulletins";
   import { bulletinDraft, newDraft, ownBulletins } from "../../lib/aprsOwnBulletins";
   import AprsBulletinForm from "./AprsBulletinForm.svelte";
@@ -20,7 +20,7 @@
 
   let stil = $derived(dateStyle($settings?.ui.date_format, $lang));
   let ownBase = $derived(baseCall(aprsOwnCall($settings)));
-  let mine = $derived($aprsMessages.filter((r) => r.bulletin && (!ownBase || baseCall(r.own_call) === ownBase)));
+  let mine = $derived($aprsShownMessages.filter((r) => r.bulletin && (!ownBase || baseCall(r.own_call) === ownBase)));
 
   // Gruppen und Altes sind anfangs zu; was der Nutzer umschaltet, bleibt in dieser Sitzung so.
   let toggled = $state<Record<string, boolean>>({});
